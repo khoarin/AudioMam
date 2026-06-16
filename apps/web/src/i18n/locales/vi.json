@@ -1,0 +1,19 @@
+{
+  "app": { "title": "AudioMam" },
+  "auth": {
+    "username": "Tên đăng nhập",
+    "password": "Mật khẩu",
+    "signIn": "Đăng nhập",
+    "signOut": "Đăng xuất"
+  },
+  "sample": { "run": "Chạy thao tác mẫu", "result": "Kết quả" },
+  "language": { "label": "Ngôn ngữ", "en": "Tiếng Anh", "vi": "Tiếng Việt" },
+  "errors": {
+    "unknown": "Đã xảy ra lỗi.",
+    "auth": {
+      "invalid_credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
+      "invalid_request": "Vui lòng nhập tên đăng nhập và mật khẩu."
+    },
+    "server": { "unexpected_error": "Đã xảy ra lỗi không mong muốn." }
+  }
+}

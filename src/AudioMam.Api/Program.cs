@@ -1,0 +1,84 @@
+using AudioMam.Api.Configuration;
+using AudioMam.Api.Endpoints;
+using AudioMam.Api.FeatureFlags;
+using AudioMam.Api.Observability;
+using AudioMam.Application.Auth;
+using AudioMam.Application.Sample;
+using AudioMam.Domain.Identity.Ports;
+using AudioMam.Infrastructure.Auth;
+using AudioMam.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.FeatureManagement;
+using Serilog;
+using Serilog.Formatting.Json;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// --- Structured logging (Serilog, JSON) with correlation enrichment (T036) ---
+builder.Host.UseSerilog((_, cfg) => cfg
+    .MinimumLevel.Information()
+    .Enrich.FromLogContext()
+    .WriteTo.Console(new JsonFormatter()));
+
+// --- Configuration management; fail fast on missing required config (T010) ---
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+var auth = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
+if (string.IsNullOrWhiteSpace(auth.Username) || string.IsNullOrWhiteSpace(auth.Password))
+    throw new InvalidOperationException("Auth:Username and Auth:Password must be configured.");
+
+// --- DDD composition root: wire ports to adapters and use cases (T012) ---
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(auth.Username));
+builder.Services.AddSingleton<IAuthenticator>(sp =>
+    new HardcodedAuthenticator(auth.Username, auth.Password, sp.GetRequiredService<IUserRepository>()));
+builder.Services.AddScoped<SignInUseCase>();
+builder.Services.AddScoped<RunSampleOperationUseCase>();
+builder.Services.AddSingleton<IReadinessProbe, DefaultReadinessProbe>();
+
+// --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "amid";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Events.OnRedirectToLogin = ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization();
+
+// --- Feature flags (T014) ---
+builder.Services.AddFeatureManagement();
+
+var app = builder.Build();
+
+app.UseMiddleware<CorrelationIdMiddleware>();      // T037
+app.UseMiddleware<ExceptionHandlingMiddleware>();  // T038
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAuthEndpoints();      // T027
+app.MapSampleEndpoints();    // T028
+app.MapHealthEndpoints();    // T013
+app.MapFeatureEndpoints();   // T014
+
+// Test-only endpoint to exercise the global exception handler (enabled via configuration).
+if (app.Configuration.GetValue<bool>("EnableTestEndpoints"))
+{
+    app.MapGet("/api/_test/boom", () => { throw new InvalidOperationException("Intentional test error."); })
+        .AllowAnonymous();
+}
+
+app.Run();
+
+/// <summary>Exposed for WebApplicationFactory-based integration tests.</summary>
+public partial class Program;

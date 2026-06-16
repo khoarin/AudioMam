@@ -1,0 +1,216 @@
+openapi: 3.1.0
+info:
+  title: AudioMam API — Sprint 0 (Foundation)
+  version: 0.1.0
+  description: >
+    Sprint 0 foundation contract: minimal authentication (single hardcoded credential),
+    a trivial non-audio sample operation, and health/readiness checks. This is the design-time
+    contract; the canonical source of truth is committed to docs/api/audiomam-api.openapi.yaml
+    per constitution Principle VI, and the implementation MUST conform to it.
+servers:
+  - url: /api
+    description: Same-origin API base (hybrid on-prem / cloud)
+tags:
+  - name: auth
+  - name: sample
+  - name: ops
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in with the single hardcoded credential
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '204':
+          description: Authenticated; an HTTP-only session cookie is set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: HTTP-only, Secure session cookie.
+        '400':
+          description: Empty or malformed credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Invalid credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: End the current session
+      operationId: logout
+      responses:
+        '204':
+          description: Session ended; cookie cleared.
+
+  /sample:
+    get:
+      tags: [sample]
+      summary: Trivial non-audio sample operation (Sprint 0 acceptance signal)
+      description: >
+        Returns a fixed/echoed value proving the interface → service → storage plumbing works
+        end to end. Requires an active session. Audio handling begins in Sprint 1.
+      operationId: getSample
+      responses:
+        '200':
+          description: Valid sample result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleResult'
+        '401':
+          description: No active session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Backing storage unavailable; graceful error (logged with correlation id).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /health/live:
+    get:
+      tags: [ops]
+      summary: Liveness probe
+      operationId: getLiveness
+      security: []
+      responses:
+        '200':
+          description: Instance is live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /health/ready:
+    get:
+      tags: [ops]
+      summary: Readiness probe
+      operationId: getReadiness
+      security: []
+      responses:
+        '200':
+          description: Instance is ready to serve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          description: Not ready (a required dependency is unavailable).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /features:
+    get:
+      tags: [ops]
+      summary: Current feature-flag state for the client
+      operationId: getFeatureFlags
+      responses:
+        '200':
+          description: Map of feature flags and their enabled state.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeatureFlag'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: amid
+      description: HTTP-only session cookie issued by /auth/login.
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+    SampleResult:
+      type: object
+      required: [value, generatedAt, correlationId]
+      properties:
+        value:
+          type: string
+          description: Fixed/echoed non-audio value.
+        generatedAt:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        readiness:
+          type: string
+          enum: [ready, not-ready]
+        checks:
+          type: array
+          items:
+            type: object
+            required: [name, status]
+            properties:
+              name:
+                type: string
+              status:
+                type: string
+                enum: [healthy, unhealthy]
+    FeatureFlag:
+      type: object
+      required: [name, enabled]
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+    Problem:
+      type: object
+      description: >
+        RFC 7807-style problem detail. The back-end does not localize; `code` is a stable,
+        locale-independent key the front-end maps to localized (en/vi) text.
+      required: [title, status, code]
+      properties:
+        title:
+          type: string
+          description: Short, locale-independent summary (not shown to end users directly).
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error key for client-side localization (e.g., auth.invalid_credentials).
+        correlationId:
+          type: string
+
+security:
+  - sessionCookie: []

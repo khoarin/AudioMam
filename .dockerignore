@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+.git/
+.gitignore
+**/*.log
+.env
+.env.*
+specs/
+docs/architecture/
+**/.vs/
+**/.vscode/
+**/.idea/
+.DS_Store

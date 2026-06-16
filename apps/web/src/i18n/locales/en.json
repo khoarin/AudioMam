@@ -1,0 +1,19 @@
+{
+  "app": { "title": "AudioMam" },
+  "auth": {
+    "username": "Username",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signOut": "Sign out"
+  },
+  "sample": { "run": "Run sample operation", "result": "Result" },
+  "language": { "label": "Language", "en": "English", "vi": "Vietnamese" },
+  "errors": {
+    "unknown": "Something went wrong.",
+    "auth": {
+      "invalid_credentials": "Invalid username or password.",
+      "invalid_request": "Username and password are required."
+    },
+    "server": { "unexpected_error": "An unexpected error occurred." }
+  }
+}

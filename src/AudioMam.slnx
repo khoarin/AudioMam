@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="../tests/AudioMam.Tests/AudioMam.Tests.csproj" />
+  <Project Path="AudioMam.Api/AudioMam.Api.csproj" />
+  <Project Path="AudioMam.Application/AudioMam.Application.csproj" />
+  <Project Path="AudioMam.Domain/AudioMam.Domain.csproj" />
+  <Project Path="AudioMam.Infrastructure/AudioMam.Infrastructure.csproj" />
+</Solution>

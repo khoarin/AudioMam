@@ -1,0 +1,22 @@
+# Local / dev / staging composition. The same images deploy on-prem and in cloud (FR-011);
+# orchestration is chosen per environment (Compose here; K8s-ready).
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/api.Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - Auth__Username=admin
+      - Auth__Password=ChangeMe!Sprint0
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/web.Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - api

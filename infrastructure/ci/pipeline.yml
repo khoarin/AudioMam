@@ -1,0 +1,32 @@
+# Canonical, host-agnostic CI pipeline definition (constitution Principle VI: under infrastructure/ci/).
+# Build + test back-end and front-end and validate the OpenAPI contract. Merges to `main` are
+# blocked on any failure (enforced by branch protection — see docs/architecture/ci-gate.md).
+#
+# NOTE: GitHub Actions requires a workflow file under .github/workflows/. Because the constitution
+# mandates all files live under docs/ src/ apps/ infrastructure/ tests/, adopting GitHub Actions as
+# the runner needs a thin .github/workflows/ci.yml that mirrors these jobs — to be reconciled via a
+# constitution amendment when the CI host is formally chosen (research.md §13).
+
+stages:
+  - name: backend
+    steps:
+      - dotnet restore src/AudioMam.slnx
+      - dotnet build src/AudioMam.slnx -c Release --no-restore
+      - dotnet test tests/AudioMam.Tests/AudioMam.Tests.csproj -c Release --no-build
+
+  - name: frontend
+    steps:
+      - corepack enable
+      - pnpm -C apps/web install --frozen-lockfile
+      - pnpm -C apps/web run lint
+      - pnpm -C apps/web run build
+      - pnpm -C apps/web run test
+
+  - name: contract
+    steps:
+      # Fail if the committed OpenAPI source of truth is invalid (constitution Principle VI).
+      - npx --yes @redocly/cli lint docs/api/audiomam-api.openapi.yaml
+
+gate:
+  block_merge_on_failure: true
+  target_branch: main
