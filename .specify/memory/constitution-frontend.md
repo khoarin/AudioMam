@@ -1,0 +1,267 @@
+# AudioMam Front-End Constitution (React + Tailwind CSS v4)
+
+This document is the **authoritative standard for all front-end code** under `apps/`. It extends
+and is subordinate to the main [constitution](constitution.md): where they overlap, the main
+constitution's principles (e.g., I Independently Testable, VII Living Documentation, VIII
+Test-First) still apply; this document adds front-end-specific, binding rules. Deviations are a
+review blocker and MUST be justified per Governance.
+
+**Scope**: React (TypeScript) web client and any future React surfaces. Styling is **Tailwind
+CSS v4** (CSS-first). Localization is front-end only (English + Vietnamese), per the main
+constitution.
+
+## Core Principles
+
+### I. Component Architecture & Composition (NON-NEGOTIABLE)
+
+- Function components with Hooks only — **no class components**.
+- **Reuse before build (UI components).** Prefer an actively-maintained, accessible,
+  Tailwind-compatible component library or headless primitive set (e.g., shadcn/ui, Radix UI,
+  Headless UI, React Aria) over hand-writing UI from scratch. Build a component yourself **only**
+  when no suitable library exists, or when licensing/bundle-size/fit clearly rules the options out —
+  and record that reason in the PR. Before adopting a library, vet it for active maintenance,
+  accessibility, bundle size, TypeScript support, and license. Any custom component MUST still meet
+  every standard here (a11y, types, Tailwind tokens, tests).
+- Each component has a single responsibility and is small enough to read at a glance; extract a
+  child component or a custom hook before a file becomes hard to follow.
+- Prefer **composition over configuration**: build complex UI by composing small components and
+  passing `children`, not by adding many boolean flags to one mega-component.
+- Separate concerns: keep data-fetching/logic in hooks and container components; keep
+  presentational components pure (props in, UI out) and side-effect-free where practical.
+- Organize by **feature**: `apps/web/src/features/<feature>/` for feature code, `apps/web/src/lib/`
+  for shared utilities, `apps/web/src/components/` for shared presentational components. Avoid
+  cross-feature imports and deep relative paths (`../../../`); use a path alias (e.g., `@/`).
+
+### II. Type Safety (NON-NEGOTIABLE)
+
+- TypeScript **strict** mode; the build MUST typecheck with zero errors.
+- **No `any`** — use `unknown` plus narrowing, generics, or precise types. Avoid non-null
+  assertions (`!`) except where provably safe and commented.
+- All component props, hook returns, and module public APIs are explicitly typed; model mutually
+  exclusive states with **discriminated unions**, not optional-flag soup.
+- Derive types from a single source (e.g., infer from schemas/`zod` or the OpenAPI contract) rather
+  than hand-duplicating server shapes.
+
+### III. State Management Discipline
+
+**State taxonomy (choose the right tool):**
+
+- **Local state** → `useState`/`useReducer`. Keep state as local as possible; lift only when
+  genuinely shared, and only to the nearest common ancestor.
+- **Server state** (anything fetched from the API) → **TanStack Query (React Query)**.
+- **Global client / UI state** (not from the server) → **Zustand**.
+- **Static cross-cutting providers** (theme, auth context, i18n) → **React Context** — for stable
+  values only, not as a general-purpose mutable store.
+
+**Single source of truth (NON-NEGOTIABLE):** Server data lives **only** in TanStack Query. It MUST
+NOT be copied into Zustand, Context, or component state. Stores hold client/UI state (IDs,
+selections, view flags) and read server data through query hooks — never a duplicate cache.
+
+**TanStack Query best practices:**
+
+- One `QueryClientProvider` at the app root with sensible defaults (`staleTime`, retry policy).
+- Reads use `useQuery`; writes use `useMutation` and **invalidate** (or set) the affected queries on
+  success — do not hand-maintain parallel copies.
+- **Query keys** are hierarchical and consistent (`['feature', 'entity', params]`), centralized as
+  key factories rather than scattered string literals.
+- The typed API client in `apps/web/src/lib` holds the fetch calls; thin `useX` query/mutation hooks
+  wrap them per feature. No fetching inside `useEffect`.
+- Render the real states (`isPending`/`isError`/data); derive view data with `select` instead of
+  copying into local state; use optimistic updates only with a correct rollback path.
+
+**Zustand best practices:**
+
+- Small, focused stores (or sliced stores), each owning one cohesive area (e.g., editor, panels,
+  workspace); colocate actions with the state they mutate.
+- Components subscribe with **selectors** (`useStore(s => s.x)`) — never select the whole store — to
+  minimize re-renders; use shallow equality for multi-field selects.
+- Updates are **immutable** (spread or Immer middleware); no in-place mutation.
+- **No server data and no derived state** in the store — compute derived values in selectors/at
+  render. Persist only genuine UI preferences (e.g., theme, layout) via the `persist` middleware,
+  never server data or secrets.
+- Keep stores framework-light and testable: a store is plain state + actions, importable without
+  React.
+
+**General:** state updates are immutable everywhere; do not store derived state — compute it during
+render or via a selector.
+
+### IV. Hooks & Effects Correctness
+
+- Follow the **Rules of Hooks**; `eslint-plugin-react-hooks` MUST be enabled and clean.
+- `useEffect` is for **synchronizing with external systems**, not for deriving data or reacting to
+  prop changes that could be handled during render or in event handlers.
+- Every effect declares complete, honest dependencies and returns a **cleanup** when it subscribes,
+  times, or allocates.
+- Extract reusable stateful logic into **custom hooks** (`useX`); hooks contain no JSX.
+
+### V. Performance (measured, not premature)
+
+- Apply `React.memo`/`useMemo`/`useCallback` **only where a measured need exists**; default to the
+  simplest code.
+- Lists use **stable, unique keys** (never the array index for dynamic/reorderable lists).
+- **Code-split** at route boundaries with `React.lazy`/dynamic import + `Suspense`; show meaningful
+  fallbacks.
+- Virtualize long lists; debounce/throttle high-frequency handlers; avoid creating new object/array
+  literals in hot render paths when it causes re-renders.
+
+### VI. Accessibility (a11y) (NON-NEGOTIABLE)
+
+- Use **semantic HTML first**; reach for ARIA only to fill genuine gaps.
+- All interactive elements are **keyboard operable** and have accessible names/labels; manage focus
+  for dialogs/menus/route changes.
+- Maintain visible focus (`focus-visible`); never remove focus outlines without an accessible
+  replacement. Respect `prefers-reduced-motion`.
+- `eslint-plugin-jsx-a11y` MUST be enabled; aim for WCAG 2.1 AA (color contrast, labels, roles).
+
+### VII. Internationalization
+
+- **No hardcoded user-facing strings** — every label, message, and error goes through react-i18next.
+- Supported languages: **English and Vietnamese**; UTF-8 end to end; Vietnamese diacritics MUST
+  render and round-trip intact.
+- Use the `Intl` APIs (locale-aware dates, numbers) rather than manual formatting.
+- Back-end returns stable, locale-independent error **codes**; the client maps codes to localized
+  messages (consistent with the main constitution's front-end-only localization).
+
+### VIII. Styling — Tailwind CSS v4 (NON-NEGOTIABLE)
+
+- Tailwind v4 is the **only** styling system. Install via the official Vite plugin
+  (`@tailwindcss/vite`) with `@import "tailwindcss";`. No competing CSS frameworks; no sprawling
+  hand-written global CSS beyond the Tailwind entry and theme.
+- **CSS-first configuration**: define the design system with the v4 `@theme` block (color, spacing,
+  typography, radii, shadows, breakpoints) — not a legacy JS `tailwind.config`.
+- **Token-first, utility-first**: compose UI from utilities bound to theme tokens. Arbitrary values
+  (`[...]`) are a last resort and MUST be justified.
+- Prefer **extracting a React component** over duplicating long class lists; use `@apply` only for
+  genuinely repeated semantic component classes.
+- Compose conditional/variant classes with a helper — `clsx` + `tailwind-merge`, or
+  **`class-variance-authority` (cva)** for component variants. Class names MUST be **complete static
+  strings** (no dynamically concatenated fragments) so v4 content detection includes them.
+- **Theming / multi-theme**: components MUST use **semantic tokens** (`bg-background`,
+  `text-foreground`, `bg-primary`), never raw palette values. Themes are CSS-variable sets switched
+  by a `[data-theme="…"]` attribute on `<html>` so new themes (beyond light/dark) are added without
+  touching components. Follow the template in [docs/architecture/theming.md](../../docs/architecture/theming.md);
+  the active theme is a persisted UI preference in a Zustand store (§III).
+- **Mobile-first responsive** using breakpoint variants; do not hand-write media queries outside the
+  theme. Use `sr-only` for assistive text.
+- `prettier-plugin-tailwindcss` MUST order class lists. Inline `style` is prohibited for anything a
+  utility can express.
+
+### IX. Testing (test-first)
+
+- Develop **test-first** per the main constitution (Principle VIII): write the failing test, see it
+  red, then implement.
+- Use **React Testing Library** with user-centric queries (role/label/text); do **not** assert on
+  implementation details (internal state, class names, component instances).
+- Mock the network at the boundary (e.g., MSW), not by stubbing internal modules.
+- Cover the meaningful states: loading, empty, error, and success — not just the happy path.
+- End-to-end (Playwright) covers the critical user journey; unit/component tests cover the rest.
+
+### X. Code Quality, Tooling & Security
+
+- **ESLint** (flat config) with `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` MUST pass
+  with zero errors; **Prettier** (with the Tailwind plugin) formats all code. Disabling a lint rule
+  requires an inline justification comment.
+- **No secrets in the client** — configuration via `import.meta.env` only; never embed credentials
+  or tokens in front-end code or bundles.
+- Avoid `dangerouslySetInnerHTML`; if unavoidable, sanitize input. Keep dependencies current and
+  minimal; review new dependencies for size and maintenance.
+- The CI gate (build + lint + test) blocks merges on failure, consistent with the main
+  constitution's zero-regression rule.
+
+## Governance
+
+- This front-end constitution is **authoritative for `apps/` code** and is subordinate to the main
+  AudioMam [constitution](constitution.md); conflicts are resolved in favor of the main
+  constitution's core principles, then this document.
+- **Compliance**: front-end plans, PRs, and reviews MUST verify adherence. A change violating a
+  NON-NEGOTIABLE principle MUST NOT be merged.
+- **Amendments** follow the same procedure and semantic-versioning policy as the main constitution
+  (MAJOR: incompatible removal/redefinition; MINOR: new principle/section or materially expanded
+  guidance; PATCH: clarifications). Record amendments here and reconcile drift per main-constitution
+  Principle VII.
+- **Runtime guidance**: `docs/architecture/` and the current feature plan provide day-to-day detail;
+  neither may contradict this document.
+
+## Appendix — Reference Patterns (Examples)
+
+Illustrative, canonical snippets. They demonstrate the principles above; adapt names per feature.
+
+### Server state — TanStack Query (key factory + hooks) — §III
+
+```ts
+// apps/web/src/features/files/api.ts
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { listFiles, renameFile } from '@/lib/apiClient';
+
+export const fileKeys = {
+  all: ['files'] as const,
+  list: (folderId: string) => [...fileKeys.all, 'list', folderId] as const,
+};
+
+export function useFiles(folderId: string) {
+  return useQuery({ queryKey: fileKeys.list(folderId), queryFn: () => listFiles(folderId), staleTime: 30_000 });
+}
+
+export function useRenameFile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: renameFile,
+    onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: fileKeys.list(vars.folderId) }),
+  });
+}
+```
+
+### Global client/UI state — Zustand (selectors, persist, no server data) — §III
+
+```ts
+// apps/web/src/stores/uiStore.ts
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+interface UiState {
+  sidebarOpen: boolean;
+  toggleSidebar: () => void;
+}
+
+export const useUiStore = create<UiState>()(
+  persist(
+    (set) => ({ sidebarOpen: true, toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })) }),
+    { name: 'audiomam-ui' },
+  ),
+);
+
+// Subscribe with a selector (minimal re-renders) — never select the whole store:
+// const sidebarOpen = useUiStore((s) => s.sidebarOpen);
+```
+
+### Variant component — cva + tailwind-merge + semantic tokens — §I, §VIII
+
+```tsx
+// apps/web/src/components/Button.tsx
+import { cva, type VariantProps } from 'class-variance-authority';
+import { twMerge } from 'tailwind-merge';
+
+const button = cva(
+  'inline-flex items-center justify-center rounded-[--radius] font-medium focus-visible:ring-2 focus-visible:outline-none',
+  {
+    variants: {
+      variant: { primary: 'bg-primary text-primary-foreground hover:opacity-90', ghost: 'bg-transparent hover:bg-muted' },
+      size: { sm: 'h-8 px-3 text-sm', md: 'h-10 px-4' },
+    },
+    defaultVariants: { variant: 'primary', size: 'md' },
+  },
+);
+
+type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof button>;
+
+export function Button({ variant, size, className, ...props }: ButtonProps) {
+  return <button className={twMerge(button({ variant, size }), className)} {...props} />;
+}
+```
+
+### Theming — extensible multi-theme
+
+See the full, extensible template (CSS tokens, Zustand theme store, apply hook, switcher, and
+"how to add a theme") in [docs/architecture/theming.md](../../docs/architecture/theming.md).
+
+**Version**: 1.3.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18

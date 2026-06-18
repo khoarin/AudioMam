@@ -1,12 +1,11 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.3.0 → 1.4.0
-Rationale: MINOR — two additive, backward-compatible rules: (1) the back-end MUST follow
-Domain-Driven Design (new Platform & Technology Constraints bullet); (2) every feature MUST
-produce a manual UI test checklist after implementation for the user to validate in the real UI
-(new Development Workflow & Quality Gates rule + Definition-of-Done step). No existing principle
-was removed or redefined.
+Version change: 1.6.1 → 1.6.2
+Rationale: PATCH — added a pointer from the DDD Platform constraint to the new authoritative
+back-end standard (.specify/memory/constitution-csharp-backend.md), mirroring the front-end
+pointer. Substance unchanged (DDD already mandated); single source of truth for the detailed
+standard. (v1.6.1 relocated the front-end standards to constitution-frontend.md.)
 
 Principles:
   I.    Independently Testable Increments (NON-NEGOTIABLE)   — unchanged
@@ -16,25 +15,31 @@ Principles:
   V.    Performance Budgets as Acceptance Gates              — unchanged
   VI.   Repository Architecture & API-First Contracts        — unchanged
   VII.  Living Documentation & Constitution Upkeep           — unchanged
+  VIII. Test-First Development (NON-NEGOTIABLE)               — unchanged
 
 Sections:
-  - Platform & Technology Constraints      — AMENDED: added "Back-end follows Domain-Driven Design"
-  - Development Workflow & Quality Gates   — AMENDED: added manual UI test checklist rule + DoD step
-  - Governance                             — unchanged
+  - Platform & Technology Constraints                 — DDD bullet now points to constitution-csharp-backend.md
+  - Front-End Engineering Standards (React + Tailwind) — pointer to constitution-frontend.md
+  - Development Workflow & Quality Gates              — unchanged
+  - Governance                                        — unchanged
+
+Companion constitutions:
+  - .specify/memory/constitution-frontend.md       (front-end: React + Tailwind v4 + TanStack Query + Zustand)
+  - .specify/memory/constitution-csharp-backend.md (back-end: C# / .NET 10 + DDD)
 
 Templates requiring updates:
   ✅ .specify/templates/plan-template.md   — Constitution Check is generic; remains compatible.
   ✅ .specify/templates/spec-template.md    — no token changes.
-  ✅ .specify/templates/tasks-template.md   — no token changes (categories not hardcoded); feature
-                                             tasks should add a "generate UI test checklist" task.
-  ✅ .specify/templates/checklist-template.md — generic; the UI test checklist can be produced via
-                                             /speckit-checklist; compatible.
+  ✅ .specify/templates/tasks-template.md   — no token changes.
+  ✅ .specify/templates/checklist-template.md — generic; compatible.
   (No .specify/templates/commands/ directory present.)
 
 Propagated to feature artifacts:
-  ⚠ specs/001-project-infrastructure/plan.md — already specifies DDD; no change needed.
-  ⚠ specs/001-project-infrastructure/tasks.md — added a post-implementation "generate manual UI
-    test checklist" task in the same change.
+  ⚠ apps/web (feature 001) currently uses plain Vite CSS, NOT Tailwind v4 — this is drift from
+    the new section. Adopt Tailwind CSS v4 (@tailwindcss/vite + CSS-first @theme) and migrate the
+    sign-in/sample views; recommended follow-up, not mandated retroactively on Sprint 0.
+  ⚠ specs/001-project-infrastructure/research.md §3 / plan.md should record Tailwind v4 as the
+    styling choice when the front-end is next touched (Principle VII).
 
 Deferred / follow-up TODOs:
   - Acceptance thresholds referenced by Principle V remain open in plan.md (latency S2,
@@ -183,6 +188,26 @@ explicit documentation-sync step before it is considered done.
 sync as a required implementation step — and reconciling drift against this constitution — keeps
 the written architecture trustworthy as a source of truth instead of an aspirational artifact.
 
+### VIII. Test-First Development (NON-NEGOTIABLE)
+
+Every change is developed test-first. The failing test is written and seen to fail BEFORE the
+implementation that makes it pass.
+
+- The cycle is strict **red → green → refactor**: write a test that expresses the desired behavior,
+  run it and confirm it fails for the right reason (red), write the minimum code to pass (green),
+  then refactor with the test as a safety net.
+- An implementation task MUST NOT be started before its covering test exists and fails; tasks are
+  ordered so test tasks precede their implementation tasks within each user story.
+- Tests are NOT optional. Prefer fast unit tests at the Domain/Application layers first, then
+  integration tests at boundaries (API/contract), then end-to-end for the user journey.
+- A change whose tests were written after (or alongside) the code without a verified failing state
+  does not satisfy this principle; reviewers MUST be able to see the test preceded the code.
+
+**Rationale**: Test-first turns each requirement into an executable specification, prevents
+untestable designs, and guarantees every behavior has a regression guard. Combined with the DDD
+layering (Platform Constraints), the framework-free Domain/Application layers make red-green cycles
+fast and cheap, so TDD accelerates rather than slows delivery.
+
 ## Platform & Technology Constraints
 
 - **Web is the primary editing surface.** Real-time record/playback and multitrack editing in
@@ -193,13 +218,12 @@ the written architecture trustworthy as a source of truth instead of an aspirati
   detection, Vietnamese STT) MUST run as a separate service behind a job-queue interface with
   standardized media input/output, so they can evolve in parallel without coupling to the
   editor's runtime.
-- **Back-end follows Domain-Driven Design.** The back-end MUST be structured with DDD using a
-  layered/onion dependency rule: a Domain layer (entities, value objects, aggregates, domain
-  services, and repository/port interfaces) that depends on nothing; an Application layer
-  (use cases) depending only on Domain; and Infrastructure/Presentation layers that implement the
-  Domain's ports and wire composition. Dependencies point inward only. Each module is modeled as a
-  bounded context. Business logic MUST live in the Domain/Application layers, not in controllers or
-  persistence code.
+- **Back-end follows Domain-Driven Design.** The back-end MUST use DDD with an onion dependency
+  rule (Domain ← Application ← Infrastructure/Presentation, dependencies inward only), bounded
+  contexts per module, and business logic in the Domain/Application layers — never in controllers or
+  persistence code. The full, authoritative back-end standard (C# / .NET 10 + DDD best practices)
+  lives in [constitution-csharp-backend.md](constitution-csharp-backend.md); for the front-end, see
+  [constitution-frontend.md](constitution-frontend.md).
 - **Shared UI foundation first.** A design system and shared component library (with dark/light
   theme) are built early (S5); all later UI MUST reuse shared components rather than introduce
   one-off styling.
@@ -220,11 +244,21 @@ infrastructure/       # DevOps, scripts, and database work
 tests/                # back-end test projects (front-end tests live under apps/)
 ```
 
+## Front-End Engineering Standards (React + Tailwind CSS v4)
+
+All front-end code under `apps/` is governed by a dedicated, authoritative document:
+[constitution-frontend.md](constitution-frontend.md). It makes React best practices and Tailwind
+CSS v4 best practices binding (component architecture, type safety, state/effects discipline,
+performance, accessibility, i18n, CSS-first Tailwind theming, testing, tooling/security). Those
+rules are a review blocker for `apps/` changes and are kept in sync with this constitution per
+Principle VII; where they overlap, this constitution's core principles take precedence.
+
 ## Development Workflow & Quality Gates
 
-- **Definition of Done (every feature):** runs end-to-end on staging; has ≥1 automated test and
-  ≥1 manual test scenario over sample files; passes the regression suite; has a documented
-  independent-test note; ships a manual UI test checklist (see below); completes the
+- **Definition of Done (every feature):** developed test-first (red-green-refactor per Principle
+  VIII, tests written and seen failing before the implementation); runs end-to-end on staging; has
+  ≥1 automated test and ≥1 manual test scenario over sample files; passes the regression suite; has
+  a documented independent-test note; ships a manual UI test checklist (see below); completes the
   documentation-sync step (Principle VII) — OpenAPI contracts, architecture docs, and conventions
   updated, and any constitution drift reconciled; is reviewed and merged to main after automated
   tests pass.
@@ -259,4 +293,4 @@ against which plans, specs, tasks, and reviews are judged.
 - **Runtime guidance.** Use the current `plan.md` and the agent context file (`CLAUDE.md`) for
   day-to-day technology and process guidance; neither may contradict this constitution.
 
-**Version**: 1.4.0 | **Ratified**: 2026-06-16 | **Last Amended**: 2026-06-16
+**Version**: 1.6.2 | **Ratified**: 2026-06-16 | **Last Amended**: 2026-06-18
