@@ -247,6 +247,73 @@ render or via a selector.
   `setError`, mapping back-end error codes to localized messages — distinct from client-side
   field validation.
 
+### XV. Minimal, Restrained Visual Design
+
+The UI follows a **minimal design** philosophy: clarity and content first, the least chrome that
+does the job. Minimal means _restrained and intentional_, never _unfinished_ — accessibility (§VI)
+and the shared design system (§I/§VIII) still bind.
+
+- **Content first, low chrome.** Lead with the user's content and primary action; remove decorative
+  elements, heavy borders, drop shadows, gradients, and ornamentation that don't aid comprehension.
+  Use **whitespace and spacing** (not boxes/dividers) as the primary means of grouping.
+- **Flat style (not skeuomorphic).** The visual language is **flat**: solid fills and clean 2D
+  shapes; **no** skeuomorphism, bevels, embossing, glossy/3D effects, or faux-realistic textures.
+  Avoid shadows and gradients as decoration — convey elevation/hierarchy through spacing, surface
+  tone, and a hairline border only when genuinely needed. Iconography is simple **line/flat**
+  (lucide), consistent stroke width — never detailed or photorealistic.
+- **Restrained palette.** Default to a neutral, mostly monochrome surface with a **single accent**
+  for primary actions/focus; color carries **meaning** (state, action), not decoration. Honor
+  dark/light theming via semantic tokens (§VIII) — no ad-hoc colors.
+- **Limited typographic scale.** A small, consistent set of sizes/weights from the design system;
+  establish hierarchy through size/weight/spacing, not many fonts or colors.
+- **One primary action per view.** Make the primary action obvious; demote secondary actions
+  (ghost/text buttons); avoid competing calls-to-action.
+- **Progressive disclosure.** Show the essential by default; reveal advanced/rarely-used options on
+  demand (details/menus) rather than crowding the default view.
+- **Reduce visual noise.** Prefer few elements, consistent alignment to the layout grid, and
+  generous density only where data demands it; every element must justify its presence.
+- **Reuse, don't restyle.** Build screens from the shared component library (§I) with default
+  variants; one-off styling to "decorate" a screen is a review smell.
+- **Minimal ≠ inaccessible.** Sufficient contrast, visible focus states, adequate hit targets, and
+  clear labels are NON-NEGOTIABLE (§VI) and take precedence over visual reduction.
+
+**Rationale**: A broadcast editing tool is used all day under time pressure; a calm, low-noise,
+content-first interface reduces cognitive load and speeds routine tasks, and a restrained system is
+cheaper to keep consistent as the many later UI sprints (S2 onward) build on shared components.
+
+### XV.a Editor / Workspace Surfaces (applying §XV to the audio editor)
+
+The audio editor and other dense workspace surfaces (multitrack timeline, waveform canvas, meters,
+Clipbin) apply §XV **in spirit** — calm, low-noise, flat — but as a **dense, precise, functional
+canvas**, not a whitespace-led layout. Literal minimalism (airy whitespace, low contrast, hidden
+controls) harms a precision all-day tool. For editor surfaces this section governs; §XV governs all
+other (chrome) surfaces. (Editor work is Sprint 18+; the tokens below are a Sprint 2 deliverable.)
+
+- **Dark by default.** The editor defaults to the **dark** theme (eye strain over long sessions;
+  waveform legibility), while still supporting light via the §VIII semantic theme tokens.
+- **Functional color on content.** §XV's "single accent / mostly-monochrome" governs the **chrome**;
+  on the **canvas** color is required _signal_ — tracks, clips, selection, markers, automation lanes,
+  and arm/solo/mute/record states use a **systematized functional palette** (theme tokens), never
+  ad-hoc colors.
+- **Near-flat, not zero-depth.** Stay flat aesthetically, but use **subtle tonal layering** (per-lane
+  surface tones, selected vs. unselected clips) and **hairline separators** so a dense multitrack
+  view stays scannable. Level meters may use the conventional green→amber→red (a justified functional
+  gradient exception).
+- **Affordances stay visible.** Editable elements — clip edges, fade handles, automation points,
+  playhead, drag targets — MUST have discoverable handles and clear hover/active/focus states with
+  adequate hit targets. Minimalism MUST NOT hide editing affordances; accessibility (§VI) wins.
+- **Intentional density.** Information density is appropriate here (§XV permits it "where data
+  demands it"); prefer a tight, scannable layout over airy whitespace when editing many tracks.
+- **Reuse the system.** Build editor surfaces from shared components/tokens (§I). The **Sprint 2
+  design system MUST define editor-ready tokens** — a dark surface/elevation scale, the functional
+  content-color palette (tracks/clips/states), and waveform/meter colors — so the editor (S18+)
+  reuses them instead of introducing one-off styling.
+
+**Rationale**: Professional audio editors (Dalet OneCut, Pro Tools, Audition, Hindenburg) are dense,
+precision, all-day tools where literal minimalism backfires. Applying the minimal/flat language as
+"calm chrome + dense functional canvas" keeps the editor consistent with the rest of the app while
+serving real editing work; defining the tokens in S2 prevents editor styling drift at S18.
+
 ## Governance
 
 - This front-end constitution is **authoritative for `apps/` code** and is subordinate to the main
@@ -394,4 +461,24 @@ export function TrackList({ tracks, onSelect }: TrackListProps) {
 }
 ```
 
-**Version**: 1.8.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+**Version**: 1.11.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
+
+<!--
+Amendment 1.11.0 (2026-06-19, MINOR — new section): added §XV.a "Editor / Workspace Surfaces" —
+applies the minimal/flat language to the audio editor as a dense, precise functional canvas
+(dark-by-default, functional content color, near-flat tonal layering, visible affordances,
+intentional density); requires Sprint 2 to define editor-ready design tokens. Governs editor
+surfaces; §XV governs chrome. No principle removed/redefined.
+
+Amendment 1.10.0 (2026-06-19, MINOR — expanded guidance): §XV gains a "Flat style (not
+skeuomorphic)" rule — flat 2D visual language, solid fills, no bevels/3D/gloss/textures, shadows and
+gradients avoided as decoration, simple line/flat (lucide) iconography. Reinforces the minimal
+philosophy. No principle removed/redefined.
+
+Amendment 1.9.0 (2026-06-19, MINOR — new principle): added §XV "Minimal, Restrained Visual Design"
+— content-first, low chrome, restrained palette with a single accent, limited type scale, one
+primary action per view, progressive disclosure, reuse over restyle; minimal never overrides
+accessibility (§VI) or the shared design system (§I/§VIII). Rationale: a calm, low-noise UI suits an
+all-day broadcast editing tool and stays consistent across the many later UI sprints. No principle
+removed/redefined.
+-->

@@ -70,6 +70,15 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
   responsibility; application services orchestrate, they do not contain business rules.
 - The application layer owns the **transaction / unit-of-work** boundary and maps to/from **DTOs**
   at its edge — domain types do not cross the API boundary.
+- **Mapping discipline — explicit by default, library only for complex objects.** Prefer
+  **explicit, hand-written mapping** between domain types and DTOs. Use a mapping library
+  (**AutoMapper**) **only for complicated/large object graphs** where it materially reduces
+  boilerplate — not for small/flat DTOs (a one-line manual map is clearer and debuggable). When used,
+  AutoMapper is **outbound only** (domain → DTO projection); it MUST NOT construct or rehydrate
+  domain aggregates (that would require public setters/parameterless constructors and produce anemic,
+  possibly-invalid models — violating §II/§IV). Pin AutoMapper to the **MIT-licensed 14.x line**
+  (not the commercial v15+); mapping profiles live in the Application layer and are covered by an
+  `AssertConfigurationIsValid()` test so silent gaps fail the build.
 - Inputs are validated at the boundary (shape/format); domain invariants are enforced in the
   domain. Reads MAY bypass aggregates with optimized read models when justified.
 
@@ -128,6 +137,11 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
   where it matters). Use xUnit + FluentAssertions.
 - Test **behavior and invariants**, not private implementation; cover success, invariant-violation,
   and failure paths.
+- The full, authoritative back-end **testing** standard (test pyramid, naming/AAA, test-double
+  discipline, Testcontainers integration tests, WebApplicationFactory/contract tests, architecture
+  tests, flakiness, coverage, and free/OSS tooling) lives in
+  [constitution-csharp-backend-test.md](constitution-csharp-backend-test.md). It is binding for test
+  code under `tests/` and is kept in sync per Principle VII.
 
 ### XIII. Refactoring Discipline
 
@@ -319,4 +333,16 @@ public Money CalculateTotal(Order order)
 }
 ```
 
-**Version**: 1.3.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+**Version**: 1.5.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+
+<!--
+Amendment 1.5.0 (2026-06-18, MINOR — new companion standard): §XII (Testing) now points to the new
+authoritative back-end testing constitution (constitution-csharp-backend-test.md), which is binding
+for test code under tests/. No principle removed/redefined.
+
+Amendment 1.4.0 (2026-06-18, MINOR — new guidance): §VI gains a "Mapping discipline" rule —
+explicit hand-written mapping by default; AutoMapper only for complicated object graphs, outbound
+(domain→DTO) only, never to construct/rehydrate aggregates; pinned to the MIT-licensed 14.x line
+(not commercial v15+). Rationale: keep the rich, always-valid domain (§II/§IV) and avoid hidden,
+hard-to-debug mappings and a paid dependency for trivial cases. No principle removed/redefined.
+-->
