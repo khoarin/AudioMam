@@ -168,6 +168,51 @@ render or via a selector.
 - The CI gate (build + lint + test) blocks merges on failure, consistent with the main
   constitution's zero-regression rule.
 
+### XI. Refactoring Discipline
+
+- **Behavior-preserving + green tests.** Refactor only with the test suite green; a refactor changes
+  structure, never observable behavior, and the tests stay green throughout (the "refactor" in the
+  main constitution's red-green-refactor).
+- **Separate refactor from behavior change.** Keep refactors in their own commits/PRs, distinct from
+  feature or bug-fix changes, so review and revert stay clean.
+- **Small, automated steps.** Prefer IDE/automated refactorings (rename, extract component/hook) and
+  codemods for repo-wide changes; avoid big-bang rewrites without explicit justification.
+- **Refactor toward these standards** — e.g., extract a component/hook when one grows or logic
+  repeats; replace prop-drilling with composition or a Zustand store; replace ad-hoc `fetch`/effects
+  with TanStack Query; replace string class concatenation with `cva`/`clsx`; replace raw colors with
+  theme tokens; adopt a vetted component library in place of bespoke UI; delete dead code.
+- **Tests should not need rewriting.** Because tests are user-centric (RTL), a behavior-preserving
+  refactor should not require changing them; if it does, the tests were coupled to implementation —
+  fix the tests, not the standard.
+- **No premature abstraction.** Abstract on the third duplication (rule of three), not the first.
+  Leave each touched file cleaner (boy-scout rule) without scope-creeping unrelated rewrites; update
+  affected docs per main-constitution Principle VII.
+
+### XII. Clean Code
+
+- **Intention-revealing names.** Components, hooks, props, variables, and handlers say what they are
+  and do; no cryptic abbreviations. Event handlers read as `handleX`/`onX`; booleans read as
+  predicates (`isLoading`, `hasError`).
+- **Small, single-purpose functions/components** at one level of abstraction. If a component does
+  several things or a block needs a comment to explain it, extract a child component or a custom
+  hook.
+- **Keep JSX declarative.** Move non-trivial conditionals, computations, and data shaping out of JSX
+  into named variables, functions, or hooks; JSX should read as a description of the UI.
+- **Few props; a wide prop API only for reusable components.** A long prop list on a
+  feature/screen component is a design smell — prefer **composition** (`children`/slot props),
+  context for cross-cutting values, or **splitting the component** over growing the prop list, and
+  group related values into one object. A broad, well-typed prop API is acceptable **only for
+  genuinely reusable** (design-system/library-style) components, where configurability is the point.
+  Avoid boolean flag props that change behavior — model variants explicitly (discriminated
+  unions, §II).
+- **Guard clauses over nesting.** Return early; keep nesting and complexity shallow.
+- **No magic values.** Name numbers/strings as constants; never magic Tailwind class strings — use
+  theme tokens (§VIII).
+- **Comments explain _why_, not _what_.** Prefer self-documenting code; delete commented-out code and
+  dead code (lint enforces no-unused).
+- **DRY with judgment.** Remove genuine duplication (rule of three, §XI); favor high cohesion and low
+  coupling between features. Consistent formatting is automated (Prettier + ESLint, §X).
+
 ## Governance
 
 - This front-end constitution is **authoritative for `apps/` code** and is subordinate to the main
@@ -264,4 +309,55 @@ export function Button({ variant, size, className, ...props }: ButtonProps) {
 See the full, extensible template (CSS tokens, Zustand theme store, apply hook, switcher, and
 "how to add a theme") in [docs/architecture/theming.md](../../docs/architecture/theming.md).
 
-**Version**: 1.3.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+### Clean code & refactoring (before → after) — §XI, §XII
+
+```tsx
+// ❌ Before: vague names, boolean flag prop, logic + magic values in JSX, deep nesting,
+//    raw hex color, non-semantic markup.
+function List({ data, b }: { data?: Track[]; b: boolean }) {
+  return (
+    <div>
+      {data && data.length > 0 ? (
+        data.map((d) => (
+          <div className="p-2 text-[#1a1a1a]" onClick={() => doThing(d, b)}>
+            {d.t.length > 20 ? d.t.slice(0, 20) + '...' : d.t}
+          </div>
+        ))
+      ) : (
+        <div>empty</div>
+      )}
+    </div>
+  );
+}
+```
+
+```tsx
+// ✅ After: intention-revealing names, typed props (no flag), guard clause, extracted helper +
+//    named constant, theme token, declarative JSX, semantic + accessible markup.
+const TITLE_MAX = 20;
+const truncate = (text: string, max = TITLE_MAX) =>
+  text.length > max ? `${text.slice(0, max)}…` : text;
+
+interface TrackListProps {
+  tracks: Track[];
+  onSelect: (track: Track) => void;
+}
+
+export function TrackList({ tracks, onSelect }: TrackListProps) {
+  if (tracks.length === 0) return <EmptyState />;
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {tracks.map((track) => (
+        <li key={track.id}>
+          <button className="text-foreground p-2" onClick={() => onSelect(track)}>
+            {truncate(track.title)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+**Version**: 1.5.1 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18

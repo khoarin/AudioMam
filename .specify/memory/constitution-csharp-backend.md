@@ -129,6 +129,44 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
 - Test **behavior and invariants**, not private implementation; cover success, invariant-violation,
   and failure paths.
 
+### XIII. Refactoring Discipline
+
+- **Behavior-preserving + green tests.** Refactor only with the suite green; fast framework-free
+  Domain/Application unit tests are the safety net that makes refactoring safe (the "refactor" in
+  the main constitution's red-green-refactor). A refactor changes structure, never behavior.
+- **Separate refactor from behavior change.** Keep refactors in their own commits/PRs, distinct from
+  feature or bug-fix changes.
+- **Small, automated steps.** Use IDE refactorings (rename per the ubiquitous language, extract
+  method/class/value object); avoid big-bang rewrites without explicit justification.
+- **Refactor toward the DDD standard** — e.g., push logic out of application services and persistence
+  into the domain (eliminate anemic models); replace primitives with value objects; split an
+  oversized aggregate; extract a bounded context when one model serves two languages; remove leaky
+  abstractions (no `IQueryable`/ORM types escaping Infrastructure) and dead code.
+- **Protect the boundaries.** The onion dependency rule MUST remain intact across refactors — guard
+  it with an architecture/dependency test. Public API and OpenAPI contracts stay stable or are
+  explicitly versioned; no silent breaking changes (update `docs/api/` per main-constitution VII).
+- **Legacy/untested code:** add **characterization tests** that pin current behavior before
+  refactoring it. Abstract on the third duplication (rule of three), not the first; leave touched
+  code cleaner (boy-scout rule) without unrelated rewrites.
+
+### XIV. Clean Code
+
+- **Intention-revealing names** drawn from the ubiquitous language (§V); no cryptic abbreviations.
+  Avoid generic `Manager`/`Helper`/`Util` god-classes — name types for their responsibility.
+- **Small methods that do one thing** at a single level of abstraction; if a method needs a comment
+  to explain a block, extract a well-named method. Keep types focused (single responsibility).
+- **Guard clauses over deep nesting.** Validate/return early; keep cyclomatic complexity low.
+- **Few parameters.** Prefer ≤3; group related parameters into a record/value object (counters
+  primitive obsession, §IV). Avoid boolean flag parameters — split the method or use an enum/options.
+- **Command-Query Separation.** A method either changes state or returns a value, not both
+  surprisingly; queries are side-effect-free.
+- **No magic values.** Name numbers/strings as constants or enums.
+- **Comments explain _why_, not _what_.** Prefer self-documenting code; delete commented-out and dead
+  code (warnings-as-errors enforces unused). Do not hide large classes behind `#region` — split them.
+- **Immutability and expressions by default** (records, expression-bodied trivial members); DRY with
+  judgment (rule of three, §XIII); high cohesion, low coupling. Formatting is automated
+  (`.editorconfig` + `dotnet format`).
+
 ## Governance
 
 - This back-end constitution is **authoritative for `src/`/back-end `tests/`** and is subordinate to
@@ -221,4 +259,44 @@ public sealed class RenameFileHandler(IAudioFileRepository repo, IUnitOfWork uow
 }
 ```
 
-**Version**: 1.0.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+### Clean code & refactoring (before → after) — §XIII, §XIV
+
+```csharp
+// ❌ Before: vague names, boolean flag param, deep nesting, magic numbers, primitive money,
+//    command + query mixed (CQS violation).
+public decimal Process(Order o, bool apply)
+{
+    if (o != null)
+    {
+        if (o.Items.Count > 0)
+        {
+            decimal t = 0;
+            foreach (var i in o.Items) t += i.Price * i.Qty;
+            if (t > 100) t = t * 0.9m;
+            if (apply) o.Total = t;
+            return t;
+        }
+    }
+    return 0;
+}
+```
+
+```csharp
+// ✅ After: named constants, guard clauses, intention-revealing names, Money value object
+//    (no primitive obsession), pure query (CQS) — applying the total is a separate command on
+//    the aggregate. Line total lives on the item (rich model).
+private const decimal BulkThreshold = 100m;
+private const decimal BulkDiscountRate = 0.10m;
+
+public Money CalculateTotal(Order order)
+{
+    ArgumentNullException.ThrowIfNull(order);
+    if (order.Items.Count == 0)
+        return Money.Zero;
+
+    var subtotal = order.Items.Aggregate(Money.Zero, (sum, item) => sum + item.LineTotal);
+    return subtotal > BulkThreshold ? subtotal.ApplyDiscount(BulkDiscountRate) : subtotal;
+}
+```
+
+**Version**: 1.2.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
