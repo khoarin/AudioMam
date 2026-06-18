@@ -1,5 +1,7 @@
 using System.Reflection;
 using AudioMam.Application.Auth;
+using AudioMam.Application.Catalog.CreateFolder;
+using AudioMam.Domain.Catalog;
 using AudioMam.Domain.Identity;
 using FluentAssertions;
 using Xunit;
@@ -28,6 +30,24 @@ public class DependencyRuleTests
         var application = typeof(SignInUseCase).Assembly;
         var refs = ReferencedAudioMamAssemblies(application).ToList();
 
+        refs.Should().Contain("AudioMam.Domain");
+        refs.Should().NotContain("AudioMam.Infrastructure");
+        refs.Should().NotContain("AudioMam.Api");
+    }
+
+    [Fact]
+    public void Catalog_domain_lives_in_the_dependency_free_Domain_assembly()
+    {
+        // The Catalog bounded context is part of the Domain assembly, which depends on nothing.
+        typeof(Folder).Assembly.Should().BeSameAs(typeof(AuthorizedUser).Assembly);
+        ReferencedAudioMamAssemblies(typeof(Folder).Assembly).Should().BeEmpty(
+            "the Catalog Domain code must not depend on any other AudioMam layer");
+    }
+
+    [Fact]
+    public void Catalog_application_depends_only_on_Domain()
+    {
+        var refs = ReferencedAudioMamAssemblies(typeof(CreateFolderHandler).Assembly).ToList();
         refs.Should().Contain("AudioMam.Domain");
         refs.Should().NotContain("AudioMam.Infrastructure");
         refs.Should().NotContain("AudioMam.Api");
