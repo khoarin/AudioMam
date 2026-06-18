@@ -10,7 +10,7 @@ public sealed class AuthorizedUser
     public AuthorizedUser(string username)
     {
         if (string.IsNullOrWhiteSpace(username))
-            throw new ArgumentException("Username is required.", nameof(username));
+            throw new DomainException("Username is required.");
 
         Username = username;
     }
