@@ -167,6 +167,26 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
   judgment (rule of three, §XIII); high cohesion, low coupling. Formatting is automated
   (`.editorconfig` + `dotnet format`).
 
+### XV. Asynchronous Programming (expands §X)
+
+- **Async all the way.** I/O-bound operations are `async` end to end. **Never block on async** —
+  no `.Result`, `.Wait()`, `.GetAwaiter().GetResult()`, or `Thread.Sleep` (use `await Task.Delay`).
+  Sync-over-async deadlocks and starves the thread pool.
+- **Honor `CancellationToken`.** Every async I/O method accepts a `CancellationToken` and passes it
+  down; endpoints flow the request's `HttpContext.RequestAborted`/endpoint `CancellationToken` into
+  the application and infrastructure so work is cancelled when the caller goes away.
+- **`async Task`, not `async void`** — except for genuine event handlers. `async void` cannot be
+  awaited and its exceptions crash the process.
+- **`ConfigureAwait(false)` in library layers** (Domain/Application/Infrastructure class libraries)
+  to avoid capturing a context; it is unnecessary in the ASP.NET Core request path (no sync context)
+  but harmless.
+- **Don't await sequentially when independent.** Start independent operations and `await
+  Task.WhenAll(...)`; await in a loop only for genuinely dependent steps.
+- **Name async methods with the `Async` suffix**; return `Task`/`ValueTask` (`ValueTask` only on
+  measured hot paths). Stream sequences with `IAsyncEnumerable<T>` + `[EnumeratorCancellation]`.
+- **Surface, don't swallow.** Let exceptions propagate to the boundary handler (§XI); never
+  `catch { }` an awaited call to hide failures.
+
 ## Governance
 
 - This back-end constitution is **authoritative for `src/`/back-end `tests/`** and is subordinate to
@@ -299,4 +319,4 @@ public Money CalculateTotal(Order order)
 }
 ```
 
-**Version**: 1.2.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+**Version**: 1.3.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18

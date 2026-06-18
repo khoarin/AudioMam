@@ -22,6 +22,11 @@ constitution.
   and record that reason in the PR. Before adopting a library, vet it for active maintenance,
   accessibility, bundle size, TypeScript support, and license. Any custom component MUST still meet
   every standard here (a11y, types, Tailwind tokens, tests).
+- **Adopted design system & icons.** The project's component library is **shadcn/ui** (Radix
+  primitives + Tailwind, vendored under `@/components/ui` so the code is owned in-repo); the icon
+  library is **lucide-react**. Use these by default; introduce an alternative only with recorded
+  justification. Import icons individually (`import { Play } from 'lucide-react'`), size them with
+  Tailwind utilities (`size-4`), and let them inherit color via `currentColor`/theme tokens.
 - Each component has a single responsibility and is small enough to read at a glance; extract a
   child component or a custom hook before a file becomes hard to follow.
 - Prefer **composition over configuration**: build complex UI by composing small components and
@@ -213,6 +218,35 @@ render or via a selector.
 - **DRY with judgment.** Remove genuine duplication (rule of three, §XI); favor high cohesion and low
   coupling between features. Consistent formatting is automated (Prettier + ESLint, §X).
 
+### XIII. Asynchronous Programming
+
+- **Server async goes through TanStack Query** (§III), not hand-rolled `fetch` in effects/handlers.
+  Read async state from the hook (`isPending`/`isError`/`data`); don't mirror it into `useState`.
+- **No floating promises.** Every promise is `await`ed (in `try/catch` or a mutation's
+  `onError`), returned, or explicitly discarded with `void` for intentional fire-and-forget
+  (e.g., `void i18n.changeLanguage('vi')`). Surface failures in the UI — never swallow them.
+- **Never pass an `async` function directly to `useEffect`.** Define the async function inside the
+  effect and call it; return a cleanup. Use an `AbortController`/`AbortSignal` to cancel in-flight
+  work on unmount (TanStack Query handles this for queries).
+- **`async` event handlers must handle their own errors** and avoid setting state after unmount.
+  Don't mark a handler `async` unless it awaits.
+- **Render is synchronous** — never `await` during render; use Suspense/query states for async data.
+- **Parallelize independent awaits** with `Promise.all`; await sequentially only for dependent steps.
+
+### XIV. Forms & Validation
+
+- **React Hook Form (RHF) for all non-trivial forms.** Register inputs (uncontrolled by default) for
+  minimal re-renders; do not duplicate form state in `useState` — RHF owns it.
+- **Schema-based validation with Zod** via `@hookform/resolvers`. The Zod schema is the single
+  source of validation, and the form value type is inferred from it (`z.infer`) — no hand-written
+  duplicate types (§II).
+- **`Controller` only for controlled / third-party inputs**; prefer `register` for native inputs.
+- **Accessible errors.** Each field associates its message via `aria-invalid` + `aria-describedby`;
+  validation messages are i18n keys resolved through react-i18next (§VII), never hardcoded strings.
+- **Server/submit errors** are surfaced from the mutation's error state (§III) or via RHF
+  `setError`, mapping back-end error codes to localized messages — distinct from client-side
+  field validation.
+
 ## Governance
 
 - This front-end constitution is **authoritative for `apps/` code** and is subordinate to the main
@@ -360,4 +394,4 @@ export function TrackList({ tracks, onSelect }: TrackListProps) {
 }
 ```
 
-**Version**: 1.5.1 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+**Version**: 1.8.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
