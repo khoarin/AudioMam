@@ -49,7 +49,10 @@ the skeleton work while generalizing for the broader system (FR-012).
 
 ## 3. Front-end stack
 
-- **Decision**: React 18 + TypeScript, built with Vite.
+- **Decision**: React 19 + TypeScript, built with Vite. Styling: **Tailwind CSS v4** (CSS-first
+  `@theme` tokens via `@tailwindcss/vite`). Server state: **TanStack Query**; global client state:
+  **Zustand** (added when needed). Component variants via `class-variance-authority`; render-error
+  boundary via `react-error-boundary`. These conform to constitution-frontend.md.
 - **Rationale**: Largest ecosystem and talent pool, strong fit for the complex real-time
   waveform/multitrack UI coming in later sprints, mature i18n via react-i18next, fast dev loop with
   Vite. (User-selected.)

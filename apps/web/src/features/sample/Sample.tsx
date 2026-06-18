@@ -1,38 +1,43 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, getSample, logout, type SampleResult } from '../../lib/apiClient';
+import { ApiError } from '../../lib/apiClient';
 import { errorCodeToI18nKey } from '../../lib/errors';
+import { Button } from '@/components/ui/button';
+import { useLogout } from '../auth/useAuth';
+import { useSampleOperation } from './useSampleOperation';
 
 export function Sample({ onSignOut }: { onSignOut: () => void }) {
   const { t } = useTranslation();
-  const [result, setResult] = useState<SampleResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const sample = useSampleOperation();
+  const logout = useLogout();
 
-  async function run() {
-    setError(null);
-    try {
-      setResult(await getSample());
-    } catch (err) {
-      const code = err instanceof ApiError ? err.problem.code : undefined;
-      setError(t(errorCodeToI18nKey(code)));
-    }
+  function handleSignOut() {
+    logout.mutate(undefined, { onSuccess: onSignOut });
   }
 
-  async function signOut() {
-    await logout();
-    onSignOut();
-  }
+  const errorKey = sample.isError
+    ? errorCodeToI18nKey(sample.error instanceof ApiError ? sample.error.problem.code : undefined)
+    : null;
 
   return (
-    <section>
-      <button onClick={run}>{t('sample.run')}</button>
-      <button onClick={signOut}>{t('auth.signOut')}</button>
-      {result && (
-        <p>
-          {t('sample.result')}: {result.value}
+    <section className="flex flex-col items-center gap-3">
+      <div className="flex gap-2">
+        <Button onClick={() => sample.mutate()} disabled={sample.isPending}>
+          {t('sample.run')}
+        </Button>
+        <Button variant="ghost" onClick={handleSignOut}>
+          {t('auth.signOut')}
+        </Button>
+      </div>
+      {sample.data && (
+        <p className="text-foreground">
+          {t('sample.result')}: {sample.data.value}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {errorKey && (
+        <p role="alert" className="text-destructive text-sm">
+          {t(errorKey)}
+        </p>
+      )}
     </section>
   );
 }

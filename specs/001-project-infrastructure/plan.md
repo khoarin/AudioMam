@@ -26,8 +26,11 @@ interfaces; the real database and migrations arrive at Sprint 4.
 
 **Primary Dependencies**: ASP.NET Core (Minimal API + OpenAPI via Swashbuckle), Serilog
 (structured logging + correlation enrichment), Microsoft.FeatureManagement (feature flags),
-ASP.NET Core HealthChecks; React 18 + Vite, react-i18next (i18n), React Router. ffmpeg is the
-planned audio engine from Sprint 1 (not used in Sprint 0).
+ASP.NET Core HealthChecks; React 19 + Vite + TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`,
+CSS-first theme), TanStack Query (server state), react-i18next (i18n), `class-variance-authority`
+for component variants, react-error-boundary; Zustand is added for global client state when the
+editor/workspace sprints need it. ffmpeg is the planned audio engine from Sprint 1 (not used in
+Sprint 0).
 
 **Storage**: Sprint 0 uses in-memory/stub persistence behind a repository abstraction. Planned
 database from Sprint 4: PostgreSQL (cross-platform for hybrid deploy, strong Unicode/Vietnamese

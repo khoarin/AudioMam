@@ -8,12 +8,16 @@ export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
 
   return (
-    <main>
-      <header>
-        <h1>{t('app.title')}</h1>
-        <label>
-          {t('language.label')}:{' '}
-          <select value={i18n.language} onChange={(e) => void i18n.changeLanguage(e.target.value)}>
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 p-6">
+      <header className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">{t('app.title')}</h1>
+        <label className="text-muted-foreground flex items-center gap-2 text-sm">
+          {t('language.label')}
+          <select
+            className="border-border bg-background rounded-(--radius) border px-2 py-1"
+            value={i18n.language}
+            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+          >
             <option value="en">{t('language.en')}</option>
             <option value="vi">{t('language.vi')}</option>
           </select>

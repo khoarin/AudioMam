@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, afterEach } from 'vitest';
+import { screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../src/i18n';
 import App from '../src/App';
+import { renderWithProviders } from './test-utils';
 
 afterEach(async () => {
   await i18n.changeLanguage('en');
@@ -9,14 +10,14 @@ afterEach(async () => {
 
 describe('localization (front-end only, English + Vietnamese)', () => {
   it('renders English by default', () => {
-    render(<App />);
-    expect(screen.getByText('Sign in')).toBeInTheDocument();
+    renderWithProviders(<App />);
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('switches to Vietnamese and renders diacritics intact', async () => {
-    render(<App />);
+    renderWithProviders(<App />);
     await i18n.changeLanguage('vi');
     // "Đăng nhập" exercises Vietnamese diacritics round-tripping through the UI.
-    expect(await screen.findByText('Đăng nhập')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
   });
 });

@@ -4,7 +4,9 @@
     "username": "Tên đăng nhập",
     "password": "Mật khẩu",
     "signIn": "Đăng nhập",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "username_required": "Vui lòng nhập tên đăng nhập.",
+    "password_required": "Vui lòng nhập mật khẩu."
   },
   "sample": { "run": "Chạy thao tác mẫu", "result": "Kết quả" },
   "language": { "label": "Ngôn ngữ", "en": "Tiếng Anh", "vi": "Tiếng Việt" },

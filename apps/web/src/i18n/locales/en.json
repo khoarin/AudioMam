@@ -4,7 +4,9 @@
     "username": "Username",
     "password": "Password",
     "signIn": "Sign in",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "username_required": "Username is required.",
+    "password_required": "Password is required."
   },
   "sample": { "run": "Run sample operation", "result": "Result" },
   "language": { "label": "Language", "en": "English", "vi": "Vietnamese" },
