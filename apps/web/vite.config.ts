@@ -15,7 +15,7 @@ export default defineConfig({
   server: {
     proxy: {
       // Forward API calls to the back-end (hybrid: same-origin in production).
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      '/api': { target: 'http://localhost:5080', changeOrigin: true },
     },
   },
   test: {
