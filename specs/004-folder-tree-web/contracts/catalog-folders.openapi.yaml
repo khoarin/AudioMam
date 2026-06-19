@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: AudioMam API — Sprint 3 (Catalog · Folder Tree on Web)
+  version: 0.3.0
+  description: >
+    Sprint 3 folder-management HTTP contract consumed by the Web folder tree. Extends the Sprint 1
+    (002) Catalog design-time contract by ADDING folder rename (PATCH /folders/{id}) and a list of
+    the current user's root folders (GET /folders) for the tree's top level. This design-time
+    contract is MERGED into docs/api/audiomam-api.openapi.yaml (the canonical source of truth per
+    constitution Principle VI) in the same change set as the endpoints. All endpoints are gated
+    behind the `Catalog` feature flag and require an authenticated session (Sprint 0 cookie). The
+    back-end does NOT localize; errors carry a stable, locale-independent `code` the client maps to
+    en/vi. Folder MOVE/reparenting is intentionally NOT in this contract (out of scope, FR-003a).
+servers:
+  - url: /api
+    description: Same-origin API base
+tags:
+  - name: folders
+
+paths:
+  /folders:
+    get:
+      tags: [folders]
+      summary: List the current user's root folders (tree top level)   # NEW in Sprint 3
+      description: >
+        Returns the authenticated user's non-deleted root folders (parentId = null) for the first
+        level of the folder tree. Children are loaded lazily via /folders/{id}/contents (FR-001/FR-002).
+      operationId: listRootFolders
+      responses:
+        '200':
+          description: The user's root folders (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Folder' }
+        '401': { $ref: '#/components/responses/Problem' }   # no active session
+    post:
+      tags: [folders]
+      summary: Create a folder (root when parentId omitted, else child)
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFolderRequest' }
+      responses:
+        '201':
+          description: Folder created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/Problem' }   # invalid/empty/over-length name (catalog.folder.invalid_name), depth>10 (catalog.folder.depth_exceeded)
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # no write right on parent (catalog.access.denied)
+        '404': { $ref: '#/components/responses/Problem' }   # parent not found (catalog.folder.not_found)
+        '409': { $ref: '#/components/responses/Problem' }   # duplicate sibling name (catalog.folder.duplicate_name)
+
+  /folders/{folderId}:
+    get:
+      tags: [folders]
+      summary: Get a folder
+      operationId: getFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '200':
+          description: The folder.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [folders]
+      summary: Rename a folder                                          # NEW in Sprint 3
+      description: >
+        Renames the folder, enforcing the same case-insensitive/NFC sibling-name uniqueness and
+        validity rules as creation (FR-004/FR-006). Folder move is NOT supported here (FR-003a).
+      operationId: renameFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameFolderRequest' }
+      responses:
+        '200':
+          description: Renamed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.folder.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.folder.not_found
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.folder.duplicate_name
+    delete:
+      tags: [folders]
+      summary: Soft-delete a folder and its contents (recoverable)
+      description: Soft-deletes the folder and cascades the recoverable-delete marker to all descendants (FR-004/FR-005).
+      operationId: deleteFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '204': { description: Soft-deleted; folder and contents no longer appear in browse. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no delete right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.folder.not_found
+
+  /folders/{folderId}/contents:
+    get:
+      tags: [folders]
+      summary: Browse a folder's direct contents (child folders + files by name)
+      operationId: browseFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '200':
+          description: Direct child folders and file entries (deleted items excluded; files shown by name).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FolderContents' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: amid
+      description: HTTP-only session cookie issued by /auth/login (Sprint 0).
+  parameters:
+    FolderId:
+      name: folderId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: RFC 7807 problem detail with a stable, locale-independent code.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    CreateFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique within parent, case-insensitive. }
+        parentId: { type: string, format: uuid, nullable: true, description: Omit/null to create a root folder (free top-level nodes). }
+        isPersonal: { type: boolean, default: false, description: Per-folder shared/personal property (no fixed anchor). }
+    RenameFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: New name; same validity/uniqueness rules as create. }
+    Folder:
+      type: object
+      required: [id, name, ownerId, isPersonal]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        parentId: { type: string, format: uuid, nullable: true }
+        ownerId: { type: string, format: uuid }
+        isPersonal: { type: boolean }
+    FolderContents:
+      type: object
+      required: [folders, files]
+      properties:
+        folders:
+          type: array
+          items: { $ref: '#/components/schemas/Folder' }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/File' }
+    File:
+      type: object
+      required: [id, folderId, name, ownerId, groupId, categoryId, statusId]
+      description: Sprint 3 lists files by name only (no media/import; rich display is Sprint 12).
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: string, format: uuid }
+        name: { type: string }
+        title: { type: string, nullable: true }
+        ownerId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        statusId: { type: string, format: uuid }
+    Problem:
+      type: object
+      description: >
+        RFC 7807-style problem detail. The back-end does not localize; `code` is a stable,
+        locale-independent key the front-end maps to localized (en/vi) text.
+      required: [title, status, code]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: >
+            Stable error key, e.g. catalog.folder.duplicate_name, catalog.folder.invalid_name,
+            catalog.folder.depth_exceeded, catalog.folder.not_found, catalog.access.denied.
+        correlationId: { type: string }
+
+security:
+  - sessionCookie: []

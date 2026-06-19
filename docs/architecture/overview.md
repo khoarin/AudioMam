@@ -10,7 +10,7 @@ modules per constitution Principle VI/VII.
 | `docs/` | Documentation; `docs/api/` holds the OpenAPI source of truth. |
 | `src/` | .NET back-end solution (DDD onion layers). |
 | `apps/` | Front-end code (`apps/web` = React + TypeScript). |
-| `infrastructure/` | Docker, CI, and database migration scripts (`postgres/migration/`, empty until Sprint 4). |
+| `infrastructure/` | Docker, CI, and database migration scripts (`postgres/migration/` — Flyway; `V2` adds the Catalog schema in Sprint 3). |
 | `tests/` | Back-end test projects (`AudioMam.Tests`). |
 
 ## Back-end — Domain-Driven Design (onion)
@@ -22,7 +22,7 @@ Dependencies point inward only: **Api → Infrastructure → Application → Dom
 | --- | --- |
 | `AudioMam.Domain` | Entities, value objects, aggregates, and ports. Bounded contexts: **Identity** (`AuthorizedUser`), **Sample** (`SampleOperationResult`); **SharedKernel** (`CorrelationId`). Depends on nothing. |
 | `AudioMam.Application` | Use cases: `SignInUseCase`, `RunSampleOperationUseCase`. Depends on Domain only. |
-| `AudioMam.Infrastructure` | Adapters implementing Domain ports: `InMemoryUserRepository`, `HardcodedAuthenticator` (stub persistence; real DB at Sprint 4). |
+| `AudioMam.Infrastructure` | Adapters implementing Domain ports: `InMemoryUserRepository`, `HardcodedAuthenticator` (stub identity persistence); the Catalog context uses **Dapper/PostgreSQL** (Sprint 3, see below). |
 | `AudioMam.Api` | ASP.NET Core host / composition root: endpoints, cookie auth, Serilog logging, correlation + exception middleware, health checks, feature flags. |
 
 ## Cross-cutting
@@ -41,7 +41,46 @@ Dependencies point inward only: **Api → Infrastructure → Application → Dom
 Containerized with Docker (`infrastructure/docker/`); the same image runs on-prem and in cloud
 (FR-011). Compose for dev/staging in Sprint 0; orchestration chosen per environment later.
 
+## Front-end UI foundation (Sprint 2)
+
+`apps/web` gained the shared **design-token system** (light + dark, single blue accent, four status
+colors, editor-ready tokens per §XV.a) in `src/index.css`, a persisted **light/dark theme toggle**
+(`src/features/theme/`, no flash via the inline script in `index.html`), and the **shared component
+library** (`src/components/ui/`) plus a demonstration **reference screen + component gallery**
+(`src/app/`, gated by `VITE_FEATURE_UI_SHOWCASE`). See
+[ui-components.md](ui-components.md) and [theming.md](theming.md).
+
+> **Constitution drift note (for a future PATCH, per Principle VII):** the main constitution's
+> "Shared UI foundation first … built early **(S5)**" predates the master roadmap (`plan.md`), which
+> places the UI foundation & theme at **S2**. The roadmap is authoritative for sprint numbering; the
+> "(S5)" wording is stale and should be amended to "(S2)" in a PATCH. No behavior change.
+
+## Catalog — folder tree (Sprint 3)
+
+Sprint 3 delivers the first end-to-end **folder management** surface (UI → API → PostgreSQL) and, in
+doing so, **completes the Catalog vertical slice** that Sprint 1 left at the Domain + Application
+layers.
+
+| Layer | Sprint 3 additions |
+| --- | --- |
+| `AudioMam.Domain/Catalog` | `IFolderRepository` extended with `GetRootsAsync` (tree top level) and `UpdateAsync` (rename). The `Folder` aggregate (with `Rename`, soft-delete, depth) is unchanged. |
+| `AudioMam.Application/Catalog` | New use cases `RenameFolderHandler`, `ListRootFoldersHandler`; `BrowseFolderHandler` now lists files via the `IFolderContentReader` read port (CQRS read side). |
+| `AudioMam.Infrastructure/Persistence` | **Dapper/Npgsql** adapter: `FolderRepository`, `FolderContentReader`, scoped `CatalogSession` (connection + lazy transaction) and `UnitOfWork`; registered via `AddCatalogPersistence`. Rows map through mutable POCOs (back-end constitution §VIII). |
+| `infrastructure/postgres/migration` | `V2__catalog_folders.sql` — `catalog.folders` + `catalog.files` with soft-delete columns and uniqueness indexes (applied by Flyway). |
+| `AudioMam.Api` | `CatalogEndpoints` (`/api/folders` create/list-roots/browse/rename/delete) behind the **`Catalog`** feature flag + `RequireAuthorization`; domain failures map to RFC 7807 codes (`catalog.folder.*`). |
+| `apps/web/src/features/catalog` | The Web folder tree: a TanStack Query data layer (`api.ts`, `catalogKeys`), an accessible WAI-ARIA **`FolderTree`**, `FolderContents`, and create/rename/delete dialogs (RHF + Zod), composed in `FolderTreePanel` and shown after sign-in in `App.tsx`. |
+
+The folder contract is merged into [api/audiomam-api.openapi.yaml](api/audiomam-api.openapi.yaml)
+(adds rename + list-roots), the source of truth both ends build against.
+
+> **Slice-completion reconciliation (Principle VII):** the roadmap framed Sprint 3 as a UI sprint
+> "depending on S1/S2", implying S1 had shipped the folder *service*. In fact S1 stopped at
+> Domain + Application (no persistence/API/contract). Sprint 3 therefore adds the persistence,
+> endpoints, two use cases, and contract merge in addition to the Web tree — exactly the "add to the
+> contract and service what the UI needs" the spec authorized (FR-016). No S1 domain behavior changed.
+
 ## Deferred (by design)
 
-Audio handling (Sprint 1), real database + migrations (Sprint 4), availability/uptime targets and
-load testing (Hardening H1), full metrics/distributed tracing, and the formal CI host choice.
+Audio handling and the file model beyond a by-name listing (Sprint 4 import; Sprint 12 display
+modes), the full multi-file trash/restore UI (Sprint 7), availability/uptime targets and load
+testing (Hardening H1), full metrics/distributed tracing, and the formal CI host choice.

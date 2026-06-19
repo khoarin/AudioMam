@@ -17,6 +17,7 @@ public class FolderHandlersTests
 {
     private readonly IFolderRepository _folders = Substitute.For<IFolderRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+    private readonly IFolderContentReader _contentReader = Substitute.For<IFolderContentReader>();
 
     [Fact]
     public async Task Create_root_persists_and_commits()
@@ -65,7 +66,7 @@ public class FolderHandlersTests
     {
         var id = Guid.NewGuid();
         _folders.GetAsync(new FolderId(id), Arg.Any<CancellationToken>()).Returns((Folder?)null);
-        var sut = new BrowseFolderHandler(_folders);
+        var sut = new BrowseFolderHandler(_folders, _contentReader);
 
         var act = () => sut.ExecuteAsync(new BrowseFolderQuery(id), CancellationToken.None);
 

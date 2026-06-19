@@ -5,6 +5,14 @@
     <ProjectReference Include="..\AudioMam.Domain\AudioMam.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Catalog persistence: Dapper (the IFolderRepository adapter) over Npgsql / PostgreSQL. -->
+    <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="Npgsql" Version="9.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

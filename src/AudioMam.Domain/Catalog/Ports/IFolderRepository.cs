@@ -1,4 +1,5 @@
 using AudioMam.Domain.Catalog.ValueObjects;
+using AudioMam.Domain.Identity;
 
 namespace AudioMam.Domain.Catalog.Ports;
 
@@ -16,7 +17,13 @@ public interface IFolderRepository
 
     Task<IReadOnlyList<Folder>> GetChildrenAsync(FolderId parentId, CancellationToken ct);
 
+    /// <summary>The owner's non-deleted root folders (parentId = null) — the tree's top level (FR-001).</summary>
+    Task<IReadOnlyList<Folder>> GetRootsAsync(UserId owner, CancellationToken ct);
+
     Task AddAsync(Folder folder, CancellationToken ct);
+
+    /// <summary>Persist a mutated folder (Sprint 3: a rename — the only mutable field is the name).</summary>
+    Task UpdateAsync(Folder folder, CancellationToken ct);
 
     /// <summary>Soft-delete the folder and all descendant folders/files as one unit (FR-004).</summary>
     Task SoftDeleteSubtreeAsync(FolderId id, DateTimeOffset deletedAt, CancellationToken ct);
