@@ -74,6 +74,31 @@ describe('design tokens', () => {
     }
   });
 
+  it('exposes the editor-ready tokens to Tailwind via @theme inline (Sprint 3A consumes them)', () => {
+    // The editor shell composes from these utilities (bg-editor-surface-1, bg-track, bg-clip[-selected],
+    // bg-meter-low/mid/high, …); each must be mapped under @theme inline so Tailwind generates them.
+    const editorColorTokens = [
+      '--color-editor-surface-1',
+      '--color-editor-surface-2',
+      '--color-editor-surface-3',
+      '--color-track',
+      '--color-clip',
+      '--color-clip-selected',
+      '--color-state-arm',
+      '--color-state-solo',
+      '--color-state-mute',
+      '--color-state-record',
+      '--color-waveform',
+      '--color-meter-low',
+      '--color-meter-mid',
+      '--color-meter-high',
+      '--color-playhead',
+    ];
+    for (const t of editorColorTokens) {
+      expect(css).toContain(`${t}:`);
+    }
+  });
+
   it('keeps the blue accent chromatic (primary has non-zero oklch chroma in light)', () => {
     // oklch(L C H) — the accent must carry hue/chroma, not be a neutral grayscale value (C=0).
     const primary = light.match(/--primary:\s*oklch\(([^)]+)\)/);

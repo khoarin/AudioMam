@@ -1,17 +1,36 @@
 import type { ReactElement, ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 
-function createWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-  };
+function newQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-/** Render a component with the providers it needs (fresh QueryClient per test). */
+/**
+ * Render a component with the providers it needs: a fresh QueryClient and a MemoryRouter (so
+ * components that use router hooks like `useNavigate`/`<Link>` work). Use `renderWithClient` instead
+ * for tests that mount their own router (e.g. a `RouterProvider` with a memory router).
+ */
 export function renderWithProviders(ui: ReactElement) {
-  return render(ui, { wrapper: createWrapper() });
+  const queryClient = newQueryClient();
+  function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
+  }
+  return render(ui, { wrapper: Wrapper });
+}
+
+/** Render with the QueryClient only (no router) — for tests that supply their own RouterProvider. */
+export function renderWithClient(ui: ReactElement) {
+  const queryClient = newQueryClient();
+  function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  }
+  return render(ui, { wrapper: Wrapper });
 }
 
 export type ThemeName = 'light' | 'dark';

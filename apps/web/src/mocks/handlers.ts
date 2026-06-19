@@ -25,6 +25,15 @@ export const handlers = [
     }),
   ),
 
+  // Runtime feature flags (GET /features). Editor defaults off here; editor-on tests override this.
+  http.get(`${base}/features`, () =>
+    HttpResponse.json([
+      { name: 'SampleBanner', enabled: false },
+      { name: 'Catalog', enabled: true },
+      { name: 'Editor', enabled: false },
+    ]),
+  ),
+
   // --- Catalog folder tree (Sprint 3). A tiny in-memory tree; tests override per scenario. ---
   http.get(`${base}/folders`, () =>
     HttpResponse.json([

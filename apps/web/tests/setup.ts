@@ -31,6 +31,8 @@ if (!globalThis.ResizeObserver) {
   };
 }
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+// React Router's <ScrollRestoration> calls window.scrollTo, which jsdom leaves unimplemented.
+globalThis.scrollTo = (() => {}) as typeof globalThis.scrollTo;
 if (!Element.prototype.hasPointerCapture) Element.prototype.hasPointerCapture = () => false;
 if (!Element.prototype.releasePointerCapture) Element.prototype.releasePointerCapture = () => {};
 

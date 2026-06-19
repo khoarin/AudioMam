@@ -13,6 +13,7 @@
 - **2 clients:** Web is the full-featured client (items 12–18), Mobile is lightweight (item 19).
 - **Web is the main editing surface:** real-time record/playback and multitrack editing in the browser — already proven; this plan implements the production version, reusing the PoC artifacts.
 - **UI foundation & theme are built early** (S2) so all later UI reuses shared components and theme, avoiding repeated rework.
+- **Editor layout shell is built early, front-end-first** (S3A) — right after the folder tree. The audio-editor *layout* (window, toolbar/transport, timeline ruler, track lanes, waveform canvas, meters) is stood up as a **front-end-only shell with mock/empty state**, behind a feature flag, reusing the S2 editor-ready tokens (§XV.a). This validates the editor surface and its interaction design early, so the later editor sprints (S18+) **fill real components and the engine into an existing layout** instead of building layout and engine together. The shell has **no audio** and does **not** depend on S4; real waveforms/behavior arrive from S4 (decode) and S18+ (engine).
 - **Small cross-functional team** (~4–6: backend, web/audio, mobile, AI, QA). Mobile and AI streams run in parallel with the Web stream, so calendar time is shorter than the total sprint count.
 - **Build order: easy → hard.** File management and UI first; the editing engine (highest risk) in the middle; AI last.
 - Use **feature flags**: unfinished features stay hidden and don't block what already works.
@@ -43,6 +44,8 @@ A feature is complete when:
 | Hardening & UAT | H1–H2 | Performance tuning, bug fixing, acceptance | **GA** |
 
 Main stream (Web) ~**40 sprints**; Mobile **5 sprints** and AI **5 sprints** run in parallel. (The 3 former PoC sprints are removed — capability already proven.)
+
+> **Editor layout shell (S3A)** is inserted into R1 as a **front-end-only** deliverable (mock/empty state, behind a feature flag) right after the folder tree. It builds the editor *layout* early; the editor *engine* still lands in R2 (S18+), now filling an existing shell. S3A is a thin FE slice and does not extend the overall sprint count materially.
 
 ---
 
@@ -80,6 +83,15 @@ Main stream (Web) ~**40 sprints**; Mobile **5 sprints** and AI **5 sprints** run
 - **Deliverable:** Users manage folders directly on the Web.
 - **Independent test:** Create → rename → delete folder, reload still correct.
 - **Depends on:** S1, S2.
+
+### Sprint 3A — Editor layout shell (Web, front-end only)
+- **Goal:** Stand up the audio-editor **layout** early — before the engine — so its design and interaction model are validated, and later editor sprints fill components/engine into an existing shell rather than building layout and engine together.
+- **Work:** Build the editor window/shell **only from the S2 shared components + editor-ready tokens** (§XV.a): top toolbar / **transport bar** (play/stop/record placeholders), **timeline ruler**, **track lane area** (add/track-header placeholders), **waveform-canvas placeholder**, **level meters**, and **clip blocks** — all in **mock/empty state** with no audio. Dark-by-default editor surfaces; theme-aware; keyboard-accessible. Gated behind a **feature flag** so it stays hidden until populated.
+- **Deliverable:** A navigable, theme-aware editor **layout** (no audio) reachable behind a flag, composed 100% from shared components/tokens.
+- **Independent test:** Open the editor shell → every region (toolbar/transport, ruler, tracks, waveform area, meters) renders from shared components/tokens in **light and dark**; fully keyboard-navigable; no audio behavior is expected or present.
+- **Front-end only:** No back-end, no decode/playback, no recording, no EDL. Real waveforms arrive after **S4** (import/decode); playback/seek/zoom and the EDL model fill the shell from **S18+**.
+- **Needs further investigation:** Confirm the target editor layout regions and arrangement (single-window now; dockable/float/tab panels are **S13**, multiple editor windows are **S37**) so the shell's structure matches what later sprints will populate.
+- **Depends on:** S2 (tokens + component library), S3 (app shell / navigation). **Not** S4.
 
 ### Sprint 4 — Import, Preview/playback & Format reading (item 12)
 - **Goal:** Bring files into the system, decode them, and play them.
@@ -188,12 +200,12 @@ Main stream (Web) ~**40 sprints**; Mobile **5 sprints** and AI **5 sprints** run
 ## Phase R2 — Core Audio Editor (item 15)
 
 ### Sprint 18 — Editor framework & EDL model
-- **Goal:** Non-destructive editing foundation.
-- **Work:** Open editor window; draw editor waveform; non-destructive EDL/segment model; drag-drop file in. Reuse the proven PoC (in-browser multitrack/waveform).
-- **Deliverable:** Open file into editor, show segments per EDL model.
-- **Independent test:** Open sample file → segments display correctly → EDL state saves/loads correctly.
-- **Note:** Since the standalone feasibility gate was removed, keep extra buffer here — this is the first sprint exercising the real engine at production level.
-- **Depends on:** S4.
+- **Goal:** Non-destructive editing foundation — wire the **engine into the editor layout shell already built in S3A**.
+- **Work:** Populate the S3A shell with real behavior: draw the editor **waveform** from a decoded file; non-destructive **EDL/segment** model; drag-drop file in. The editor window/layout itself already exists (S3A) — this sprint replaces its mock/empty state with the live engine. Reuse the proven PoC (in-browser multitrack/waveform).
+- **Deliverable:** Open a file into the (existing) editor layout, show segments per the EDL model.
+- **Independent test:** Open sample file → segments display correctly in the shell → EDL state saves/loads correctly.
+- **Note:** Since the standalone feasibility gate was removed, keep extra buffer here — this is the first sprint exercising the real engine at production level. The layout being pre-built (S3A) reduces UI risk so this sprint focuses on the engine.
+- **Depends on:** S3A (editor layout shell), S4 (import/decode).
 
 ### Sprint 19 — Play/Seek/Zoom/Undo
 - **Goal:** Basic controls.
@@ -452,6 +464,7 @@ Main stream (Web) ~**40 sprints**; Mobile **5 sprints** and AI **5 sprints** run
 
 - **No separate PoC phase.** In-browser real-time multitrack recording, latency, and broadcast-format reading were already proven; the plan reuses those artifacts. Because the standalone go/no-go gate is gone, the editor framework sprint (**S18**) carries the first real production exercise of the engine — keep extra buffer there.
 - **UI foundation & theme (S2)** built early so all later UI reuses it; it is a precondition for the UI sprints (from S3 on).
+- **Editor layout shell (S3A)** is built front-end-first, right after the folder tree, reusing the S2 editor tokens. It is **decoupled from the engine**: no audio, no S4 dependency. The engine sprints (S18+) then fill this existing shell, so editor *layout* risk is retired in R1 and R2 focuses on the *engine*. (Trade-off: a small amount of R1 capacity moves to the shell, and some layout rework is possible once real waveform-rendering constraints appear at S18.)
 - **The Web stream is the critical path:** R1 → R2 → R3 in sequence.
 - **Mobile (M1–M5)** can start right after R1; runs in parallel with R2/R3.
 - **AI (A1–A4)** is an independent stream, can start in parallel once the platform is stable (after ~S1); only the final integration (A5) needs the editor (S39) ready.
