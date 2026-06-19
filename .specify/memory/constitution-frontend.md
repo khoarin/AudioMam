@@ -35,7 +35,17 @@ constitution.
   presentational components pure (props in, UI out) and side-effect-free where practical.
 - Organize by **feature**: `apps/web/src/features/<feature>/` for feature code, `apps/web/src/lib/`
   for shared utilities, `apps/web/src/components/` for shared presentational components. Avoid
-  cross-feature imports and deep relative paths (`../../../`); use a path alias (e.g., `@/`).
+  cross-feature imports.
+- **Use path aliases, not deep relative imports (`../../`).** Cross-directory imports MUST use a
+  configured path alias; deep relative paths (`../../…`) are a review smell. The alias set:
+  - `@/*` → `src/*` — the catch-all (and what **shadcn/ui** generates, so vendored
+    `components/ui/*` keep `@/`).
+  - Granular aliases preferred for first-party app code: **`@app`**, **`@components`**,
+    **`@features`**, **`@lib`**, **`@i18n`** → the matching `src/` subfolder.
+  - **Same-directory** imports stay relative (`./sibling`) — don't alias within a folder.
+  - Aliases MUST be defined in **`vite.config.ts` (`resolve.alias`)** AND mirrored in
+    **`tsconfig.json` / `tsconfig.app.json` (`compilerOptions.paths`)** so the bundler, the
+    type-checker, and Vitest all resolve them; adding an alias to only one is a defect.
 
 ### II. Type Safety (NON-NEGOTIABLE)
 
@@ -148,8 +158,21 @@ render or via a selector.
   the active theme is a persisted UI preference in a Zustand store (§III).
 - **Mobile-first responsive** using breakpoint variants; do not hand-write media queries outside the
   theme. Use `sr-only` for assistive text.
-- `prettier-plugin-tailwindcss` MUST order class lists. Inline `style` is prohibited for anything a
-  utility can express.
+- `prettier-plugin-tailwindcss` MUST order class lists. **The inline `style` prop is prohibited for
+  anything a utility can express** (colors, spacing, layout, typography → use token-bound utilities).
+  It is **permitted only** for what utilities genuinely cannot express:
+  - **Setting CSS custom properties** (design-token variables) — e.g. theming a third-party widget by
+    mapping its internal variables to our semantic tokens
+    (`style={{ '--normal-bg': 'var(--popover)' }}`, as the sonner `Toaster` does), or handing a token
+    value to a component that reads it. Prefer this "`style` sets a CSS variable, utilities read it"
+    pattern over hard-coded inline values.
+  - **Truly dynamic, runtime-computed values** that cannot be enumerated as static classes (e.g. a
+    transform from drag coordinates, a height measured at runtime, a percentage derived from data —
+    common on the editor canvas). Even then, prefer setting a CSS variable consumed by a utility.
+
+  Any `style` use MUST reference **semantic tokens** (`var(--…)`), never raw palette/hex values, and a
+  static-utility alternative MUST be chosen whenever one exists. Inline `style` for static colors,
+  spacing, or sizing a token already defines is a review blocker.
 
 ### IX. Testing (test-first)
 
@@ -461,9 +484,23 @@ export function TrackList({ tracks, onSelect }: TrackListProps) {
 }
 ```
 
-**Version**: 1.11.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
+**Version**: 1.12.1 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
 
 <!--
+Amendment 1.12.1 (2026-06-19, PATCH — clarification): §I makes the path-alias rule explicit and
+binding — cross-directory imports MUST use a configured alias (`@/` catch-all + granular `@app`,
+`@components`, `@features`, `@lib`, `@i18n`), defined in BOTH `vite.config.ts` and the tsconfig
+`paths`; same-directory imports stay relative; vendored shadcn `components/ui/*` keep `@/`. Reflects
+the alias config added to apps/web. No principle removed/redefined.
+
+Amendment 1.12.0 (2026-06-19, MINOR — expanded guidance): §VIII clarifies the inline `style` prop
+rule — still prohibited for anything a utility can express, but explicitly PERMITTED for (a) setting
+CSS custom properties (mapping a third-party widget's variables to our semantic tokens, e.g. the
+sonner Toaster) and (b) truly dynamic, runtime-computed values utilities cannot enumerate (e.g. drag
+transforms, measured sizes, data-derived percentages on the editor canvas). Any such `style` MUST
+reference semantic tokens, never raw values, and prefer the "style sets a CSS variable, utilities
+read it" pattern. Codifies a pattern adopted in Sprint 2. No principle removed/redefined.
+
 Amendment 1.11.0 (2026-06-19, MINOR — new section): added §XV.a "Editor / Workspace Surfaces" —
 applies the minimal/flat language to the audio editor as a dense, precise functional canvas
 (dark-by-default, functional content color, near-flat tonal layering, visible affordances,

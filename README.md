@@ -101,11 +101,50 @@ pnpm -C apps/web e2e
   (needs Docker running). These arrive with the Sprint 1 persistence layer; `dotnet test` will spin
   the container up automatically.
 
+## Spec-driven development (Spec Kit)
+
+This repo is built with **[Spec Kit](https://github.com/github/spec-kit)**: every feature/sprint is
+**specified → clarified → planned → broken into tasks** *before* code, with the project
+**constitutions** in [`.specify/memory/`](.specify/memory/) as the binding standard. All artifacts
+for a feature live under `specs/<NNN-feature>/` (e.g.
+[`specs/003-ui-foundation-theme/`](specs/003-ui-foundation-theme/)).
+
+You drive it from the AI coding agent (Claude Code) with slash commands, run **in order**:
+
+| Command | Produces | Purpose |
+| --- | --- | --- |
+| `/speckit-specify <description>` | `spec.md`, `checklists/requirements.md` | WHAT/WHY — user stories, requirements, success criteria (no tech). Creates the `specs/<NNN>/` directory. |
+| `/speckit-clarify` | updates `spec.md` | Asks ≤5 targeted questions to remove ambiguity and records the answers. Repeat until no critical gaps remain. |
+| `/speckit-plan` | `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md` | HOW — tech approach + a **Constitution Check** gate. |
+| `/speckit-tasks` | `tasks.md` | Dependency-ordered, **test-first** tasks grouped by user story. |
+| `/speckit-analyze` | report (read-only) | Cross-checks spec ↔ plan ↔ tasks for coverage gaps, duplication, and constitution conflicts. |
+| `/speckit-implement` | code + checked-off `tasks.md` | Executes the tasks phase-by-phase, test-first, marking each `[X]`. |
+
+**Typical flow for a new sprint:** `/speckit-specify "do sprint N"` → `/speckit-clarify` (repeat) →
+`/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`.
+
+Helpers: `/speckit-checklist` (custom review checklist), `/speckit-constitution` (create/amend a
+constitution), `/speckit-taskstoissues` (export tasks to GitHub issues), and
+`/speckit-agent-context-update` (refresh the agent's `CLAUDE.md` plan pointer — runs automatically
+after *specify*/*plan* via the hooks in [`.specify/extensions.yml`](.specify/extensions.yml)).
+
+Configuration lives in [`.specify/`](.specify/): `templates/` (artifact templates), `memory/` (the
+constitutions), `scripts/` (path resolution), and `feature.json` (the active feature directory).
+Feature numbers are assigned sequentially (`init-options.json`).
+
+> **Note (this machine):** the helper scripts resolve the feature directory via `python3`. If a
+> command can't find the feature, a non-functional `python3` App-execution-alias is shadowing the
+> real one — remove it in *Settings → Apps → Advanced app settings → App execution aliases*, or
+> install Python / `jq`.
+
 ## More
 
 - Sprint 0 spec/plan: [specs/001-project-infrastructure/](specs/001-project-infrastructure/)
 - Sprint 1 spec/plan/tasks: [specs/002-data-model-folder-management/](specs/002-data-model-folder-management/)
   ([quickstart validation](specs/002-data-model-folder-management/quickstart.md))
+- Sprint 2 (UI foundation & theme) spec/plan/tasks: [specs/003-ui-foundation-theme/](specs/003-ui-foundation-theme/)
+  ([quickstart](specs/003-ui-foundation-theme/quickstart.md) · [theming](docs/architecture/theming.md)
+  · [UI components](docs/architecture/ui-components.md))
 - API contract: [docs/api/audiomam-api.openapi.yaml](docs/api/audiomam-api.openapi.yaml)
 - CI gate: [docs/architecture/ci-gate.md](docs/architecture/ci-gate.md)
 - Engineering standards: [.specify/memory/](.specify/memory/) — main constitution + back-end,

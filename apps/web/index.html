@@ -5,6 +5,27 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>web</title>
+    <!--
+      Pre-paint theme: set <html data-theme> BEFORE the bundle loads so the user never sees a flash
+      of the wrong theme (FR-005). Mirrors src/features/theme/resolveInitialTheme.ts — keep in sync.
+    -->
+    <script>
+      (function () {
+        var theme = 'light';
+        try {
+          var raw = localStorage.getItem('audiomam-theme');
+          var pref = raw && JSON.parse(raw).state ? JSON.parse(raw).state.preference : null;
+          if (pref === 'light' || pref === 'dark') {
+            theme = pref;
+          } else if (globalThis.matchMedia('(prefers-color-scheme: dark)').matches) {
+            theme = 'dark';
+          }
+        } catch (e) {
+          /* fall back to light on any storage/parse error */
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

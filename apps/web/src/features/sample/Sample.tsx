@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../../lib/apiClient';
-import { errorCodeToI18nKey } from '../../lib/errors';
-import { Button } from '@/components/ui/button';
-import { useLogout } from '../auth/useAuth';
+import { ApiError } from '@lib/apiClient';
+import { errorCodeToI18nKey } from '@lib/errors';
+import { Button } from '@components/ui/button';
+import { useLogout } from '@features/auth/useAuth';
 import { useSampleOperation } from './useSampleOperation';
 
 export function Sample({ onSignOut }: { onSignOut: () => void }) {

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
-import { queryClient } from '../lib/queryClient';
+import { TooltipProvider } from '@components/ui/tooltip';
+import { Toaster } from '@components/ui/sonner';
+import { queryClient } from '@lib/queryClient';
 
 function Fallback() {
   const { t } = useTranslation();
@@ -13,11 +15,14 @@ function Fallback() {
   );
 }
 
-/** Root providers: server-state (TanStack Query) + render-error boundary (§I, §III). */
+/** Root providers: server-state (TanStack Query) + render-error boundary + tooltips + toasts (§I, §III). */
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ErrorBoundary FallbackComponent={Fallback}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>{children}</TooltipProvider>
+        <Toaster />
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }

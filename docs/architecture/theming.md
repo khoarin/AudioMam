@@ -7,6 +7,29 @@ block + one array entry — no component changes. This is the blueprint for the 
 Governing rules: [constitution-frontend.md](../../.specify/memory/constitution-frontend.md)
 (Tailwind v4 §VIII, Zustand for UI state §III, accessibility §VI).
 
+> ## Sprint 2 implementation status (authoritative — supersedes the blueprint below where they differ)
+>
+> Sprint 2 ([spec](../../specs/003-ui-foundation-theme/spec.md)) implemented this system in
+> `apps/web/src/features/theme/` and `apps/web/src/index.css`. The blueprint snippets further down are
+> kept as reference; the **shipped** design differs in these intentional ways:
+>
+> - **Two-state light/dark toggle — no selectable "follow system".** The persisted preference is
+>   `'light' | 'dark' | undefined`. `undefined` (unset) means the effective theme follows the OS and
+>   updates live; the first toggle records an explicit choice that thereafter overrides the OS. There
+>   is **no** user-facing `system` option and **no** `sepia` theme — exactly two themes ship.
+>   See `themeStore.ts`, `useApplyTheme.ts`, `ThemeToggle.tsx`.
+> - **No flash on first paint (FR-005).** An inline `<head>` script in `apps/web/index.html` sets
+>   `<html data-theme>` **before** the bundle runs, mirroring `resolveInitialTheme.ts` and reading the
+>   same `audiomam-theme` localStorage key/shape. Keep the two in sync.
+> - **Single blue accent + four status tokens.** `--primary`/`--ring` are a single blue accent;
+>   `--success`/`--warning`/`--info`/`--destructive` (+ `-foreground`) are the four semantic status
+>   tokens (used by toasts and form errors). All defined for both themes and exposed via `@theme inline`.
+> - **Editor-ready tokens (§XV.a).** A dark surface/elevation scale, functional content palette
+>   (`--track`/`--clip`/`--clip-selected`/`--marker`/`--automation`/`--state-*`) and waveform/meter
+>   colors are defined now (both themes) for reuse by the audio editor (S18+); unused this sprint.
+> - **Theme switching is non-animated.** No transition is applied to the theme change; component
+>   transitions respect `prefers-reduced-motion` (FR-014).
+
 ## Principle: semantic tokens, not raw colors
 
 Components use **semantic tokens** (`bg-background`, `text-foreground`, `bg-primary`) — never raw
