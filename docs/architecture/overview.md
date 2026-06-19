@@ -79,6 +79,35 @@ The folder contract is merged into [api/audiomam-api.openapi.yaml](api/audiomam-
 > endpoints, two use cases, and contract merge in addition to the Web tree — exactly the "add to the
 > contract and service what the UI needs" the spec authorized (FR-016). No S1 domain behavior changed.
 
+## Editor layout shell (Sprint 3A)
+
+Sprint 3A stands up the **audio-editor layout early as a front-end-only shell** in a mock/empty
+state, behind a runtime flag, so the editor surface and interaction model are validated before the
+engine (S18+). It is **front-end only**: no new back-end, audio, or data — the only back-end touch is
+registering the `Editor` flag.
+
+There are now **two app shells**, selected by the **React Router** route tree
+(`apps/web/src/app/router.tsx`) — see front-end constitution §XVI:
+
+| Shell | When | Composition |
+| --- | --- | --- |
+| **Management app shell** (S2/S3, unchanged) | `Editor` flag off, or navigated out via the account menu | `ManagementApp` — header (title + language/theme/sign-out) + the folder view (`FolderTreePanel`). |
+| **Editor app shell** (new, immersive) | authenticated **and** `Editor` flag on — the default post-login home | `EditorApp` — full-screen, dark-by-default surface that takes over the viewport (Management header + folder side nav not shown). |
+
+| Area | Sprint 3A additions (`apps/web/src`) |
+| --- | --- |
+| Feature flag | `features/featureFlags/useFeatureFlag.ts` — TanStack Query over the existing `GET /features`; `'Editor'` read at runtime (like `Catalog`). |
+| Routing | `app/router.tsx` — React Router data router: `/` (post-login home → editor when the flag is on, else redirect to `/folders`), `/folders` (folder view), `/sign-in`, under an auth-guard `ProtectedLayout` + a `RootLayout` (scroll restoration + route error boundary) and a 404. The account menu's **Folder management** uses `useNavigate('/folders')`. |
+| Editor shell | `features/editor/` — `EditorApp` (immersive), `EditorHeader` (menu bar + language/theme + `AccountMenu`), `EditorMenuBar`, `AccountMenu`, `TransportBar`, `EditorTimeline`, `WaveformPlaceholder`, `MeterBridge`, and typed `mockEditorContent.ts` (purely visual). |
+| Shared editor blocks | `components/editor/` — `TrackLane`, `TrackHeader`, `ClipBlock`, `TimelineRuler`, `WaveformCanvas`, `LevelMeter`, `InertControl`; plus the `components/ui/menubar.tsx` primitive — added to the shared library (no shadcn equivalent) so later sprints populate them in place. |
+| Tokens | Consumes the Sprint 2 **editor-ready tokens** (`--editor-surface-*`, `--track`, `--clip[-selected]`, `--state-*`, `--waveform`, `--meter-*`) — no new ad-hoc colors. |
+| Back-end | `src/AudioMam.Api/appsettings.json` — one line: `FeatureManagement.Editor = false` (off by default; toggled on staging/demo). **No** endpoint or `docs/api/` change — `GET /features` simply enumerates one more flag. |
+
+Placeholders (transport, menu-bar actions, clips, track-state chips) are **visibly non-functional**
+(`InertControl`: focusable for keyboard a11y, inert on activation); only language, theme, and the
+account menu (**Sign out**, **Folder management**) are functional. The editor defaults to the dark
+surface set and switches uniformly via a single `data-theme` scope wrapping the whole surface.
+
 ## Deferred (by design)
 
 Audio handling and the file model beyond a by-name listing (Sprint 4 import; Sprint 12 display

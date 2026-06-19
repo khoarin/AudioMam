@@ -16,7 +16,7 @@ const credentialsSchema = z.object({
 
 type Credentials = z.infer<typeof credentialsSchema>;
 
-export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+export function SignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) {
   const { t } = useTranslation();
   const login = useLogin();
   const {

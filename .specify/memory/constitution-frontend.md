@@ -65,6 +65,8 @@ constitution.
   genuinely shared, and only to the nearest common ancestor.
 - **Server state** (anything fetched from the API) → **TanStack Query (React Query)**.
 - **Global client / UI state** (not from the server) → **Zustand**.
+- **URL / navigational state** (current route, path params, query/filter params) → **React Router**;
+  the URL is the source of truth — do not mirror it into Zustand/Context/component state (§XVI).
 - **Static cross-cutting providers** (theme, auth context, i18n) → **React Context** — for stable
   values only, not as a general-purpose mutable store.
 
@@ -337,6 +339,58 @@ precision, all-day tools where literal minimalism backfires. Applying the minima
 "calm chrome + dense functional canvas" keeps the editor consistent with the rest of the app while
 serving real editing work; defining the tokens in S2 prevents editor styling drift at S18.
 
+### XVI. Routing & Navigation (React Router)
+
+Client-side routing is **React Router** (`react-router-dom`), configured as a **data router**
+(`createBrowserRouter` + `RouterProvider`) with a centralized route tree — not hand-rolled
+conditional rendering or bespoke `history` handling.
+
+- **The URL is the source of truth for navigational state.** Route params and **search params**
+  (`useSearchParams`) own "where am I / what is open, selected, or filtered"; do NOT duplicate that in
+  Zustand, Context, or component state (this extends §III's single-source-of-truth rule to
+  navigation). **Parse and validate** search params (e.g. with Zod) and keep them typed (§II) rather
+  than trusting raw strings; use `location.state` only for ephemeral, non-bookmarkable hints — never
+  server data.
+- **Nested & layout routes for shared chrome.** Model shared app shells (header + side nav, the
+  immersive editor surface) as **layout routes** that render `<Outlet/>`; child routes fill the
+  content. Organize routes **by feature** with a central route module that composes each feature's
+  routes (§I); no cross-feature route coupling.
+- **Code-split at route boundaries.** Use route-level lazy loading (React Router's `lazy` route
+  option, or `React.lazy` + `Suspense`) so each route/feature loads on demand with a meaningful
+  fallback (ties to §V).
+- **Server data stays in TanStack Query.** Prefer TanStack Query as the data layer (§III). If a route
+  uses React Router **loaders/actions**, they MUST delegate to the query client
+  (`queryClient.ensureQueryData`) so there is **one cache** — never a second copy of server data in
+  route state. Keep loaders/actions thin (orchestration, not business logic).
+- **Navigate the right way.** In-app navigation uses **`<Link>` / `<NavLink>`** (never a raw `<a>` for
+  internal routes); programmatic navigation uses **`useNavigate`** in event handlers/effects — **never
+  during render** (redirect via a `<Navigate>` element or a loader `redirect()` instead).
+- **Protected & flag-gated routes are declarative.** Auth-guarded areas are a **layout route** that
+  checks the session and redirects to sign-in — not ad-hoc `if (!authenticated)` scattered across
+  screens. Routes for unfinished/flagged work are gated by the **runtime feature flag** (main
+  constitution Principle III): when the flag is off the route is unregistered or redirects to the
+  fallback, so no hidden work leaks (consistent with the Editor-flag pattern).
+- **Errors & not-found.** Every route subtree has an **`errorElement` / `ErrorBoundary`** and there is
+  a catch-all **404** route; route errors render a graceful, localized message (§VII), never a blank
+  or raw screen.
+- **Accessibility on navigation (NON-NEGOTIABLE, §VI).** On route change, **manage focus** (move focus
+  to the main region/heading), announce the new view to assistive technology, and restore scroll with
+  **`<ScrollRestoration>`**. Visible focus and full keyboard operability still bind.
+- **Testing.** Exercise routing through user-centric navigation (RTL with a memory router; Playwright
+  for journeys), asserting visible outcomes and the resulting URL — not router internals (§IX).
+
+**Rationale**: A data router with the URL as the source of truth keeps navigational state shareable,
+bookmarkable, and back/forward-correct; layout routes model the app's shells (Management vs. Editor)
+cleanly; delegating loaders to TanStack Query preserves the single-cache rule; and declarative
+guards/flag-gates keep auth and unfinished work consistent with the project's zero-regression,
+feature-flag discipline.
+
+> **Adoption note (Principle VII):** The app uses React Router per this section. A data router
+> (`apps/web/src/app/router.tsx`) selects the shells via layout routes: `/` is the post-login home
+> (the immersive editor when the `Editor` flag is on, else a redirect to `/folders`), `/folders` is the
+> Management folder view, and `/sign-in` is the public route — all under an auth-guard `ProtectedLayout`.
+> (Sprint 3A's original interim Zustand `navStore` shell switch has been retired.)
+
 ## Governance
 
 - This front-end constitution is **authoritative for `apps/` code** and is subordinate to the main
@@ -401,6 +455,37 @@ export const useUiStore = create<UiState>()(
 
 // Subscribe with a selector (minimal re-renders) — never select the whole store:
 // const sidebarOpen = useUiStore((s) => s.sidebarOpen);
+```
+
+### Routing — React Router data router (layout + protected + flag-gated + lazy) — §XVI
+
+```tsx
+// apps/web/src/app/router.tsx
+import { createBrowserRouter, redirect, Outlet } from 'react-router-dom';
+import { queryClient } from '@lib/queryClient';
+import { sessionQuery } from '@features/auth/api';
+
+// Loader delegates to the query client — one cache, no server data in route state (§III).
+const requireAuth = async () => {
+  const authenticated = await queryClient.ensureQueryData(sessionQuery);
+  return authenticated ? null : redirect('/sign-in');
+};
+
+export const router = createBrowserRouter([
+  { path: '/sign-in', lazy: () => import('@features/auth/SignInRoute') },
+  {
+    element: <Outlet />, // ProtectedLayout renders shared chrome + <Outlet/>
+    loader: requireAuth,
+    children: [
+      // The editor route gates itself on the runtime `Editor` flag, else redirects to /folders.
+      { index: true, lazy: () => import('@features/editor/EditorRoute') },
+      { path: 'folders/*', lazy: () => import('@features/catalog/FolderRoute') },
+      { path: '*', lazy: () => import('@app/NotFoundRoute') },
+    ],
+  },
+]);
+
+// In-app navigation: <NavLink to="/folders">…</NavLink>; programmatic: useNavigate() in handlers.
 ```
 
 ### Variant component — cva + tailwind-merge + semantic tokens — §I, §VIII
@@ -484,9 +569,21 @@ export function TrackList({ tracks, onSelect }: TrackListProps) {
 }
 ```
 
-**Version**: 1.12.1 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
+**Version**: 1.13.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
 
 <!--
+Amendment 1.13.0 (2026-06-19, MINOR — new principle): added §XVI "Routing & Navigation (React
+Router)" — React Router as a centralized data router (`createBrowserRouter` + `RouterProvider`);
+the URL (route + validated search params) is the source of truth for navigational state (extends §III,
+no mirroring into Zustand/Context); nested/layout routes for shared app shells; route-level code
+splitting (§V); loaders/actions delegate to TanStack Query so there is one cache (§III); `<Link>`/
+`useNavigate` (no raw `<a>`, no navigation during render); declarative protected + runtime-flag-gated
+routes (main constitution Principle III); per-route error boundaries + 404; focus management/scroll
+restoration on navigation (§VI); user-centric routing tests (§IX). Adds a §III taxonomy entry for URL
+state and an appendix data-router pattern. Records the Sprint 3A reconciliation (interim Zustand
+`navStore` shell switch → migrate to layout routes when multi-route navigation lands). No principle
+removed/redefined.
+
 Amendment 1.12.1 (2026-06-19, PATCH — clarification): §I makes the path-alias rule explicit and
 binding — cross-directory imports MUST use a configured alias (`@/` catch-all + granular `@app`,
 `@components`, `@features`, `@lib`, `@i18n`), defined in BOTH `vite.config.ts` and the tsconfig

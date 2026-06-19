@@ -74,8 +74,69 @@
     "renamed": "Đã đổi tên thư mục.",
     "deleted": "Đã xóa thư mục."
   },
+  "editor": {
+    "appLabel": "Trình biên tập AudioMam",
+    "previewNotice": "Chỉ xem trước — chưa tải âm thanh. Bộ máy biên tập sẽ có ở giai đoạn sau.",
+    "menubar": {
+      "label": "Thanh trình đơn biên tập",
+      "file": "Tệp",
+      "import": "Nhập tệp…",
+      "openRecent": "Mở gần đây…",
+      "export": "Xuất…",
+      "edit": "Chỉnh sửa",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "view": "Hiển thị",
+      "zoomIn": "Phóng to",
+      "zoomOut": "Thu nhỏ",
+      "help": "Trợ giúp",
+      "about": "Giới thiệu"
+    },
+    "transport": {
+      "label": "Điều khiển phát",
+      "play": "Phát",
+      "stop": "Dừng",
+      "record": "Ghi âm",
+      "rewind": "Tua về đầu",
+      "forward": "Tua đến cuối"
+    },
+    "timeline": {
+      "label": "Dòng thời gian",
+      "ruler": "Thước dòng thời gian",
+      "tracks": "Các rãnh âm thanh"
+    },
+    "track": {
+      "header": "Rãnh {{name}}",
+      "arm": "Bật ghi âm cho rãnh {{name}}",
+      "solo": "Chỉ phát rãnh {{name}}",
+      "mute": "Tắt tiếng rãnh {{name}}",
+      "record": "Bật ghi cho rãnh {{name}}",
+      "clips": "Đoạn trên rãnh {{name}}",
+      "clip": "Đoạn {{name}}"
+    },
+    "waveform": {
+      "label": "Dạng sóng",
+      "empty": "Chưa tải âm thanh",
+      "emptyHint": "Nhập một tệp để xem dạng sóng tại đây."
+    },
+    "meters": {
+      "label": "Đồng hồ mức",
+      "channel": "Mức kênh {{name}}"
+    },
+    "account": {
+      "menu": "Trình đơn tài khoản",
+      "open": "Mở trình đơn tài khoản",
+      "folderManagement": "Quản lý thư mục"
+    }
+  },
   "errors": {
     "unknown": "Đã xảy ra lỗi.",
+    "notFound": {
+      "title": "Không tìm thấy trang",
+      "body": "Trang bạn tìm không tồn tại.",
+      "home": "Về trang chủ"
+    },
+    "route": { "title": "Đã xảy ra lỗi", "home": "Về trang chủ" },
     "auth": {
       "invalid_credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
       "invalid_request": "Vui lòng nhập tên đăng nhập và mật khẩu."

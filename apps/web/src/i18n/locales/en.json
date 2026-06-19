@@ -74,8 +74,69 @@
     "renamed": "Folder renamed.",
     "deleted": "Folder deleted."
   },
+  "editor": {
+    "appLabel": "AudioMam editor",
+    "previewNotice": "Preview only — no audio is loaded. The editor engine arrives in a later sprint.",
+    "menubar": {
+      "label": "Editor menu bar",
+      "file": "File",
+      "import": "Import file…",
+      "openRecent": "Open recent…",
+      "export": "Export…",
+      "edit": "Edit",
+      "undo": "Undo",
+      "redo": "Redo",
+      "view": "View",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "help": "Help",
+      "about": "About"
+    },
+    "transport": {
+      "label": "Transport controls",
+      "play": "Play",
+      "stop": "Stop",
+      "record": "Record",
+      "rewind": "Rewind to start",
+      "forward": "Forward to end"
+    },
+    "timeline": {
+      "label": "Timeline",
+      "ruler": "Timeline ruler",
+      "tracks": "Track lanes"
+    },
+    "track": {
+      "header": "Track {{name}}",
+      "arm": "Arm track {{name}} for recording",
+      "solo": "Solo track {{name}}",
+      "mute": "Mute track {{name}}",
+      "record": "Record-enable track {{name}}",
+      "clips": "Clips on track {{name}}",
+      "clip": "Clip {{name}}"
+    },
+    "waveform": {
+      "label": "Waveform",
+      "empty": "No audio loaded",
+      "emptyHint": "Import a file to see its waveform here."
+    },
+    "meters": {
+      "label": "Level meters",
+      "channel": "Channel {{name}} level"
+    },
+    "account": {
+      "menu": "Account menu",
+      "open": "Open account menu",
+      "folderManagement": "Folder management"
+    }
+  },
   "errors": {
     "unknown": "Something went wrong.",
+    "notFound": {
+      "title": "Page not found",
+      "body": "The page you're looking for doesn't exist.",
+      "home": "Go to home"
+    },
+    "route": { "title": "Something went wrong", "home": "Go to home" },
     "auth": {
       "invalid_credentials": "Invalid username or password.",
       "invalid_request": "Username and password are required."
