@@ -8,14 +8,22 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
+    // Path aliases — MUST mirror the `paths` in tsconfig(.app).json. Prefer these over deep relative
+    // imports (`../../`). `@` is the catch-all src root (required by shadcn/ui); the granular aliases
+    // below are preferred for first-party app code. See constitution-frontend.md §I.
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      '@app': path.resolve(import.meta.dirname, './src/app'),
+      '@components': path.resolve(import.meta.dirname, './src/components'),
+      '@features': path.resolve(import.meta.dirname, './src/features'),
+      '@lib': path.resolve(import.meta.dirname, './src/lib'),
+      '@i18n': path.resolve(import.meta.dirname, './src/i18n'),
     },
   },
   server: {
     proxy: {
       // Forward API calls to the back-end (hybrid: same-origin in production).
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      '/api': { target: 'http://localhost:5080', changeOrigin: true },
     },
   },
   test: {

@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Sample } from '../src/features/sample/Sample';
+import { Sample } from '@features/sample/Sample';
 import { renderWithProviders } from './test-utils';
 
 describe('Sample', () => {

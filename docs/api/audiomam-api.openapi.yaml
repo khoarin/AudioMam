@@ -1,18 +1,19 @@
 openapi: 3.1.0
 info:
-  title: AudioMam API — Sprint 0 (Foundation)
-  version: 0.1.0
+  title: AudioMam API
+  version: 0.3.0
   description: >
-    Sprint 0 foundation contract: minimal authentication (single hardcoded credential),
-    a trivial non-audio sample operation, and health/readiness checks. This is the design-time
-    contract; the canonical source of truth is committed to docs/api/audiomam-api.openapi.yaml
-    per constitution Principle VI, and the implementation MUST conform to it.
+    Canonical AudioMam API contract (source of truth per constitution Principle VI). Sprint 0
+    foundation (auth, a sample operation, health/readiness); Sprint 3 adds the Catalog folder tree
+    (create/list-roots/browse/rename/soft-delete) consumed by the Web client. The back-end does NOT
+    localize; errors carry a stable, locale-independent `code` the front-end maps to en/vi.
 servers:
   - url: /api
     description: Same-origin API base (hybrid on-prem / cloud)
 tags:
   - name: auth
   - name: sample
+  - name: folders
   - name: ops
 
 paths:
@@ -86,6 +87,107 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /auth/session:
+    get:
+      tags: [auth]
+      summary: Probe whether the current session cookie is valid
+      description: Lets the SPA restore the authenticated view on reload (204 if authenticated, else 401).
+      operationId: getSession
+      responses:
+        '204': { description: The session is valid. }
+        '401': { description: No active session. }
+
+  /folders:
+    get:
+      tags: [folders]
+      summary: List the current user's root folders (folder tree top level)
+      operationId: listRootFolders
+      responses:
+        '200':
+          description: The user's root folders (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Folder' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [folders]
+      summary: Create a folder (root when parentId omitted, else child)
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFolderRequest' }
+      responses:
+        '201':
+          description: Folder created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.folder.invalid_name / depth_exceeded
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied
+        '404': { $ref: '#/components/responses/Problem' }   # parent not found (catalog.folder.not_found)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.folder.duplicate_name
+
+  /folders/{folderId}:
+    parameters:
+      - name: folderId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [folders]
+      summary: Rename a folder
+      operationId: renameFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameFolderRequest' }
+      responses:
+        '200':
+          description: Renamed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.folder.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.folder.not_found
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.folder.duplicate_name
+    delete:
+      tags: [folders]
+      summary: Soft-delete a folder and its contents (recoverable)
+      operationId: deleteFolder
+      responses:
+        '204': { description: Soft-deleted; folder and contents no longer appear in browse. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /folders/{folderId}/contents:
+    get:
+      tags: [folders]
+      summary: Browse a folder's direct contents (child folders + files by name)
+      operationId: browseFolder
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Direct child folders and file entries (deleted items excluded).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FolderContents' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
   /health/live:
     get:
       tags: [ops]
@@ -142,6 +244,12 @@ components:
       in: cookie
       name: amid
       description: HTTP-only session cookie issued by /auth/login.
+  responses:
+    Problem:
+      description: RFC 7807 problem detail with a stable, locale-independent code.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     LoginRequest:
       type: object
@@ -194,6 +302,50 @@ components:
           type: string
         enabled:
           type: boolean
+    CreateFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique within parent, case-insensitive. }
+        parentId: { type: string, format: uuid, nullable: true, description: Omit/null to create a root folder (free top-level nodes). }
+        isPersonal: { type: boolean, default: false, description: Per-folder shared/personal property (no fixed anchor). }
+    RenameFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: New name; same validity/uniqueness rules as create. }
+    Folder:
+      type: object
+      required: [id, name, ownerId, isPersonal]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        parentId: { type: string, format: uuid, nullable: true }
+        ownerId: { type: string, format: uuid }
+        isPersonal: { type: boolean }
+    FolderContents:
+      type: object
+      required: [folders, files]
+      properties:
+        folders:
+          type: array
+          items: { $ref: '#/components/schemas/Folder' }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/File' }
+    File:
+      type: object
+      description: Sprint 3 lists files by name only (no media/import; rich display is Sprint 12).
+      required: [id, folderId, name, ownerId, groupId, categoryId, statusId]
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: string, format: uuid }
+        name: { type: string }
+        title: { type: string, nullable: true }
+        ownerId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        statusId: { type: string, format: uuid }
     Problem:
       type: object
       description: >

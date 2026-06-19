@@ -32,6 +32,32 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  /* Status palette (Sprint 2): one error + success + warning + info — color carries meaning. */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  /* Editor-ready content tokens (§XV.a) — defined now, consumed by the audio editor (S18+). */
+  --color-editor-surface-1: var(--editor-surface-1);
+  --color-editor-surface-2: var(--editor-surface-2);
+  --color-editor-surface-3: var(--editor-surface-3);
+  --color-track: var(--track);
+  --color-clip: var(--clip);
+  --color-clip-selected: var(--clip-selected);
+  --color-marker: var(--marker);
+  --color-automation: var(--automation);
+  --color-state-arm: var(--state-arm);
+  --color-state-solo: var(--state-solo);
+  --color-state-mute: var(--state-mute);
+  --color-state-record: var(--state-record);
+  --color-waveform: var(--waveform);
+  --color-meter-low: var(--meter-low);
+  --color-meter-mid: var(--meter-mid);
+  --color-meter-high: var(--meter-high);
+  --color-playhead: var(--playhead);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -47,13 +73,33 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Typography scale (limited, per §XV minimal type scale) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+
+  /* Layout grid (desktop-first: ≥1024 primary, usable to ~768; phones are the Mobile stream). */
+  --breakpoint-md: 48rem; /* ~768px — tablet floor */
+  --breakpoint-lg: 64rem; /* 1024px — primary desktop target */
+  --container-content: 80rem; /* max content width */
+  --container-sidebar: 16rem; /* app-shell side nav width */
+
+  /* Flat elevation — convey hierarchy with surface tone + hairline, not decorative shadow (§XV). */
+  --elevation-flat: none;
+  --elevation-hairline: 0 0 0 1px var(--border);
+  --elevation-overlay: 0 8px 24px -12px oklch(0 0 0 / 25%);
 }
 
 /* ---- Light (default) ---- */
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  /* Single chromatic accent (blue) — primary action + focus ring. */
+  --primary: oklch(0.52 0.2 258);
   --primary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
@@ -68,8 +114,15 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --success: oklch(0.55 0.13 150);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.68 0.15 70);
+  --warning-foreground: oklch(0.205 0 0);
+  --info: oklch(0.55 0.14 240);
+  --info-foreground: oklch(0.985 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.52 0.2 258);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -83,6 +136,25 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Editor-ready tokens (§XV.a) — defined now, consumed by the audio editor (S18+, dark-by-default). */
+  --editor-surface-1: oklch(0.96 0 0);
+  --editor-surface-2: oklch(0.93 0 0);
+  --editor-surface-3: oklch(0.9 0 0);
+  --track: oklch(0.88 0 0);
+  --clip: oklch(0.6 0.13 258);
+  --clip-selected: oklch(0.52 0.2 258);
+  --marker: oklch(0.68 0.15 70);
+  --automation: oklch(0.55 0.13 150);
+  --state-arm: oklch(0.55 0.22 25);
+  --state-solo: oklch(0.68 0.15 70);
+  --state-mute: oklch(0.55 0.14 240);
+  --state-record: oklch(0.55 0.24 25);
+  --waveform: oklch(0.52 0.16 258);
+  --meter-low: oklch(0.55 0.14 150);
+  --meter-mid: oklch(0.68 0.15 70);
+  --meter-high: oklch(0.55 0.22 25);
+  --playhead: oklch(0.145 0 0);
 }
 
 /* ---- Dark (add more themes as [data-theme="…"] blocks per theming.md) ---- */
@@ -93,18 +165,25 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.52 0.2 258);
+  --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
+  --muted-foreground: oklch(0.78 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.205 0 0);
+  --success: oklch(0.7 0.15 150);
+  --success-foreground: oklch(0.205 0 0);
+  --warning: oklch(0.8 0.15 75);
+  --warning-foreground: oklch(0.205 0 0);
+  --info: oklch(0.7 0.13 240);
+  --info-foreground: oklch(0.205 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: oklch(0.68 0.16 258);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -118,6 +197,25 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* Editor-ready tokens (§XV.a) — dark is the editor default; functional content color is signal. */
+  --editor-surface-1: oklch(0.18 0 0);
+  --editor-surface-2: oklch(0.22 0 0);
+  --editor-surface-3: oklch(0.26 0 0);
+  --track: oklch(0.3 0 0);
+  --clip: oklch(0.55 0.13 258);
+  --clip-selected: oklch(0.7 0.16 258);
+  --marker: oklch(0.8 0.15 75);
+  --automation: oklch(0.7 0.15 150);
+  --state-arm: oklch(0.6 0.22 25);
+  --state-solo: oklch(0.8 0.15 75);
+  --state-mute: oklch(0.7 0.13 240);
+  --state-record: oklch(0.58 0.24 25);
+  --waveform: oklch(0.72 0.14 258);
+  --meter-low: oklch(0.7 0.16 150);
+  --meter-mid: oklch(0.8 0.15 75);
+  --meter-high: oklch(0.6 0.22 25);
+  --playhead: oklch(0.985 0 0);
 }
 
 @layer base {

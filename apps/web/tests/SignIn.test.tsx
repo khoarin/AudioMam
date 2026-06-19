@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { SignIn } from '../src/features/auth/SignIn';
+import { SignIn } from '@features/auth/SignIn';
 import { renderWithProviders } from './test-utils';
 
 describe('SignIn', () => {

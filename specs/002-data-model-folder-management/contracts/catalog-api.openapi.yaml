@@ -1,0 +1,294 @@
+openapi: 3.1.0
+info:
+  title: AudioMam API — Sprint 1 (Catalog · Data Model & Folder Management)
+  version: 0.2.0
+  description: >
+    Sprint 1 Catalog contract: folder tree (create/browse/soft-delete), file catalog records with
+    extensible metadata, a hierarchical category taxonomy, status reference data, and per-folder
+    access grants. Design-time contract; the canonical source of truth is merged into
+    docs/api/audiomam-api.openapi.yaml per constitution Principle VI, and the implementation MUST
+    conform. All endpoints are gated behind the `Catalog` feature flag and require an authenticated
+    session (Sprint 0 cookie). The back-end does NOT localize; errors carry a stable, locale-
+    independent `code`.
+servers:
+  - url: /api
+    description: Same-origin API base (hybrid on-prem / cloud)
+tags:
+  - name: folders
+  - name: files
+  - name: categories
+  - name: access
+  - name: reference
+
+paths:
+  /folders:
+    post:
+      tags: [folders]
+      summary: Create a folder (root or child)
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFolderRequest' }
+      responses:
+        '201':
+          description: Folder created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/Problem' }   # invalid/empty/over-length name, depth > 10
+        '403': { $ref: '#/components/responses/Problem' }   # no write right on the parent
+        '404': { $ref: '#/components/responses/Problem' }   # parent not found
+        '409': { $ref: '#/components/responses/Problem' }   # duplicate name within parent (FR-006)
+
+  /folders/{folderId}:
+    get:
+      tags: [folders]
+      summary: Get a folder
+      operationId: getFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '200':
+          description: The folder.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [folders]
+      summary: Soft-delete a folder and its contents (recoverable)
+      description: Soft-deletes the folder and cascades the recoverable-delete marker to all descendants (FR-004).
+      operationId: deleteFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '204': { description: Soft-deleted; folder and contents no longer appear in browse. }
+        '403': { $ref: '#/components/responses/Problem' }   # no delete right
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /folders/{folderId}/contents:
+    get:
+      tags: [folders]
+      summary: Browse a folder's direct contents (child folders + files)
+      operationId: browseFolder
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '200':
+          description: Direct child folders and file entries (deleted items excluded).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FolderContents' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /folders/{folderId}/access:
+    get:
+      tags: [access]
+      summary: List explicit access grants on a folder
+      operationId: listFolderAccess
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      responses:
+        '200':
+          description: Explicit grants (inherited rights are evaluated, not listed here).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AccessGrant' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [access]
+      summary: Grant or revoke a subject's rights on a folder
+      description: Upserts the grant for a user/group subject; an empty rights array revokes it. Owner always retains full rights (FR-010).
+      operationId: setFolderAccess
+      parameters: [ { $ref: '#/components/parameters/FolderId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccessGrant' }
+      responses:
+        '204': { description: Grant updated. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # only owner/write-granted may change access
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /files:
+    post:
+      tags: [files]
+      summary: Create a file catalog record in a folder
+      description: Name and owner are required; group/category/status default when omitted (FR-008). No audio media in Sprint 1.
+      operationId: createFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFileRequest' }
+      responses:
+        '201':
+          description: File record created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # no write right on the folder
+        '404': { $ref: '#/components/responses/Problem' }   # folder/category/group/status not found
+
+  /files/{fileId}:
+    get:
+      tags: [files]
+      summary: Get a file catalog record with its metadata
+      operationId: getFile
+      parameters: [ { $ref: '#/components/parameters/FileId' } ]
+      responses:
+        '200':
+          description: The file record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /categories:
+    get:
+      tags: [categories]
+      summary: List the category taxonomy (hierarchical)
+      operationId: listCategories
+      responses:
+        '200':
+          description: Flat list of nodes with parentId links (clients may render as a tree).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+
+  /statuses:
+    get:
+      tags: [reference]
+      summary: List status reference values
+      operationId: listStatuses
+      responses:
+        '200':
+          description: Status reference data (transitions/state machine are Sprint 10).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Status' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: amid
+      description: HTTP-only session cookie issued by /auth/login (Sprint 0).
+  parameters:
+    FolderId:
+      name: folderId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: RFC 7807 problem detail with a stable, locale-independent code.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    CreateFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique within parent, case-insensitive. }
+        parentId: { type: string, format: uuid, nullable: true, description: Omit/null to create a root folder. }
+        isPersonal: { type: boolean, default: false, description: Personal vs. root/shared structure (FR-002). }
+    Folder:
+      type: object
+      required: [id, name, ownerId, isPersonal]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        parentId: { type: string, format: uuid, nullable: true }
+        ownerId: { type: string, format: uuid }
+        isPersonal: { type: boolean }
+    FolderContents:
+      type: object
+      required: [folders, files]
+      properties:
+        folders:
+          type: array
+          items: { $ref: '#/components/schemas/Folder' }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/File' }
+    CreateFileRequest:
+      type: object
+      required: [folderId, name]
+      properties:
+        folderId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 255 }
+        title: { type: string, maxLength: 1024, nullable: true }
+        groupId: { type: string, format: uuid, nullable: true, description: Defaults to owner's primary group. }
+        categoryId: { type: string, format: uuid, nullable: true, description: Defaults to the "Uncategorized" node. }
+        statusId: { type: string, format: uuid, nullable: true, description: Defaults to the initial status. }
+    File:
+      type: object
+      required: [id, folderId, name, ownerId, groupId, categoryId, statusId]
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: string, format: uuid }
+        name: { type: string }
+        title: { type: string, nullable: true }
+        ownerId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        statusId: { type: string, format: uuid }
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        parentId: { type: string, format: uuid, nullable: true, description: null ⇒ taxonomy root. }
+    Status:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, description: Stable, locale-independent (e.g., "New"). }
+        name: { type: string, description: Display label; client localizes. }
+    AccessGrant:
+      type: object
+      required: [subjectType, subjectId, rights]
+      properties:
+        subjectType: { type: string, enum: [user, group] }
+        subjectId: { type: string, format: uuid }
+        rights:
+          type: array
+          description: Empty array on PUT revokes the grant.
+          items: { type: string, enum: [browse, read, write, delete] }
+    Problem:
+      type: object
+      description: >
+        RFC 7807-style problem detail. The back-end does not localize; `code` is a stable,
+        locale-independent key the front-end maps to localized (en/vi) text.
+      required: [title, status, code]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: Stable error key (e.g., catalog.folder.duplicate_name, catalog.access.denied).
+        correlationId: { type: string }
+
+security:
+  - sessionCookie: []

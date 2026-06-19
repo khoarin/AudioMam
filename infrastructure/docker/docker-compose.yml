@@ -1,16 +1,61 @@
 # Local / dev / staging composition. The same images deploy on-prem and in cloud (FR-011);
 # orchestration is chosen per environment (Compose here; K8s-ready).
+#
+# Startup order: postgres (healthcheck) -> flyway (migrate + seed, then exits) -> api -> web.
+# Migrations/seed are Flyway versioned SQL under ../postgres/migration (single source of truth,
+# identical on-prem and cloud). Dev credentials below are placeholders — override per environment.
 services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: audiomam
+      POSTGRES_USER: audiomam
+      POSTGRES_PASSWORD: ChangeMe!Sprint1
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U audiomam -d audiomam"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  flyway:
+    image: flyway/flyway:10
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Connection config lives in env vars (FLYWAY_*) so it applies even when the command is
+    # overridden, e.g. `docker compose run --rm flyway migrate`. Putting -url/-user on `command`
+    # alone breaks that, because the CLI args replace `command` entirely.
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/audiomam
+      FLYWAY_USER: audiomam
+      FLYWAY_PASSWORD: ChangeMe!Sprint1
+      FLYWAY_CONNECT_RETRIES: "10"
+      FLYWAY_BASELINE_ON_MIGRATE: "true"
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+    volumes:
+      - ../postgres/migration:/flyway/sql:ro
+    command: migrate
+    # Runs once and exits 0; not a long-running service.
+
   api:
     build:
       context: ../..
       dockerfile: infrastructure/docker/api.Dockerfile
     environment:
-      - ASPNETCORE_URLS=http://+:8080
+      - ASPNETCORE_URLS=http://+:5080
       - Auth__Username=admin
       - Auth__Password=ChangeMe!Sprint0
+      - ConnectionStrings__Catalog=Host=postgres;Port=5432;Database=audiomam;Username=audiomam;Password=ChangeMe!Sprint1
+      - FeatureManagement__Catalog=true
     ports:
-      - "8080:8080"
+      - "5080:5080"
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
 
   web:
     build:
@@ -20,3 +65,6 @@ services:
       - "5173:80"
     depends_on:
       - api
+
+volumes:
+  pgdata:

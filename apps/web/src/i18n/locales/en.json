@@ -1,5 +1,39 @@
 {
   "app": { "title": "AudioMam" },
+  "theme": {
+    "toggle": "Toggle theme",
+    "light": "Light",
+    "dark": "Dark",
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme"
+  },
+  "nav": {
+    "primary": "Primary navigation",
+    "library": "Library",
+    "folders": "Folders",
+    "search": "Search",
+    "settings": "Settings"
+  },
+  "showcase": {
+    "title": "Component gallery",
+    "reference": "Reference screen",
+    "buttons": "Buttons",
+    "inputs": "Inputs",
+    "panels": "Panels",
+    "lists": "Lists",
+    "dialogs": "Dialogs",
+    "notifications": "Notifications",
+    "tabs": "Tabs",
+    "menus": "Menus",
+    "tooltips": "Tooltips",
+    "emptyList": "Nothing here yet"
+  },
+  "status": {
+    "success": "Success",
+    "warning": "Warning",
+    "error": "Error",
+    "info": "Information"
+  },
   "auth": {
     "username": "Username",
     "password": "Password",
@@ -10,11 +44,50 @@
   },
   "sample": { "run": "Run sample operation", "result": "Result" },
   "language": { "label": "Language", "en": "English", "vi": "Vietnamese" },
+  "catalog": {
+    "title": "Folders",
+    "newRootFolder": "New folder",
+    "newSubfolder": "New subfolder",
+    "rename": "Rename",
+    "delete": "Delete",
+    "actions": "Folder actions for {{name}}",
+    "expand": "Expand {{name}}",
+    "collapse": "Collapse {{name}}",
+    "nameLabel": "Folder name",
+    "create": "Create",
+    "cancel": "Cancel",
+    "createTitle": "Create folder",
+    "createUnder": "New folder inside \"{{parent}}\"",
+    "createRootDescription": "Creates a new top-level folder.",
+    "renameTitle": "Rename folder",
+    "renameDescription": "Rename \"{{name}}\".",
+    "deleteTitle": "Delete folder?",
+    "deleteDescription": "\"{{name}}\" and everything inside it will be removed. You can restore it from the trash later.",
+    "confirmDelete": "Delete",
+    "emptyTree": "No folders yet.",
+    "emptyTreeAction": "Create your first folder",
+    "emptyFolder": "This folder is empty.",
+    "files": "Files",
+    "subfolders": "Subfolders",
+    "loading": "Loading…",
+    "created": "Folder created.",
+    "renamed": "Folder renamed.",
+    "deleted": "Folder deleted."
+  },
   "errors": {
     "unknown": "Something went wrong.",
     "auth": {
       "invalid_credentials": "Invalid username or password.",
       "invalid_request": "Username and password are required."
+    },
+    "catalog": {
+      "duplicate_name": "A folder with this name already exists here.",
+      "invalid_name": "Enter a valid folder name.",
+      "depth_exceeded": "Folders can be nested at most 10 levels deep.",
+      "not_found": "That folder no longer exists.",
+      "access_denied": "You don't have permission to do that.",
+      "unavailable": "Folders are unavailable right now. Please try again.",
+      "name_required": "Folder name is required."
     },
     "server": { "unexpected_error": "An unexpected error occurred." }
   }

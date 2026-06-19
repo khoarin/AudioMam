@@ -70,6 +70,15 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
   responsibility; application services orchestrate, they do not contain business rules.
 - The application layer owns the **transaction / unit-of-work** boundary and maps to/from **DTOs**
   at its edge — domain types do not cross the API boundary.
+- **Mapping discipline — explicit by default, library only for complex objects.** Prefer
+  **explicit, hand-written mapping** between domain types and DTOs. Use a mapping library
+  (**AutoMapper**) **only for complicated/large object graphs** where it materially reduces
+  boilerplate — not for small/flat DTOs (a one-line manual map is clearer and debuggable). When used,
+  AutoMapper is **outbound only** (domain → DTO projection); it MUST NOT construct or rehydrate
+  domain aggregates (that would require public setters/parameterless constructors and produce anemic,
+  possibly-invalid models — violating §II/§IV). Pin AutoMapper to the **MIT-licensed 14.x line**
+  (not the commercial v15+); mapping profiles live in the Application layer and are covered by an
+  `AssertConfigurationIsValid()` test so silent gaps fail the build.
 - Inputs are validated at the boundary (shape/format); domain invariants are enforced in the
   domain. Reads MAY bypass aggregates with optimized read models when justified.
 
@@ -85,11 +94,22 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
 ### VIII. Persistence Ignorance & Migrations
 
 - The Domain has **no persistence concerns** — no EF attributes, base classes, or DB types on
-  domain models; mapping lives in Infrastructure (e.g., EF Core fluent configuration).
+  domain models; mapping lives in Infrastructure (e.g., EF Core fluent configuration, or — as used
+  by the Catalog context — Dapper SQL with row mappers).
 - All schema changes ship as **migration scripts** under `infrastructure/<db-type>/migration/`
   (main constitution Principle VI); no out-of-band/manual schema edits.
 - Repositories return fully-rehydrated aggregates; persistence concerns (concurrency tokens,
   mapping) stay in Infrastructure.
+- **Micro-ORM (Dapper) read mapping.** When an adapter maps rows by hand, materialize them into a
+  **private, mutable row POCO** (settable properties matched to columns by name) and project that to
+  the aggregate via its `Reconstitute`/factory — **never** bind the reader directly to a positional
+  `record`, to the domain type, or to a DTO. A positional `record` fails to materialize nullable or
+  temporal columns (the constructor signature must match every column's CLR type exactly), and
+  binding the domain type would force public setters/parameterless constructors, producing anemic,
+  possibly-invalid models (violating §II/§IV). **Resolve provider type quirks in the adapter**, not
+  the Domain — e.g., PostgreSQL `timestamptz` materializes as `DateTime` (UTC), so convert it to the
+  domain's `DateTimeOffset` inside the row mapper. (Codifies a defect fixed in the Sprint 3 Catalog
+  `FolderRepository`.)
 
 ### IX. Domain Events
 
@@ -128,6 +148,11 @@ Solution layout: `AudioMam.Domain`, `AudioMam.Application`, `AudioMam.Infrastruc
   where it matters). Use xUnit + FluentAssertions.
 - Test **behavior and invariants**, not private implementation; cover success, invariant-violation,
   and failure paths.
+- The full, authoritative back-end **testing** standard (test pyramid, naming/AAA, test-double
+  discipline, Testcontainers integration tests, WebApplicationFactory/contract tests, architecture
+  tests, flakiness, coverage, and free/OSS tooling) lives in
+  [constitution-csharp-backend-test.md](constitution-csharp-backend-test.md). It is binding for test
+  code under `tests/` and is kept in sync per Principle VII.
 
 ### XIII. Refactoring Discipline
 
@@ -319,4 +344,24 @@ public Money CalculateTotal(Order order)
 }
 ```
 
-**Version**: 1.3.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-18
+**Version**: 1.6.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
+
+<!--
+Amendment 1.6.0 (2026-06-19, MINOR — expanded guidance): §VIII gains a "Micro-ORM (Dapper) read
+mapping" rule — map rows through a private mutable row POCO and project to the aggregate via its
+Reconstitute/factory (never bind a positional record/the domain type/a DTO directly to the reader),
+and resolve provider type quirks (e.g. PostgreSQL timestamptz → DateTimeOffset) in the adapter. Also
+notes the Catalog context uses Dapper. Codifies a defect fixed in the Sprint 3 FolderRepository (a
+positional record failed to materialize the nullable parent_id / timestamptz columns). No principle
+removed/redefined.
+
+Amendment 1.5.0 (2026-06-18, MINOR — new companion standard): §XII (Testing) now points to the new
+authoritative back-end testing constitution (constitution-csharp-backend-test.md), which is binding
+for test code under tests/. No principle removed/redefined.
+
+Amendment 1.4.0 (2026-06-18, MINOR — new guidance): §VI gains a "Mapping discipline" rule —
+explicit hand-written mapping by default; AutoMapper only for complicated object graphs, outbound
+(domain→DTO) only, never to construct/rehydrate aggregates; pinned to the MIT-licensed 14.x line
+(not commercial v15+). Rationale: keep the rich, always-valid domain (§II/§IV) and avoid hidden,
+hard-to-debug mappings and a paid dependency for trivial cases. No principle removed/redefined.
+-->

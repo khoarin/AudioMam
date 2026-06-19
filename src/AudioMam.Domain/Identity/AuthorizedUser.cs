@@ -7,11 +7,15 @@ public sealed class AuthorizedUser
 {
     public string Username { get; }
 
-    public AuthorizedUser(string username)
+    /// <summary>Stable identity used for ownership of folders/files (Sprint 1).</summary>
+    public UserId Id { get; }
+
+    public AuthorizedUser(string username, UserId? id = null)
     {
         if (string.IsNullOrWhiteSpace(username))
             throw new DomainException("Username is required.");
 
         Username = username;
+        Id = id ?? UserId.New();
     }
 }

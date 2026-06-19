@@ -3,8 +3,14 @@ using AudioMam.Api.Endpoints;
 using AudioMam.Api.FeatureFlags;
 using AudioMam.Api.Observability;
 using AudioMam.Application.Auth;
+using AudioMam.Application.Catalog.BrowseFolder;
+using AudioMam.Application.Catalog.CreateFolder;
+using AudioMam.Application.Catalog.DeleteFolder;
+using AudioMam.Application.Catalog.ListRootFolders;
+using AudioMam.Application.Catalog.RenameFolder;
 using AudioMam.Application.Sample;
 using AudioMam.Domain.Identity.Ports;
+using AudioMam.Infrastructure;
 using AudioMam.Infrastructure.Auth;
 using AudioMam.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -34,6 +40,14 @@ builder.Services.AddSingleton<IAuthenticator>(sp =>
 builder.Services.AddScoped<SignInUseCase>();
 builder.Services.AddScoped<RunSampleOperationUseCase>();
 builder.Services.AddSingleton<IReadinessProbe, DefaultReadinessProbe>();
+
+// --- Catalog (Sprint 3): persistence adapters + folder-tree use cases ---
+builder.Services.AddCatalogPersistence();
+builder.Services.AddScoped<CreateFolderHandler>();
+builder.Services.AddScoped<BrowseFolderHandler>();
+builder.Services.AddScoped<DeleteFolderHandler>();
+builder.Services.AddScoped<RenameFolderHandler>();
+builder.Services.AddScoped<ListRootFoldersHandler>();
 
 // --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
 builder.Services
@@ -68,6 +82,7 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();      // T027
 app.MapSampleEndpoints();    // T028
+app.MapCatalogEndpoints();   // Sprint 3 — folder tree
 app.MapHealthEndpoints();    // T013
 app.MapFeatureEndpoints();   // T014
 

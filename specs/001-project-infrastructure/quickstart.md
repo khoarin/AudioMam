@@ -36,21 +36,21 @@ API-level check:
 
 ```bash
 # Sign in (stores session cookie)
-curl -i -c cookies.txt -X POST http://localhost:8080/api/auth/login \
+curl -i -c cookies.txt -X POST http://localhost:5080/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"<user>","password":"<pass>"}'    # expect 204 + Set-Cookie
 
 # Call the protected sample operation
-curl -s -b cookies.txt http://localhost:8080/api/sample   # expect 200 + JSON SampleResult
+curl -s -b cookies.txt http://localhost:5080/api/sample   # expect 200 + JSON SampleResult
 ```
 
 ### 2. Auth is enforced (User Story 1 scenarios 2–3)
 
 ```bash
-curl -i -X POST http://localhost:8080/api/auth/login \
+curl -i -X POST http://localhost:5080/api/auth/login \
   -H 'Content-Type: application/json' -d '{"username":"x","password":"y"}'   # expect 401
 
-curl -i http://localhost:8080/api/sample    # no cookie → expect 401
+curl -i http://localhost:5080/api/sample    # no cookie → expect 401
 ```
 
 ### 3. Diagnosable failures (User Story 3 → SC-004)
@@ -63,8 +63,8 @@ curl -i http://localhost:8080/api/sample    # no cookie → expect 401
 ### 4. Health / readiness (FR-014)
 
 ```bash
-curl -s http://localhost:8080/api/health/live    # expect 200 healthy
-curl -s http://localhost:8080/api/health/ready   # expect 200 ready; 503 not-ready if a dep is down
+curl -s http://localhost:5080/api/health/live    # expect 200 healthy
+curl -s http://localhost:5080/api/health/ready   # expect 200 ready; 503 not-ready if a dep is down
 ```
 
 ### 5. Internationalization (FR-013 → SC-008) — localization is front-end only

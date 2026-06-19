@@ -1,5 +1,39 @@
 {
   "app": { "title": "AudioMam" },
+  "theme": {
+    "toggle": "Chuyển giao diện",
+    "light": "Sáng",
+    "dark": "Tối",
+    "switchToDark": "Chuyển sang giao diện tối",
+    "switchToLight": "Chuyển sang giao diện sáng"
+  },
+  "nav": {
+    "primary": "Điều hướng chính",
+    "library": "Thư viện",
+    "folders": "Thư mục",
+    "search": "Tìm kiếm",
+    "settings": "Cài đặt"
+  },
+  "showcase": {
+    "title": "Bộ sưu tập thành phần",
+    "reference": "Màn hình tham chiếu",
+    "buttons": "Nút",
+    "inputs": "Trường nhập",
+    "panels": "Bảng",
+    "lists": "Danh sách",
+    "dialogs": "Hộp thoại",
+    "notifications": "Thông báo",
+    "tabs": "Thẻ",
+    "menus": "Trình đơn",
+    "tooltips": "Chú giải",
+    "emptyList": "Chưa có gì ở đây"
+  },
+  "status": {
+    "success": "Thành công",
+    "warning": "Cảnh báo",
+    "error": "Lỗi",
+    "info": "Thông tin"
+  },
   "auth": {
     "username": "Tên đăng nhập",
     "password": "Mật khẩu",
@@ -10,11 +44,50 @@
   },
   "sample": { "run": "Chạy thao tác mẫu", "result": "Kết quả" },
   "language": { "label": "Ngôn ngữ", "en": "Tiếng Anh", "vi": "Tiếng Việt" },
+  "catalog": {
+    "title": "Thư mục",
+    "newRootFolder": "Thư mục mới",
+    "newSubfolder": "Thư mục con mới",
+    "rename": "Đổi tên",
+    "delete": "Xóa",
+    "actions": "Thao tác thư mục cho {{name}}",
+    "expand": "Mở rộng {{name}}",
+    "collapse": "Thu gọn {{name}}",
+    "nameLabel": "Tên thư mục",
+    "create": "Tạo",
+    "cancel": "Hủy",
+    "createTitle": "Tạo thư mục",
+    "createUnder": "Thư mục mới trong \"{{parent}}\"",
+    "createRootDescription": "Tạo một thư mục cấp cao nhất.",
+    "renameTitle": "Đổi tên thư mục",
+    "renameDescription": "Đổi tên \"{{name}}\".",
+    "deleteTitle": "Xóa thư mục?",
+    "deleteDescription": "\"{{name}}\" và mọi thứ bên trong sẽ bị xóa. Bạn có thể khôi phục từ thùng rác sau.",
+    "confirmDelete": "Xóa",
+    "emptyTree": "Chưa có thư mục nào.",
+    "emptyTreeAction": "Tạo thư mục đầu tiên",
+    "emptyFolder": "Thư mục này trống.",
+    "files": "Tệp",
+    "subfolders": "Thư mục con",
+    "loading": "Đang tải…",
+    "created": "Đã tạo thư mục.",
+    "renamed": "Đã đổi tên thư mục.",
+    "deleted": "Đã xóa thư mục."
+  },
   "errors": {
     "unknown": "Đã xảy ra lỗi.",
     "auth": {
       "invalid_credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
       "invalid_request": "Vui lòng nhập tên đăng nhập và mật khẩu."
+    },
+    "catalog": {
+      "duplicate_name": "Đã có thư mục trùng tên ở đây.",
+      "invalid_name": "Vui lòng nhập tên thư mục hợp lệ.",
+      "depth_exceeded": "Thư mục chỉ được lồng tối đa 10 cấp.",
+      "not_found": "Thư mục này không còn tồn tại.",
+      "access_denied": "Bạn không có quyền thực hiện thao tác này.",
+      "unavailable": "Hiện không thể truy cập thư mục. Vui lòng thử lại.",
+      "name_required": "Vui lòng nhập tên thư mục."
     },
     "server": { "unexpected_error": "Đã xảy ra lỗi không mong muốn." }
   }

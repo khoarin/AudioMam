@@ -2,10 +2,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../../lib/apiClient';
-import { errorCodeToI18nKey } from '../../lib/errors';
-import { Button } from '@/components/ui/button';
-import { Field } from '@/components/Field';
+import { ApiError } from '@lib/apiClient';
+import { errorCodeToI18nKey } from '@lib/errors';
+import { Button } from '@components/ui/button';
+import { Field } from '@components/Field';
 import { useLogin } from './useAuth';
 
 // Validation messages are i18n keys; the form value type is inferred from the schema (§II, §XIV).

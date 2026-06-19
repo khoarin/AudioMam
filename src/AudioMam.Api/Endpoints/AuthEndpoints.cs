@@ -37,5 +37,9 @@ public static class AuthEndpoints
             await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.NoContent();
         });
+
+        // Session probe: 204 when the session cookie is valid, 401 otherwise. Lets the SPA restore
+        // the authenticated view on reload (so a refresh keeps the user on the app, not the login).
+        group.MapGet("/session", () => Results.NoContent()).RequireAuthorization();
     }
 }
