@@ -1,0 +1,328 @@
+# Design-time contract for feature 014 — merges into docs/api/audiomam-api.openapi.yaml
+# (source of truth). Additive only: existing paths unchanged except the documented extension of
+# GET /folders/{folderId}/contents, and one behavioral tightening on the existing POST /folders —
+# maximum folder nesting depth is now 3 (was 10); deeper creation returns the existing
+# depth-exceeded ProblemDetails code. All endpoints require the authenticated session (Sprint 0
+# cookie auth) and are gated behind the `Catalog` feature flag.
+openapi: 3.0.3
+info:
+  title: AudioMam Catalog Data API (feature 014 delta)
+  version: 0.14.0
+  description: >
+    File catalog entries (create/read only), reference data (groups, categories, statuses) and
+    per-folder group access grants. Errors use RFC 7807 ProblemDetails with stable,
+    locale-independent `code` extensions (existing ApiProblems conventions).
+
+paths:
+  /folders/{folderId}/files:
+    post:
+      summary: Create a file entry in a folder (write right required; owner always allowed)
+      operationId: createFileEntry
+      parameters: [{ $ref: '#/components/parameters/FolderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFileEntryRequest' }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/FileEntry' } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' } # invalid/over-length name
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }  # folder missing OR no browse
+        '403': { $ref: '#/components/responses/Denied' }            # visible but no write right
+        '409': { $ref: '#/components/responses/Conflict' }          # duplicate name in folder (case/NFC-insensitive)
+        '422': { $ref: '#/components/responses/UnresolvedReference' } # unknown group/category/status
+
+  /files/{fileId}:
+    get:
+      summary: Get a file entry with full metadata (read right required)
+      operationId: getFileEntry
+      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/FileEntry' } } }
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+
+  # EXISTING path — response extended additively with `files`
+  /folders/{folderId}/contents:
+    get:
+      summary: Browse direct contents — child folders AND live file entries (browse right)
+      operationId: browseFolderContents
+      parameters: [{ $ref: '#/components/parameters/FolderId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folders, files]
+                properties:
+                  folders:
+                    type: array
+                    items: { $ref: '#/components/schemas/FolderSummary' } # existing schema
+                  files:
+                    type: array
+                    items: { $ref: '#/components/schemas/FileEntrySummary' } # NEW
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+
+  /folders/{folderId}/access:
+    get:
+      summary: List the folder's explicit grants (browse right required)
+      operationId: getFolderAccess
+      parameters: [{ $ref: '#/components/parameters/FolderId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants:
+                    type: array
+                    items: { $ref: '#/components/schemas/AccessGrant' }
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+    put:
+      summary: Replace the folder's full grant set atomically (folder owner only)
+      operationId: setFolderAccess
+      parameters: [{ $ref: '#/components/parameters/FolderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grants]
+              properties:
+                grants:
+                  type: array
+                  items: { $ref: '#/components/schemas/AccessGrant' }
+      responses:
+        '204': { description: Replaced }
+        '400': { $ref: '#/components/responses/ValidationProblem' } # empty rights set
+        '403': { $ref: '#/components/responses/Denied' }            # not the owner
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+        '422': { $ref: '#/components/responses/UnresolvedReference' } # unknown group
+
+  /groups:
+    get:
+      summary: List groups with membership
+      operationId: listGroups
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Group' } }
+    post:
+      summary: Create a group (any authorized user this sprint)
+      operationId: createGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 255 } }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/Group' } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '409': { $ref: '#/components/responses/Conflict' } # duplicate name
+
+  /groups/{groupId}/members/{userId}:
+    put:
+      summary: Add a user to a group (idempotent)
+      operationId: addGroupMember
+      parameters:
+        - { $ref: '#/components/parameters/GroupId' }
+        - { $ref: '#/components/parameters/UserId' }
+      responses:
+        '204': { description: Member present }
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' } # group or user unknown
+    delete:
+      summary: Remove a user from a group (idempotent; owned content unaffected)
+      operationId: removeGroupMember
+      parameters:
+        - { $ref: '#/components/parameters/GroupId' }
+        - { $ref: '#/components/parameters/UserId' }
+      responses:
+        '204': { description: Member absent }
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+
+  /categories:
+    get:
+      summary: Get the full category taxonomy as a tree
+      operationId: listCategories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CategoryNode' } }
+    post:
+      summary: Create a category node (root when parentId omitted)
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+                parentId: { type: string, format: uuid, nullable: true }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/CategoryNode' } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' } # bad name / depth > 10
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }  # parent unknown
+        '409': { $ref: '#/components/responses/Conflict' }          # duplicate sibling name
+
+  /categories/{categoryId}:
+    patch:
+      summary: Rename a category node (system nodes refused)
+      operationId: renameCategory
+      parameters: [{ $ref: '#/components/parameters/CategoryId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 255 } }
+      responses:
+        '204': { description: Renamed }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+        '409': { $ref: '#/components/responses/Conflict' } # duplicate sibling name / system node
+    delete:
+      summary: Delete a category node (refused while it has children or live file references)
+      operationId: deleteCategory
+      parameters: [{ $ref: '#/components/parameters/CategoryId' }]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFoundOrDenied' }
+        '409': { $ref: '#/components/responses/Conflict' } # in use / has children / system node
+
+  /statuses:
+    get:
+      summary: List the fixed status set
+      operationId: listStatuses
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Status' } }
+
+components:
+  parameters:
+    FolderId:   { name: folderId,   in: path, required: true, schema: { type: string, format: uuid } }
+    FileId:     { name: fileId,     in: path, required: true, schema: { type: string, format: uuid } }
+    GroupId:    { name: groupId,    in: path, required: true, schema: { type: string, format: uuid } }
+    UserId:     { name: userId,     in: path, required: true, schema: { type: string, format: uuid } }
+    CategoryId: { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+
+  responses:
+    ValidationProblem:
+      description: Invalid input (stable code, e.g. `catalog.file.name_invalid`)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotFoundOrDenied:
+      description: Target missing, soft-deleted, or actor lacks browse — indistinguishable (FR-013)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Denied:
+      description: Actor may see the target but lacks the required right (e.g. `catalog.access.denied`)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    UnresolvedReference:
+      description: Referenced group/category/status does not exist (e.g. `catalog.reference.unknown`)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Conflict:
+      description: Uniqueness or in-use protection violated (e.g. `catalog.category.in_use`)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+
+  schemas:
+    Problem: # existing ProblemDetails shape with `code` extension
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: Stable locale-independent error code }
+
+    CreateFileEntryRequest:
+      type: object
+      required: [name]
+      properties:
+        name:       { type: string, maxLength: 255, description: Unique within the folder (case-insensitive, Unicode-normalized, live entries only) }
+        title:      { type: string, maxLength: 255, nullable: true }
+        groupId:    { type: string, format: uuid, nullable: true, description: Defaults to owner's primary group }
+        categoryId: { type: string, format: uuid, nullable: true, description: Defaults to Uncategorized }
+        statusId:   { type: string, format: uuid, nullable: true, description: Defaults to the initial status }
+
+    FileEntrySummary:
+      type: object
+      required: [id, name, ownerId, groupId, categoryId, statusId]
+      properties:
+        id:         { type: string, format: uuid }
+        name:       { type: string }
+        title:      { type: string, nullable: true }
+        ownerId:    { type: string, format: uuid }
+        groupId:    { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        statusId:   { type: string, format: uuid }
+
+    FileEntry:
+      allOf:
+        - { $ref: '#/components/schemas/FileEntrySummary' }
+        - type: object
+          required: [folderId]
+          properties:
+            folderId: { type: string, format: uuid }
+
+    FolderSummary: # existing schema in docs/api — referenced, not redefined
+      type: object
+
+    AccessGrant:
+      type: object
+      required: [groupId, rights]
+      properties:
+        groupId: { type: string, format: uuid }
+        rights:
+          type: array
+          minItems: 1
+          items: { type: string, enum: [browse, read, write, delete] }
+
+    Group:
+      type: object
+      required: [id, name, memberIds]
+      properties:
+        id:        { type: string, format: uuid }
+        name:      { type: string }
+        memberIds: { type: array, items: { type: string, format: uuid } }
+
+    CategoryNode:
+      type: object
+      required: [id, name, isSystem, children]
+      properties:
+        id:       { type: string, format: uuid }
+        name:     { type: string }
+        isSystem: { type: boolean }
+        children: { type: array, items: { $ref: '#/components/schemas/CategoryNode' } }
+
+    Status:
+      type: object
+      required: [id, code, isInitial]
+      properties:
+        id:        { type: string, format: uuid }
+        code:      { type: string, enum: [New, Ready, OnAir, Archived] }
+        isInitial: { type: boolean }

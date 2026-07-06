@@ -294,9 +294,33 @@ RTL + MSW suites (`apps/web/tests/shell/workspaces`, `tests/shell/panelVisibilit
 `tests/a11y/workspaces.a11y.test.tsx`), and Playwright (`e2e/workspaces.spec.ts`) for real
 geometry restore, reload/sign-in/cross-context behavior, and the manage flow.
 
+## Data model completion — files, reference data & permissions (Sprint 8 / `014`)
+
+Closes the Catalog data-model gaps left after `002`/`004`: real **file catalog entries**, the
+**reference data** their metadata points at, and **group-based per-folder permissions** — all
+service-level (the file browser UI is Sprint 9). Schema ships as
+`V4__catalog_reference_permissions.sql` with deterministic seed UUIDs (documented in the script
+header and mirrored by `Infrastructure/Persistence/SeedIds`).
+
+| Concern | Implementation |
+| --- | --- |
+| File entries (create + read only) | `Domain/Catalog/FileEntry` aggregate (`FileName` unique per folder — case-insensitive/NFC partial unique index `ux_files_folder_namekey`, race loser → 409; optional `FileTitle`; owner/group/category/status by typed id); `CreateFileEntry` defaults omitted refs to the owner's primary group / `Uncategorized` / initial status and rejects unknown refs (422 `catalog.reference.unknown`); `GET /api/files/{id}`, `POST /api/folders/{id}/files`; folder soft-delete cascades (no restore endpoint until the trash sprint). |
+| Reference data | `Category` aggregate — taxonomy tree distinct from storage folders (depth ≤ 10, sibling uniqueness like folders, protected system node `Uncategorized`; delete refused while it has children or live file refs, 409 `catalog.category.in_use`); `Status` — **fixed seeded set** `New`(initial)/`Ready`/`OnAir`/`Archived`, listable only; `Identity/Group` aggregate + membership (`/api/groups`, idempotent `PUT`/`DELETE` members; groups not deletable this sprint). |
+| Permissions | `FolderAccessPolicy` (pure domain service): **owner ⇒ full rights**; else the *first* folder walking target→root with explicit grants decides (explicit grants **replace** inherited ones); union across the actor's groups; else deny. `FolderAccessEvaluator` (Application) feeds it from `IFolderAccessReader` (recursive-CTE grant chain) + `IGroupRepository`. Every catalog use case enforces browse/read/write/delete; invisible targets read as **not-found** (no existence leak), visible-but-forbidden actions → 403 `catalog.access.denied`. Grants are managed by the **folder owner only** via `PUT /api/folders/{id}/access` (atomic replace-set). |
+| Folder rule changes | Max nesting depth tightened **10 → 3** (`Folder.MaxDepth` + replaced CHECK constraint in V4, FR-017); file names unique within a folder (supersedes the duplicates-allowed default). |
+| Identity alignment | `identity.users`/`identity.groups`/`identity.group_members` tables; the Sprint-0 `admin` account is seeded with its deterministic id (`SeedIds.AdminUser`) and a primary group, so ownership FKs resolve while auth stays configuration-based. |
+
+Tested by domain/handler units (policy matrix, defaults, taxonomy invariants), Testcontainers
+contract suites (`tests/AudioMam.Tests/Catalog/File|ReferenceData|FolderAccessEndpointsTests` —
+including the SC-004 allow/deny matrix probed via seeded foreign ownership), performance gates
+(`CatalogPerformanceTests`: 100-item browse < 2 s @ ~10k files; 10 concurrent users), and
+`CatalogFlagOffTests` (whole surface hidden when the `Catalog` flag is off).
+
 ## Deferred (by design)
 
-Audio handling and the file model beyond a by-name listing (Sprint 4 import; Sprint 12 display
-modes), the full multi-file trash/restore UI (Sprint 7 of the file-management phase),
-availability/uptime targets and load testing (Hardening H1), full metrics/distributed tracing, and
-the formal CI host choice.
+Audio media inside file entries (Sprint 9 import/decode; catalog records exist since Sprint 8),
+file display modes (Sprint 9), file metadata updates (Sprint 10 rename/move; Sprint 11 AM form),
+the multi-file trash/restore workflow (Sprint 10 — soft-deleted rows are retained but no restore
+endpoint exists yet), the status state machine (Sprint 11), group deletion and administrator
+roles (multi-user/SSO work), availability/uptime targets and load testing (Hardening H1), full
+metrics/distributed tracing, and the formal CI host choice.

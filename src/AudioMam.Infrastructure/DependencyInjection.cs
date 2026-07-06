@@ -1,5 +1,6 @@
 using AudioMam.Application.Abstractions;
 using AudioMam.Domain.Catalog.Ports;
+using AudioMam.Domain.Identity.Ports;
 using AudioMam.Domain.Shell.Ports;
 using AudioMam.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,13 @@ public static class DependencyInjection
     {
         services.AddScoped<CatalogSession>();
         services.AddScoped<IFolderRepository, FolderRepository>();
+        services.AddScoped<IFileEntryRepository, FileEntryRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IReferenceDataReader, ReferenceDataReader>();
+        services.AddScoped<FolderAccessStore>();
+        services.AddScoped<IFolderAccessReader>(sp => sp.GetRequiredService<FolderAccessStore>());
+        services.AddScoped<IFolderAccessWriter>(sp => sp.GetRequiredService<FolderAccessStore>());
         services.AddScoped<IFolderContentReader, FolderContentReader>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;

@@ -190,6 +190,228 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
+  /folders/{folderId}/files:
+    post:
+      tags: [files]
+      summary: Create a file entry (catalog record) in a folder
+      operationId: createFileEntry
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFileEntryRequest' }
+      responses:
+        '201':
+          description: File entry created; omitted group/category/status were defaulted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.file.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.folder.not_found
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.duplicate_name
+        '422': { $ref: '#/components/responses/Problem' }   # catalog.reference.unknown
+
+  /files/{fileId}:
+    get:
+      tags: [files]
+      summary: Get a file entry with full metadata
+      operationId: getFileEntry
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The file entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also for denied reads)
+
+  /folders/{folderId}/access:
+    parameters:
+      - name: folderId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [access]
+      summary: List the folder's explicit access grants
+      operationId: getFolderAccess
+      responses:
+        '200':
+          description: The folder's explicit grants (empty when it inherits).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FolderAccess' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [access]
+      summary: Replace the folder's full grant set atomically (folder owner only)
+      operationId: setFolderAccess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FolderAccess' }
+      responses:
+        '204': { description: Grant set replaced. }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.access.invalid_grant (empty rights)
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (not the owner)
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }   # catalog.reference.unknown (group)
+
+  /groups:
+    get:
+      tags: [groups]
+      summary: List groups with membership
+      operationId: listGroups
+      responses:
+        '200':
+          description: All groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Group' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [groups]
+      summary: Create a group
+      operationId: createGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateGroupRequest' }
+      responses:
+        '201':
+          description: Group created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/Problem' }   # identity.group.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # identity.group.duplicate_name
+
+  /groups/{groupId}/members/{userId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [groups]
+      summary: Add a user to a group (idempotent)
+      operationId: addGroupMember
+      responses:
+        '204': { description: Membership present. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # identity.group.not_found / identity.user.not_found
+    delete:
+      tags: [groups]
+      summary: Remove a user from a group (idempotent; owned content unaffected)
+      operationId: removeGroupMember
+      responses:
+        '204': { description: Membership absent. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /categories:
+    get:
+      tags: [categories]
+      summary: Get the full category taxonomy as a tree
+      operationId: listCategories
+      responses:
+        '200':
+          description: Root category nodes with nested children.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CategoryNode' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [categories]
+      summary: Create a category node (root when parentId omitted)
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategoryRequest' }
+      responses:
+        '201':
+          description: Category node created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryNode' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.category.invalid_name / depth_exceeded
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.category.not_found (parent)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.category.duplicate_name
+
+  /categories/{categoryId}:
+    parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [categories]
+      summary: Rename a category node (system nodes refused)
+      operationId: renameCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameCategoryRequest' }
+      responses:
+        '204': { description: Renamed. }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.category.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # duplicate_name / system_node
+    delete:
+      tags: [categories]
+      summary: Delete a category node (refused while it has children or live file references)
+      operationId: deleteCategory
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.category.in_use / system_node
+
+  /statuses:
+    get:
+      tags: [statuses]
+      summary: List the fixed, system-defined file status set
+      operationId: listStatuses
+      responses:
+        '200':
+          description: The seeded status set (New is the initial status).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Status' }
+        '401': { $ref: '#/components/responses/Problem' }
+
   /workspaces:
     get:
       tags: [workspaces]
@@ -435,7 +657,7 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique within parent, case-insensitive. }
-        parentId: { type: string, format: uuid, nullable: true, description: Omit/null to create a root folder (free top-level nodes). }
+        parentId: { type: string, format: uuid, nullable: true, description: Omit/null to create a root folder (free top-level nodes). Maximum nesting depth is 3 (catalog.folder.depth_exceeded). }
         isPersonal: { type: boolean, default: false, description: Per-folder shared/personal property (no fixed anchor). }
     RenameFolderRequest:
       type: object
@@ -463,7 +685,10 @@ components:
           items: { $ref: '#/components/schemas/File' }
     File:
       type: object
-      description: Sprint 3 lists files by name only (no media/import; rich display is Sprint 12).
+      description: >
+        Catalog file entry (Sprint 8): metadata record only — media content arrives with import
+        (Sprint 9). Reference values are ids; resolve display names via /groups, /categories,
+        /statuses.
       required: [id, folderId, name, ownerId, groupId, categoryId, statusId]
       properties:
         id: { type: string, format: uuid }
@@ -474,6 +699,75 @@ components:
         groupId: { type: string, format: uuid }
         categoryId: { type: string, format: uuid }
         statusId: { type: string, format: uuid }
+    CreateFileEntryRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique within the folder, case-insensitive, live entries only. }
+        title: { type: string, maxLength: 255, nullable: true }
+        groupId: { type: string, format: uuid, nullable: true, description: Defaults to the owner's primary group. }
+        categoryId: { type: string, format: uuid, nullable: true, description: Defaults to the system Uncategorized node. }
+        statusId: { type: string, format: uuid, nullable: true, description: Defaults to the initial status (New). }
+    FolderAccess:
+      type: object
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          items: { $ref: '#/components/schemas/AccessGrant' }
+    AccessGrant:
+      type: object
+      required: [groupId, rights]
+      properties:
+        groupId: { type: string, format: uuid }
+        rights:
+          type: array
+          minItems: 1
+          items: { type: string, enum: [browse, read, write, delete] }
+    Group:
+      type: object
+      required: [id, name, memberIds]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        memberIds:
+          type: array
+          items: { type: string, format: uuid }
+    CreateGroupRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique among groups, case-insensitive. }
+    CategoryNode:
+      type: object
+      description: Classification taxonomy node (distinct from storage folders; depth ≤ 10).
+      required: [id, name, isSystem, children]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        isSystem: { type: boolean, description: True for the seeded Uncategorized node (not renamable/deletable). }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryNode' }
+    CreateCategoryRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Unicode (NFC); unique among siblings, case-insensitive. }
+        parentId: { type: string, format: uuid, nullable: true, description: Omit/null to create a root taxonomy node. }
+    RenameCategoryRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+    Status:
+      type: object
+      description: Fixed, system-defined lifecycle value (transitions arrive with the Sprint 11 state machine).
+      required: [id, code, isInitial]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, enum: [New, Ready, OnAir, Archived] }
+        isInitial: { type: boolean }
     WorkspaceSummary:
       type: object
       required: [id, name, isDefault, updatedAt]

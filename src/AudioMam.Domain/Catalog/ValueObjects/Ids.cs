@@ -21,8 +21,3 @@ public readonly record struct StatusId(Guid Value)
 {
     public static StatusId New() => new(Guid.NewGuid());
 }
-
-public readonly record struct GroupId(Guid Value)
-{
-    public static GroupId New() => new(Guid.NewGuid());
-}

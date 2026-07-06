@@ -16,6 +16,11 @@ public class RenameAndListRootHandlersTests
 {
     private readonly IFolderRepository _folders = Substitute.For<IFolderRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+    private readonly IFolderAccessEvaluator _access = Substitute.For<IFolderAccessEvaluator>();
+
+    public RenameAndListRootHandlersTests()
+        => _access.GetEffectiveRightsAsync(Arg.Any<UserId>(), Arg.Any<Folder>(), Arg.Any<CancellationToken>())
+            .Returns(FolderAccessPolicy.FullRights);
 
     private static Folder Root(string name, UserId owner)
         => Folder.CreateRoot(FolderName.Create(name), owner, isPersonal: false);
@@ -26,9 +31,9 @@ public class RenameAndListRootHandlersTests
         var folder = Root("Newsroom", UserId.New());
         _folders.GetAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
         _folders.ExistsWithNameAsync(null, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
-        var sut = new RenameFolderHandler(_folders, _uow);
+        var sut = new RenameFolderHandler(_folders, _access, _uow);
 
-        var dto = await sut.ExecuteAsync(new RenameFolderCommand(folder.Id.Value, "Sports"), CancellationToken.None);
+        var dto = await sut.ExecuteAsync(new RenameFolderCommand(folder.Id.Value, "Sports", folder.OwnerId.Value), CancellationToken.None);
 
         dto.Name.Should().Be("Sports");
         await _folders.Received(1).UpdateAsync(folder, Arg.Any<CancellationToken>());
@@ -41,9 +46,9 @@ public class RenameAndListRootHandlersTests
         var folder = Root("Newsroom", UserId.New());
         _folders.GetAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
         _folders.ExistsWithNameAsync(null, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        var sut = new RenameFolderHandler(_folders, _uow);
+        var sut = new RenameFolderHandler(_folders, _access, _uow);
 
-        var act = () => sut.ExecuteAsync(new RenameFolderCommand(folder.Id.Value, "Sports"), CancellationToken.None);
+        var act = () => sut.ExecuteAsync(new RenameFolderCommand(folder.Id.Value, "Sports", folder.OwnerId.Value), CancellationToken.None);
 
         await act.Should().ThrowAsync<DuplicateFolderNameException>();
         await _folders.DidNotReceive().UpdateAsync(Arg.Any<Folder>(), Arg.Any<CancellationToken>());
@@ -55,9 +60,9 @@ public class RenameAndListRootHandlersTests
     {
         var folder = Root("Newsroom", UserId.New());
         _folders.GetAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
-        var sut = new RenameFolderHandler(_folders, _uow);
+        var sut = new RenameFolderHandler(_folders, _access, _uow);
 
-        var dto = await sut.ExecuteAsync(new RenameFolderCommand(folder.Id.Value, "NEWSROOM"), CancellationToken.None);
+        var dto = await sut.ExecuteAsync(new RenameFolderCommand(folder.Id.Value, "NEWSROOM", folder.OwnerId.Value), CancellationToken.None);
 
         dto.Name.Should().Be("NEWSROOM");
         await _folders.DidNotReceive().ExistsWithNameAsync(
@@ -70,9 +75,9 @@ public class RenameAndListRootHandlersTests
     {
         var id = Guid.NewGuid();
         _folders.GetAsync(new FolderId(id), Arg.Any<CancellationToken>()).Returns((Folder?)null);
-        var sut = new RenameFolderHandler(_folders, _uow);
+        var sut = new RenameFolderHandler(_folders, _access, _uow);
 
-        var act = () => sut.ExecuteAsync(new RenameFolderCommand(id, "Whatever"), CancellationToken.None);
+        var act = () => sut.ExecuteAsync(new RenameFolderCommand(id, "Whatever", Guid.NewGuid()), CancellationToken.None);
 
         await act.Should().ThrowAsync<FolderNotFoundException>();
     }

@@ -40,9 +40,9 @@ public class FolderTests
         var owner = UserId.New();
         var current = Folder.CreateRoot(Name("L1"), owner, isPersonal: false); // depth 1
         for (var depth = 2; depth <= Folder.MaxDepth; depth++)
-            current = Folder.CreateChild(current, Name($"L{depth}"), owner);    // up to depth 10
+            current = Folder.CreateChild(current, Name($"L{depth}"), owner);    // up to MaxDepth (3, FR-017)
 
-        FluentActions.Invoking(() => Folder.CreateChild(current, Name("L11"), owner))
+        FluentActions.Invoking(() => Folder.CreateChild(current, Name($"L{Folder.MaxDepth + 1}"), owner))
             .Should().Throw<DomainException>();
     }
 

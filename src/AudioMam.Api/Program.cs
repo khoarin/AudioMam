@@ -4,10 +4,15 @@ using AudioMam.Api.FeatureFlags;
 using AudioMam.Api.Observability;
 using AudioMam.Application.Auth;
 using AudioMam.Application.Catalog.BrowseFolder;
+using AudioMam.Application.Catalog.Categories;
+using AudioMam.Application.Catalog.CreateFileEntry;
 using AudioMam.Application.Catalog.CreateFolder;
 using AudioMam.Application.Catalog.DeleteFolder;
+using AudioMam.Application.Catalog.FolderAccess;
+using AudioMam.Application.Catalog.GetFileEntry;
 using AudioMam.Application.Catalog.ListRootFolders;
 using AudioMam.Application.Catalog.RenameFolder;
+using AudioMam.Application.Identity.Groups;
 using AudioMam.Application.Sample;
 using AudioMam.Application.Shell.CreateWorkspace;
 using AudioMam.Application.Shell.DeleteWorkspace;
@@ -57,6 +62,22 @@ builder.Services.AddScoped<DeleteFolderHandler>();
 builder.Services.AddScoped<RenameFolderHandler>();
 builder.Services.AddScoped<ListRootFoldersHandler>();
 
+// --- Catalog data completion (Sprint 8): file entries, reference data, groups ---
+builder.Services.AddScoped<CreateFileEntryHandler>();
+builder.Services.AddScoped<GetFileEntryHandler>();
+builder.Services.AddScoped<CreateCategoryHandler>();
+builder.Services.AddScoped<RenameCategoryHandler>();
+builder.Services.AddScoped<DeleteCategoryHandler>();
+builder.Services.AddScoped<ListCategoriesHandler>();
+builder.Services.AddScoped<ListStatusesHandler>();
+builder.Services.AddScoped<CreateGroupHandler>();
+builder.Services.AddScoped<AddGroupMemberHandler>();
+builder.Services.AddScoped<RemoveGroupMemberHandler>();
+builder.Services.AddScoped<ListGroupsHandler>();
+builder.Services.AddScoped<AudioMam.Application.Abstractions.IFolderAccessEvaluator, FolderAccessEvaluator>();
+builder.Services.AddScoped<GetFolderAccessHandler>();
+builder.Services.AddScoped<SetFolderAccessHandler>();
+
 // --- Shell / Workspaces (Sprint 7): persistence adapter + use cases ---
 builder.Services.AddShellPersistence();
 builder.Services.AddScoped<CreateWorkspaceHandler>();
@@ -101,7 +122,8 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();      // T027
 app.MapSampleEndpoints();    // T028
-app.MapCatalogEndpoints();   // Sprint 3 — folder tree
+app.MapCatalogEndpoints();   // Sprint 3 — folder tree; Sprint 8 — files, categories, statuses
+app.MapGroupEndpoints();     // Sprint 8 — groups + membership
 app.MapWorkspaceEndpoints(); // Sprint 7 — workspaces
 app.MapHealthEndpoints();    // T013
 app.MapFeatureEndpoints();   // T014

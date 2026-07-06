@@ -102,14 +102,14 @@ public sealed class FolderEndpointsTests : IClassFixture<CatalogApiFactory>, IAs
     }
 
     [Fact]
-    public async Task Creating_beyond_depth_10_returns_400()
+    public async Task Creating_beyond_max_depth_returns_400()
     {
         var client = await _factory.CreateAuthenticatedClientAsync();
         var current = await CreateAsync(client, "L1"); // depth 1
-        for (var depth = 2; depth <= 10; depth++)
-            current = await CreateAsync(client, $"L{depth}", current.Id); // depths 2..10
+        for (var depth = 2; depth <= 3; depth++)
+            current = await CreateAsync(client, $"L{depth}", current.Id); // depths 2..3 (max 3, FR-017)
 
-        var res = await client.PostAsJsonAsync("/api/folders", new { name = "L11", parentId = current.Id });
+        var res = await client.PostAsJsonAsync("/api/folders", new { name = "L4", parentId = current.Id });
 
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await CodeOf(res)).Should().Be("catalog.folder.depth_exceeded");

@@ -9,13 +9,15 @@ namespace AudioMam.Infrastructure.Persistence;
 /// Sprint 0 stub persistence: a single in-memory user. The user's <see cref="UserId"/> is derived
 /// deterministically from the username so folder ownership stays stable across process restarts
 /// (Sprint 3 persists folders by owner and lists a user's roots — the owner id must not change).
+/// For username 'admin' the derived id equals the row seeded by V4 into identity.users
+/// (<see cref="SeedIds.AdminUser"/>), so file-ownership foreign keys resolve (Sprint 8).
 /// </summary>
 public sealed class InMemoryUserRepository : IUserRepository
 {
     private readonly AuthorizedUser _user;
 
     public InMemoryUserRepository(string username)
-        => _user = new AuthorizedUser(username, DeterministicUserId(username));
+        => _user = new AuthorizedUser(username, DeterministicUserId(username), SeedIds.DefaultGroup);
 
     public AuthorizedUser? FindByUsername(string username)
         => string.Equals(username, _user.Username, StringComparison.Ordinal) ? _user : null;

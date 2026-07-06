@@ -8,6 +8,30 @@
 
 **Input**: User description: "do sprint 8" (Sprint Plan v2.1 — Sprint 8: Data model, storage & Folder tree panel; the folder tree and its UI were already delivered in features 002/004, so this feature closes the sprint's remaining gaps: file catalog entries with metadata, the reference data they depend on — groups, categories, statuses — and per-folder permissions)
 
+## Clarifications
+
+### Session 2026-07-06
+
+- Q: Who may manage permission grants and reference data (groups, categories, statuses) in this
+  sprint? → A: The folder owner grants/revokes rights on their own folders; reference data is
+  open to any authorized user for now (dedicated administrator roles arrive with the later
+  multi-user/SSO work).
+- Q: Is updating a file entry's metadata in scope this sprint? → A: No — create and read only;
+  metadata mutation arrives with Sprint 10 (rename/move) and Sprint 11 (AM form / status).
+- Q: Are statuses a fixed system-defined set or user-manageable reference data? → A: Fixed,
+  system-defined set seeded at setup; listable but not user-manageable this sprint (the Sprint 11
+  state-machine work owns any evolution of the set).
+- Q: Is a restore-from-soft-delete operation exposed this sprint? → A: No — soft-deleted data is
+  retained recoverably in storage, but no restore operation ships until the Sprint 10 trash
+  feature.
+- Q: May two file entries in the same folder share a name? → A: No — file names MUST be unique
+  within their folder, using the same case-insensitive, Unicode-normalized comparison as folder
+  names (supersedes the earlier duplicates-allowed default). Folder-name uniqueness within a
+  parent remains as already delivered.
+- Q: What is the maximum folder nesting depth? → A: **3 levels** (tightened from the depth-10
+  tier carried from feature 002); creating a folder deeper than level 3 is rejected with a clear
+  error. This sprint updates the existing folder rule accordingly.
+
 ## User Scenarios & Testing *(mandatory)*
 
 Sprint 8 completes the platform's data backbone. The folder hierarchy — creating, renaming, deleting, browsing folders, in the UI and durably stored — already works (delivered by features 002 and 004). What is still missing is everything the rest of Phase R2 builds on top of that hierarchy:
@@ -79,15 +103,16 @@ Access rights (browse, read, write, delete) are granted per folder to groups. A 
 
 ### Edge Cases
 
-- What happens when two file entries in the same folder are given the same name (or names differing only by case/diacritic form)? → Allowed: file entries are identified by identity, not name, and duplicate titles are normal in the reference MAM systems. Folder-name uniqueness rules are unchanged.
+- What happens when two file entries in the same folder are given the same name (or names differing only by case/diacritic form)? → Rejected: file-name uniqueness within a folder uses the same case-insensitive, Unicode-normalized comparison as folder names, evaluated among live (non-deleted) entries; at most one succeeds under concurrent requests. The same name may exist in different folders.
+- What happens when a folder is created at nesting level 4 (below three existing ancestor levels)? → Rejected with a clear error; the maximum folder depth is 3. Existing deeper folders cannot arise (the limit is enforced at creation).
 - What happens when a category node's parenting would create a cycle, or nest beyond depth 10? → Rejected with a clear error; the taxonomy remains a tree with the same depth bound as the folder tree.
 - What happens when two category nodes with the same name are created under the same parent (including case/diacritic variants)? → The same case-insensitive, Unicode-normalized sibling-uniqueness rule as folders applies; at most one succeeds, including under concurrent requests.
 - What happens when a user is removed from a group? → Access derived from that group's grants ceases from that point on; content owned by the user remains fully accessible to them.
 - What happens when a grant on a parent folder is revoked? → Children that inherited it lose it too; children with explicit overrides keep their own grants.
-- What happens when a file entry's metadata is read while its referenced group/category/status still exists but was renamed? → The reference resolves to the current value; references are to the value's identity, not its display name.
+- What happens when a file entry's metadata is read while its referenced group or category still exists but was renamed? → The reference resolves to the current value; references are to the value's identity, not its display name. (Statuses are a fixed system-defined set and are not renamed this sprint.)
 - What happens when an actor has browse but not read rights? → Action granularity is enforced independently: listing succeeds where browse is granted, while reading details is denied.
 - What happens to Vietnamese names, titles, and category labels with diacritics? → Stored and returned without corruption, end to end.
-- What happens when a folder containing files is restored from soft-delete (at the data level)? → The folder and its files reappear together, consistent with having been deleted as a unit. (The full trash-management UI/workflow remains Sprint 10.)
+- What happens when a folder containing files is soft-deleted — is it recoverable now? → The folder and its files are retained recoverably in storage as a unit, but **no restore operation is exposed this sprint**; restore (with its constraints and workflow) ships with the Sprint 10 trash feature.
 
 ## Requirements *(mandatory)*
 
@@ -95,20 +120,21 @@ Access rights (browse, read, write, delete) are granted per folder to groups. A 
 
 - **FR-001**: The system MUST allow an authorized user to create a file entry inside an existing folder; every file entry belongs to exactly one folder.
 - **FR-002**: Each file entry MUST carry metadata: a name (required at creation), an optional title, an owning user (the authenticated creator), a group, a category, and a status. When group, category, or status are omitted at creation, the system MUST apply defaults: the owner's primary group, the designated "uncategorized" category node, and the designated initial status.
-- **FR-003**: File-entry names MUST be validated (non-empty, not whitespace-only, bounded length) and rejected with a clear, locale-independent error when invalid. Duplicate file names within a folder are permitted; file identity does not depend on name. Existing folder-name uniqueness rules are unchanged.
+- **FR-003**: File-entry names MUST be validated (non-empty, not whitespace-only, bounded length) and rejected with a clear, locale-independent error when invalid, and MUST be **unique within their folder** among live entries using the same case-insensitive, Unicode-normalized comparison as folder names (duplicates — including case/diacritic variants — are rejected; at most one succeeds under concurrency). Existing folder-name uniqueness rules are unchanged.
 - **FR-004**: Browsing a folder MUST return its direct contents: child folders and the live (non-deleted) file entries it contains.
-- **FR-005**: Soft-deleting a folder MUST soft-delete the file entries it contains together with it, recoverably, leaving nothing orphaned; soft-deleted entries MUST NOT appear in any live browse or retrieval.
+- **FR-005**: Soft-deleting a folder MUST soft-delete the file entries it contains together with it, recoverably, leaving nothing orphaned; soft-deleted entries MUST NOT appear in any live browse or retrieval. No restore operation is exposed this sprint (Sprint 10 trash owns restore); the data MUST simply remain recoverable.
 - **FR-006**: File entries and all reference data MUST persist durably and round-trip intact across separate sessions and system restarts.
 - **FR-007**: The system MUST define groups as reference data with user membership; each user MUST have a primary group used as the file-creation default.
 - **FR-008**: The system MUST define categories as a hierarchical parent/child taxonomy tree, distinct from the storage folder tree, with: sibling-name uniqueness under the same case-insensitive Unicode-normalized comparison used for folders; a maximum nesting depth of 10; no cycles; and a designated "uncategorized" default node. Each file entry references exactly one category node.
-- **FR-009**: The system MUST define the set of file lifecycle statuses as reference data, including a designated initial status. Any defined status may be assigned to a file in this sprint; transition rules (the status state machine and folder-migration transitions) are a later sprint (S11) and MUST NOT be constrained here.
-- **FR-010**: The system MUST enforce referential integrity for metadata: creating or updating a file entry with a group, category, or status that does not exist MUST be rejected with a clear error, and reference-data values that are in use by live file entries (or, for categories, that have child nodes) MUST be protected from deletion with a clear error.
-- **FR-011**: The system MUST support granting access rights — with at least the action-level distinctions browse, read, write, and delete — on a folder to a group. A folder's grants apply to the file entries it contains; child folders inherit their parent's grants unless explicitly overridden; explicit child grants override inherited ones for that subtree.
+- **FR-009**: The system MUST define the set of file lifecycle statuses as a **fixed, system-defined set** seeded at setup, including a designated initial status; statuses are listable through the contract but not user-manageable this sprint. Any defined status may be assigned to a file at creation; transition rules (the status state machine and folder-migration transitions) are a later sprint (S11) and MUST NOT be constrained here.
+- **FR-010**: The system MUST enforce referential integrity for metadata: creating a file entry with a group, category, or status that does not exist MUST be rejected with a clear error, and reference-data values that are in use by live file entries (or, for categories, that have child nodes) MUST be protected from deletion with a clear error. (File entries are create-and-read only this sprint; metadata updates arrive in Sprints 10–11.)
+- **FR-011**: The system MUST support granting access rights — with at least the action-level distinctions browse, read, write, and delete — on a folder to a group. Grants on a folder are managed (created/revoked) by that folder's owner. A folder's grants apply to the file entries it contains; child folders inherit their parent's grants unless explicitly overridden; explicit child grants override inherited ones for that subtree.
 - **FR-012**: Permission evaluation MUST be: owner ⇒ allow (the owner of a folder/file always implicitly holds full rights and cannot be locked out); otherwise the actor holds the union of the grants of all groups they belong to; actions without a covering grant are denied.
 - **FR-013**: Every folder and file operation exposed by the service contract MUST enforce these permissions, and denied operations MUST return a defined denied/not-found result without exposing protected content.
 - **FR-014**: All textual data introduced by this feature (file names, titles, group names, category labels, status labels) MUST handle Unicode/UTF-8 end to end so Vietnamese text with diacritics is stored and retrieved without corruption.
 - **FR-015**: All capabilities in this feature MUST be exposed through the project's documented API contract under `docs/api/` (OpenAPI source of truth) so Sprint 9 and later streams build against an agreed interface (constitution Principle VI).
 - **FR-016**: The feature MUST ship with at least one automated test and at least one documented manual test scenario (`sample input → expected result`) per user story delivered, written test-first (constitution Principles I and VIII).
+- **FR-017**: The maximum folder nesting depth MUST be **3 levels**; creating a folder deeper than level 3 MUST be rejected with a clear, locale-independent error. This tightens the existing folder rule (previously 10) and applies to the delivered folder capability as part of this feature.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -116,7 +142,7 @@ Access rights (browse, read, write, delete) are granted per folder to groups. A 
 - **Group**: A named collection of users used both as a metadata attribute of files and as the unit access rights are granted to. Each user has a primary group.
 - **Group membership**: The association between a user and the groups they belong to; drives default group and permission evaluation.
 - **Category**: A node in the hierarchical classification taxonomy (parent/child tree, depth ≤ 10), distinct from storage folders; includes a designated "uncategorized" default node; referenced by exactly one node per file.
-- **Status**: A defined lifecycle value assignable to a file, including a designated initial status; transition rules are out of scope (S11).
+- **Status**: A lifecycle value from the fixed, system-defined set (seeded at setup), including a designated initial status; assignable to a file at creation; transition rules are out of scope (S11).
 - **Access right (grant)**: A per-folder grant of one or more actions (browse, read, write, delete) to a group; applies to contained files; inherited by child folders unless overridden.
 - **Folder** *(existing)*: Unchanged in shape (delivered in features 002/004); this feature attaches file entries and permission grants to it.
 
@@ -129,16 +155,17 @@ Access rights (browse, read, write, delete) are granted per folder to groups. A 
 - **SC-003**: 100% of file-entry operations referencing nonexistent reference data are rejected with a clear error and leave no partial state; 100% of attempts to delete in-use reference data are refused.
 - **SC-004**: For every tested (actor, folder, action) combination across browse/read/write/delete — covering owner, group member, non-member, multi-group member, inherited grants, and explicitly overridden child folders — the allow/deny outcome matches the expected rights 100% of the time, and no denied response exposes protected content.
 - **SC-005**: 100% of Vietnamese names, titles, and labels with diacritics round-trip without character corruption.
-- **SC-006**: Browsing a folder holding up to ~100 items (subfolders + file entries) returns its direct contents within 2 seconds under normal staging conditions, with the catalog holding ~10,000 file entries and a folder tree up to 10 levels deep (scale tier carried from feature 002).
+- **SC-006**: Browsing a folder holding up to ~100 items (subfolders + file entries) returns its direct contents within 2 seconds under normal staging conditions, with the catalog holding ~10,000 file entries and a folder tree up to 3 levels deep (scale tier carried from feature 002, depth tightened per clarification).
 - **SC-007**: The system sustains at least 10 concurrent authorized users performing folder, file, and reference-data operations without errors or noticeable degradation.
 
 ## Assumptions
 
 - **Sprint identity**: "Sprint 8" is Sprint Plan v2.1's merged sprint "Data model, storage & Folder tree panel" (formerly v2 S8+S9). The folder model, persistence, and folder-tree UI were already delivered (features 002 and 004, merged as commits 5655add and earlier); this feature closes the sprint's remaining gaps only: file entries, reference data (groups/categories/statuses), and permissions.
-- **Carried-forward clarifications (feature 002)**: The decisions clarified in feature 002 apply unchanged — soft-delete as the deletion model; category as a hierarchical Dalet-style taxonomy distinct from storage folders; owner ⇒ allow permission evaluation; name-and-owner required at creation with defaults for group/category/status; case-insensitive Unicode-normalized sibling-name uniqueness; the small scale tier (~100 items/folder, depth ≤ 10, ~10k files).
-- **Scope boundary — service level only**: No new end-user UI in this feature. The file browser UI (3 display modes) and media import/preview are Sprint 9; the trash-management UI is Sprint 10; the AM-form metadata editing UI is Sprint 11. Reference data (groups, categories, statuses) is managed through the documented service contract; a dedicated administration UI is a later concern.
+- **Carried-forward clarifications (feature 002)**: The decisions clarified in feature 002 apply — soft-delete as the deletion model; category as a hierarchical Dalet-style taxonomy distinct from storage folders; owner ⇒ allow permission evaluation; name-and-owner required at creation with defaults for group/category/status; case-insensitive Unicode-normalized sibling-name uniqueness; the small scale tier (~100 items/folder, ~10k files). **Exception**: folder depth is tightened from ≤10 to **≤3** by this feature's clarification (FR-017); the category taxonomy keeps its own ≤10 bound (FR-008).
+- **Scope boundary — service level only**: No new end-user UI in this feature. The file browser UI (3 display modes) and media import/preview are Sprint 9; the trash-management UI is Sprint 10; the AM-form metadata editing UI is Sprint 11. Reference data (groups, categories, statuses) is managed through the documented service contract by any authorized user this sprint; dedicated administrator roles and an administration UI arrive with the later multi-user work.
 - **Authentication**: The single-credential authentication from Sprint 0 carries forward. Users and groups exist as data-model entities for ownership, defaults, and permission evaluation; multi-user account provisioning and SSO remain out of scope. Permission scenarios are exercised programmatically against modeled users/groups.
-- **Duplicate file names**: File entries do not require name uniqueness within a folder (identity is by record, and the reference MAM systems allow duplicate titles); folder-name uniqueness is unchanged. If a later sprint needs stricter file naming, it can tighten this without a data migration.
+- **File entries are create-and-read only**: No file-entry update operation ships this sprint; rename/move is Sprint 10 and AM-form metadata/status editing is Sprint 11. Referential-integrity validation therefore applies at creation.
+- **File-name uniqueness**: File names are unique within their folder among live entries (same case-insensitive, Unicode-normalized comparison as folders, per clarification); soft-deleted entries do not block name reuse. Titles remain free-form and may duplicate.
 - **Status semantics**: Statuses are plain reference values here. The status state machine, transition conditions, and folder-based migration rules are Sprint 11's scope and remain a "needs further investigation" item there.
 - **Seed data**: The system provides an initial seeded set of reference data (at minimum: one default group, the "uncategorized" category node, and an initial status) so that P1 is independently testable before P2's management capabilities are exercised.
 - **Media content**: File entries are catalog records only; no audio media, decoding, or the standard sample files (PCM/BWF/MPEG1L2) are consumed in this feature (constitution Principle II applies from Sprint 9 onward). Vietnamese Unicode text is the data-fidelity concern exercised here.

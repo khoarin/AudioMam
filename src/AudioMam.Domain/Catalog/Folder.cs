@@ -10,8 +10,8 @@ namespace AudioMam.Domain.Catalog;
 /// </summary>
 public sealed class Folder
 {
-    /// <summary>Maximum nesting depth (root = depth 1). Sprint 1 small-tier bound.</summary>
-    public const int MaxDepth = 10;
+    /// <summary>Maximum nesting depth (root = depth 1). Tightened from 10 to 3 in Sprint 8 (FR-017).</summary>
+    public const int MaxDepth = 3;
 
     public FolderId Id { get; }
     public FolderName Name { get; private set; }
