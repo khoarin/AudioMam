@@ -2,6 +2,10 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+/* Dockview base CSS, then the AudioMam token-mapping layer (FR-012, §VIII). Order matters: the
+   override layer (dockview-theme.css) must come after Dockview's defaults. */
+@import 'dockview-react/dist/styles/dockview.css';
+@import './styles/dockview-theme.css';
 
 /* Dark mode follows the [data-theme="dark"] attribute (attribute strategy; see docs/architecture/theming.md). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

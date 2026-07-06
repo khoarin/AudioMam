@@ -31,5 +31,8 @@ export default defineConfig({
     globals: true,
     setupFiles: './tests/setup.ts',
     exclude: ['e2e/**', 'node_modules/**'],
+    // Headroom over Testing Library's 5 s asyncUtilTimeout (tests/setup.ts) so a slow query under
+    // full-suite parallel load fails on ITS assertion, not on Vitest's 5 s default test timeout.
+    testTimeout: 15000,
   },
 });

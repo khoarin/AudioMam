@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: AudioMam API
-  version: 0.3.0
+  version: 0.4.0
   description: >
     Canonical AudioMam API contract (source of truth per constitution Principle VI). Sprint 0
     foundation (auth, a sample operation, health/readiness); Sprint 3 adds the Catalog folder tree
-    (create/list-roots/browse/rename/soft-delete) consumed by the Web client. The back-end does NOT
+    (create/list-roots/browse/rename/soft-delete) consumed by the Web client; Sprint 7 adds
+    Workspaces (named, per-user UI layout snapshots + last-active pointer). The back-end does NOT
     localize; errors carry a stable, locale-independent `code` the front-end maps to en/vi.
 servers:
   - url: /api
@@ -14,6 +15,7 @@ tags:
   - name: auth
   - name: sample
   - name: folders
+  - name: workspaces
   - name: ops
 
 paths:
@@ -188,6 +190,132 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
+  /workspaces:
+    get:
+      tags: [workspaces]
+      summary: List the current user's workspaces (summaries, no snapshots)
+      operationId: listWorkspaces
+      responses:
+        '200':
+          description: Workspaces owned by the current user, ordered by name (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WorkspaceSummary' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [workspaces]
+      summary: Save the current shell arrangement as a new named workspace
+      operationId: createWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateWorkspaceRequest' }
+      responses:
+        '201':
+          description: Workspace created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '400': { $ref: '#/components/responses/Problem' }   # workspaces.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # workspaces.duplicate_name / workspaces.limit_reached
+        '413': { $ref: '#/components/responses/Problem' }   # workspaces.snapshot_too_large
+
+  /workspaces/ui-state:
+    get:
+      tags: [workspaces]
+      summary: Get the last-active workspace pointer (drives the sign-in fallback chain)
+      operationId: getWorkspaceUiState
+      responses:
+        '200':
+          description: Current pointer (activeWorkspaceId null + activeIsBuiltin false when never set).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceUiState' }
+        '401': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [workspaces]
+      summary: Record the active workspace selection after a successful apply (last write wins)
+      operationId: setWorkspaceUiState
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkspaceUiState' }
+      responses:
+        '204': { description: Recorded. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # workspaces.not_found (id references a missing workspace)
+
+  /workspaces/{workspaceId}:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [workspaces]
+      summary: Get one workspace including its snapshot (fetched on switch / sign-in)
+      operationId: getWorkspace
+      responses:
+        '200':
+          description: Full workspace including the layout snapshot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # workspaces.not_found
+    put:
+      tags: [workspaces]
+      summary: Rename and/or replace the snapshot (update-in-place save)
+      operationId: updateWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateWorkspaceRequest' }
+      responses:
+        '200':
+          description: Updated workspace.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '400': { $ref: '#/components/responses/Problem' }   # workspaces.invalid_name / workspaces.invalid_update
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # workspaces.not_found
+        '409': { $ref: '#/components/responses/Problem' }   # workspaces.duplicate_name
+        '413': { $ref: '#/components/responses/Problem' }   # workspaces.snapshot_too_large
+    delete:
+      tags: [workspaces]
+      summary: Delete a workspace (the ui-state pointer degrades via ON DELETE SET NULL)
+      operationId: deleteWorkspace
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # workspaces.not_found
+
+  /workspaces/{workspaceId}/default:
+    put:
+      tags: [workspaces]
+      summary: Designate this workspace as the user's default (idempotent; moves the single default marker)
+      operationId: setDefaultWorkspace
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated summary with isDefault = true.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceSummary' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # workspaces.not_found
+
   /health/live:
     get:
       tags: [ops]
@@ -346,6 +474,69 @@ components:
         groupId: { type: string, format: uuid }
         categoryId: { type: string, format: uuid }
         statusId: { type: string, format: uuid }
+    WorkspaceSummary:
+      type: object
+      required: [id, name, isDefault, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60, description: Unicode incl. Vietnamese; unique per user, case-insensitive. }
+        isDefault: { type: boolean, description: At most one workspace per user carries the default marker. }
+        updatedAt: { type: string, format: date-time }
+    Workspace:
+      allOf:
+        - { $ref: '#/components/schemas/WorkspaceSummary' }
+        - type: object
+          required: [snapshot, createdAt]
+          properties:
+            snapshot: { $ref: '#/components/schemas/WorkspaceSnapshot' }
+            createdAt: { type: string, format: date-time }
+    WorkspaceSnapshot:
+      type: object
+      description: >
+        Client-owned versioned envelope, opaque to the server (well-formed JSON, max 256 KB).
+        Version 1 carries the dockview-react serialized layout (api.toJSON()) plus the toolbar
+        customization. It never contains popout groups (normalized to floating at capture) and
+        never contains the theme (a standalone user preference outside workspaces).
+      required: [version, layout, toolbar]
+      properties:
+        version: { type: integer, minimum: 1 }
+        layout: { type: object, description: dockview-react SerializedDockview. }
+        toolbar:
+          type: object
+          required: [shown, iconOverrides]
+          properties:
+            shown:
+              type: array
+              items: { type: string }
+              description: Visible toolbar command ids in display order.
+            iconOverrides:
+              type: object
+              additionalProperties: { type: string }
+              description: Command id → replacement icon id.
+      additionalProperties: false
+    CreateWorkspaceRequest:
+      type: object
+      required: [name, snapshot]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        snapshot: { $ref: '#/components/schemas/WorkspaceSnapshot' }
+    UpdateWorkspaceRequest:
+      type: object
+      description: At least one of name/snapshot must be present (workspaces.invalid_update otherwise).
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        snapshot: { $ref: '#/components/schemas/WorkspaceSnapshot' }
+    WorkspaceUiState:
+      type: object
+      description: >
+        Per-user last-active pointer. activeWorkspaceId null + activeIsBuiltin false means unset
+        (the client walks the fallback chain: designated default, else built-in default);
+        null + true means the user explicitly chose the built-in default workspace.
+      required: [activeWorkspaceId, activeIsBuiltin]
+      properties:
+        activeWorkspaceId: { type: [string, 'null'], format: uuid }
+        activeIsBuiltin: { type: boolean }
     Problem:
       type: object
       description: >

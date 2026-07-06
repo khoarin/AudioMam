@@ -10,8 +10,7 @@ import { routes } from '@app/router';
 // findBy timeout (otherwise the first-time dynamic import races the assertion).
 beforeAll(async () => {
   await Promise.all([
-    import('@app/EditorHome'),
-    import('@app/ManagementApp'),
+    import('@features/shell/WorkspaceShell'),
     import('@features/auth/SignInRoute'),
   ]);
 });
@@ -34,23 +33,19 @@ function renderAt(initialEntries: string[]) {
 }
 
 describe('app routing', () => {
-  it('authenticated + Editor flag on: "/" is the immersive editor home', async () => {
-    server.use(authed(), features(true));
-    renderAt(['/']);
-    expect(await screen.findByRole('menubar', { name: /editor menu bar/i })).toBeInTheDocument();
-  });
-
-  it('authenticated + Editor flag off: "/" redirects to the folder view', async () => {
+  it('authenticated: "/" is the single workspace shell', async () => {
     server.use(authed(), features(false));
     renderAt(['/']);
-    expect(await screen.findByRole('heading', { name: /folders/i })).toBeInTheDocument();
-    expect(screen.queryByRole('menubar')).not.toBeInTheDocument();
+    // The shell is a lazily code-split route; allow headroom over the default 1s under load.
+    expect(await screen.findByRole('main', { name: /workspace/i }, { timeout: 4000 })).toBeInTheDocument();
+    // The Dockview-hosted dock rendered its panels (folder tree placeholder in the left region).
+    expect(screen.getByRole('region', { name: 'Folders' })).toBeInTheDocument();
   });
 
-  it('the folder view is reachable directly at /folders', async () => {
-    server.use(authed(), features(true));
+  it('the retired /folders route redirects to the shell', async () => {
+    server.use(authed(), features(false));
     renderAt(['/folders']);
-    expect(await screen.findByRole('heading', { name: /folders/i })).toBeInTheDocument();
+    expect(await screen.findByRole('main', { name: /workspace/i }, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it('unauthenticated: a protected route redirects to /sign-in', async () => {

@@ -9,6 +9,14 @@ using AudioMam.Application.Catalog.DeleteFolder;
 using AudioMam.Application.Catalog.ListRootFolders;
 using AudioMam.Application.Catalog.RenameFolder;
 using AudioMam.Application.Sample;
+using AudioMam.Application.Shell.CreateWorkspace;
+using AudioMam.Application.Shell.DeleteWorkspace;
+using AudioMam.Application.Shell.GetActiveWorkspace;
+using AudioMam.Application.Shell.GetWorkspace;
+using AudioMam.Application.Shell.ListWorkspaces;
+using AudioMam.Application.Shell.SetActiveWorkspace;
+using AudioMam.Application.Shell.SetDefaultWorkspace;
+using AudioMam.Application.Shell.UpdateWorkspace;
 using AudioMam.Domain.Identity.Ports;
 using AudioMam.Infrastructure;
 using AudioMam.Infrastructure.Auth;
@@ -49,6 +57,17 @@ builder.Services.AddScoped<DeleteFolderHandler>();
 builder.Services.AddScoped<RenameFolderHandler>();
 builder.Services.AddScoped<ListRootFoldersHandler>();
 
+// --- Shell / Workspaces (Sprint 7): persistence adapter + use cases ---
+builder.Services.AddShellPersistence();
+builder.Services.AddScoped<CreateWorkspaceHandler>();
+builder.Services.AddScoped<ListWorkspacesHandler>();
+builder.Services.AddScoped<GetWorkspaceHandler>();
+builder.Services.AddScoped<UpdateWorkspaceHandler>();
+builder.Services.AddScoped<GetActiveWorkspaceHandler>();
+builder.Services.AddScoped<SetActiveWorkspaceHandler>();
+builder.Services.AddScoped<DeleteWorkspaceHandler>();
+builder.Services.AddScoped<SetDefaultWorkspaceHandler>();
+
 // --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -83,6 +102,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();      // T027
 app.MapSampleEndpoints();    // T028
 app.MapCatalogEndpoints();   // Sprint 3 — folder tree
+app.MapWorkspaceEndpoints(); // Sprint 7 — workspaces
 app.MapHealthEndpoints();    // T013
 app.MapFeatureEndpoints();   // T014
 

@@ -16,6 +16,18 @@ export function errorCodeToI18nKey(code: string | undefined): string {
       return 'errors.catalog.not_found';
     case 'catalog.access.denied':
       return 'errors.catalog.access_denied';
+    case 'workspaces.duplicate_name':
+      return 'shell.workspaces.errors.duplicate_name';
+    case 'workspaces.invalid_name':
+      return 'shell.workspaces.errors.invalid_name';
+    case 'workspaces.limit_reached':
+      return 'shell.workspaces.errors.limit_reached';
+    case 'workspaces.snapshot_too_large':
+      return 'shell.workspaces.errors.snapshot_too_large';
+    case 'workspaces.not_found':
+      return 'shell.workspaces.errors.not_found';
+    case 'workspaces.invalid_update':
+      return 'shell.workspaces.errors.invalid_update';
     case 'server.unexpected_error':
       return 'errors.server.unexpected_error';
     default:

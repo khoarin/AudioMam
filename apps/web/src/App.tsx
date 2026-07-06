@@ -12,6 +12,6 @@ export default function App() {
     return <Showcase />;
   }
 
-  // React Router data router selects the shell: `/` → editor (flag-gated home) or the folder view.
+  // React Router data router: `/` is the single workspace shell (the only post-login surface).
   return <RouterProvider router={router} />;
 }

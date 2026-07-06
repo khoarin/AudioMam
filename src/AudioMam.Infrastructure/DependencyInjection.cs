@@ -1,5 +1,6 @@
 using AudioMam.Application.Abstractions;
 using AudioMam.Domain.Catalog.Ports;
+using AudioMam.Domain.Shell.Ports;
 using AudioMam.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +17,14 @@ public static class DependencyInjection
         services.AddScoped<IFolderRepository, FolderRepository>();
         services.AddScoped<IFolderContentReader, FolderContentReader>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        return services;
+    }
+
+    /// <summary>Registers the Shell (Workspaces) persistence adapter. Rides the same scoped session
+    /// and unit of work as the Catalog (one Postgres database) — call after AddCatalogPersistence.</summary>
+    public static IServiceCollection AddShellPersistence(this IServiceCollection services)
+    {
+        services.AddScoped<IWorkspaceRepository, WorkspaceRepository>();
         return services;
     }
 }

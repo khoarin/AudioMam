@@ -129,6 +129,198 @@
       "folderManagement": "Quản lý thư mục"
     }
   },
+  "shell": {
+    "appLabel": "Không gian làm việc AudioMam",
+    "brand": "AudioMam",
+    "documentTitle": { "sample": "Thời sự 19h", "sampleMeta": "thoisu_19h.edl · đã lưu" },
+    "menu": {
+      "label": "Trình đơn ứng dụng",
+      "file": "Tệp",
+      "edit": "Sửa",
+      "view": "Hiển thị",
+      "effects": "Hiệu ứng",
+      "tools": "Công cụ"
+    },
+    "toolbar": {
+      "label": "Thanh công cụ",
+      "play": "Phát",
+      "stop": "Dừng",
+      "record": "Thu",
+      "select": "Công cụ chọn",
+      "cut": "Công cụ cắt"
+    },
+    "command": {
+      "play": "Phát",
+      "stop": "Dừng",
+      "record": "Thu",
+      "select": "Công cụ chọn",
+      "cut": "Công cụ cắt",
+      "save": "Lưu",
+      "export": "Xuất",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "effectsRack": "Giá hiệu ứng",
+      "customizeToolbar": "Tùy chỉnh thanh công cụ…"
+    },
+    "customize": {
+      "open": "Tùy chỉnh thanh công cụ",
+      "title": "Tùy chỉnh thanh công cụ",
+      "description": "Thêm, ẩn, sắp xếp lại và đổi biểu tượng của các nút trên thanh công cụ.",
+      "shownHeading": "Trên thanh công cụ",
+      "availableHeading": "Lệnh khả dụng",
+      "empty": "Chưa có nút nào trên thanh công cụ. Hãy thêm lệnh từ danh sách bên dưới.",
+      "add": "Thêm {{command}}",
+      "hide": "Ẩn {{command}}",
+      "moveUp": "Di chuyển {{command}} lên",
+      "moveDown": "Di chuyển {{command}} xuống",
+      "changeIcon": "Đổi biểu tượng {{command}}",
+      "resetIcon": "Đặt lại biểu tượng {{command}}",
+      "reset": "Đặt lại mặc định",
+      "cancel": "Hủy",
+      "resetConfirm": "Đặt lại thanh công cụ về các nút và biểu tượng mặc định?",
+      "added": "Đã thêm {{command}} vào thanh công cụ",
+      "hidden": "Đã gỡ {{command}} khỏi thanh công cụ",
+      "movedUp": "Đã di chuyển {{command}} lên",
+      "movedDown": "Đã di chuyển {{command}} xuống",
+      "iconChanged": "Đã đổi biểu tượng {{command}}",
+      "wasReset": "Đã đặt lại thanh công cụ về mặc định"
+    },
+    "iconPicker": {
+      "title": "Chọn biểu tượng",
+      "label": "Biểu tượng có sẵn"
+    },
+    "icon": {
+      "play": "Phát",
+      "stop": "Dừng",
+      "record": "Thu",
+      "select": "Con trỏ",
+      "cut": "Kéo cắt",
+      "save": "Lưu",
+      "export": "Xuất",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "effects": "Thanh trượt",
+      "settings": "Cài đặt",
+      "star": "Sao",
+      "bookmark": "Đánh dấu",
+      "mic": "Micrô",
+      "volume": "Âm lượng",
+      "zoom": "Thu phóng"
+    },
+    "region": {
+      "left": "Điều hướng bên",
+      "center": "Vùng biên tập",
+      "right": "Bảng thông tin",
+      "bottom": "Vùng bàn trộn"
+    },
+    "view": {
+      "menuLabel": "Hiển thị",
+      "panelsHeading": "Bảng",
+      "resetLayout": "Đặt lại bố cục"
+    },
+    "dock": {
+      "actions": "Tùy chọn {{panel}}",
+      "moveHeading": "Chuyển đến",
+      "close": "Đóng"
+    },
+    "move": {
+      "left": "Trái",
+      "right": "Phải",
+      "bottom": "Dưới",
+      "center": "Cạnh trình biên tập"
+    },
+    "float": {
+      "command": "Tách nổi",
+      "window": "{{panel}} (đang nổi)"
+    },
+    "redock": {
+      "command": "Ghép lại"
+    },
+    "panel": {
+      "folderTree": "Thư mục",
+      "search": "Tìm kiếm",
+      "clipbin": "Clipbin",
+      "editor": "Trình biên tập",
+      "effects": "Hiệu ứng",
+      "info": "Thông tin",
+      "segment": "Segment",
+      "mixer": "Bàn trộn"
+    },
+    "placeholder": {
+      "notAvailable": "Chưa khả dụng",
+      "hint": "Bảng này sẽ có ở giai đoạn sau."
+    },
+    "inspector": { "label": "Các bảng thông tin" },
+    "workspaceSelector": { "label": "Không gian làm việc", "default": "Biên tập tin" },
+    "workspaces": {
+      "builtin": "Mặc định",
+      "unsavedDot": "Bố cục có thay đổi chưa lưu",
+      "menu": {
+        "heading": "Không gian làm việc",
+        "save": "Lưu không gian làm việc",
+        "saveAs": "Lưu không gian làm việc thành…",
+        "manage": "Quản lý không gian làm việc…"
+      },
+      "saveDialog": {
+        "title": "Lưu không gian làm việc thành",
+        "nameLabel": "Tên không gian làm việc",
+        "confirm": "Lưu",
+        "cancel": "Hủy"
+      },
+      "renameDialog": {
+        "title": "Đổi tên không gian làm việc",
+        "confirm": "Đổi tên"
+      },
+      "unsavedDialog": {
+        "title": "Bố cục có thay đổi chưa lưu",
+        "message": "Không gian làm việc \"{{name}}\" có thay đổi bố cục chưa lưu. Lưu trước khi chuyển?",
+        "save": "Lưu",
+        "discard": "Bỏ thay đổi",
+        "cancel": "Hủy"
+      },
+      "manageDialog": {
+        "title": "Quản lý không gian làm việc",
+        "empty": "Chưa có không gian làm việc nào được lưu.",
+        "rename": "Đổi tên",
+        "renameAction": "Đổi tên {{name}}",
+        "delete": "Xóa",
+        "deleteAction": "Xóa {{name}}",
+        "setDefault": "Đặt làm mặc định",
+        "setDefaultAction": "Đặt {{name}} làm mặc định",
+        "defaultBadge": "Mặc định",
+        "deleteConfirmTitle": "Xóa không gian làm việc",
+        "deleteConfirmMessage": "Xóa không gian làm việc \"{{name}}\"? Hành động này không thể hoàn tác.",
+        "deleteConfirm": "Xóa",
+        "close": "Đóng"
+      },
+      "toasts": {
+        "saved": "Đã lưu không gian làm việc \"{{name}}\".",
+        "applied": "Đã áp dụng không gian làm việc \"{{name}}\".",
+        "deleted": "Đã xóa không gian làm việc \"{{name}}\".",
+        "defaultSet": "\"{{name}}\" giờ là không gian làm việc mặc định.",
+        "applyFallback": "Không thể áp dụng không gian làm việc — đã tải bố cục mặc định thay thế.",
+        "actionFailed": "Thao tác thất bại — bố cục hiện tại không thay đổi."
+      },
+      "errors": {
+        "duplicate_name": "Đã có không gian làm việc trùng tên.",
+        "invalid_name": "Nhập tên từ 1 đến 60 ký tự.",
+        "limit_reached": "Bạn đã đạt số lượng không gian làm việc tối đa.",
+        "snapshot_too_large": "Bố cục này quá lớn để lưu.",
+        "not_found": "Không gian làm việc không còn tồn tại.",
+        "invalid_update": "Không có gì để lưu.",
+        "unexpected": "Đã xảy ra lỗi."
+      }
+    },
+    "notifications": { "label": "Thông báo" },
+    "sideNav": { "label": "Điều hướng bên", "search": "Tìm file…" },
+    "status": {
+      "label": "Thanh trạng thái",
+      "save": { "label": "Trạng thái lưu", "value": "Đã lưu" },
+      "selection": { "label": "Vùng chọn", "value": "Chưa chọn" },
+      "dock": { "label": "Bố cục", "value": "Mặc định" },
+      "format": { "label": "Định dạng", "value": "48 kHz" }
+    }
+  },
   "errors": {
     "unknown": "Đã xảy ra lỗi.",
     "notFound": {

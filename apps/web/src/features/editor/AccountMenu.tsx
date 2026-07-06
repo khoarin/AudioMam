@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { CircleUser, FolderTree, LogOut } from 'lucide-react';
+import { CircleUser, LogOut } from 'lucide-react';
 import { Button } from '@components/ui/button';
 import {
   DropdownMenu,
@@ -12,12 +11,12 @@ import {
 } from '@components/ui/dropdown-menu';
 import { useLogout } from '@features/auth/useAuth';
 
-/** The right-side user/account icon menu. Functional this sprint: Sign out, and Folder management
- *  (navigates to the Management app shell at /folders). Replaces the standalone sign-out button (FR-001a). */
+/** The right-side user/account icon menu. Functional this sprint: **Sign out**. The former "Folder
+ *  management" item was removed when the standalone `/folders` route was retired in favor of the
+ *  single workspace shell (FR-012). */
 export function AccountMenu() {
   const { t } = useTranslation();
   const logout = useLogout();
-  const navigate = useNavigate();
 
   return (
     <DropdownMenu>
@@ -28,9 +27,6 @@ export function AccountMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>{t('editor.account.menu')}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => navigate('/folders')}>
-          <FolderTree /> {t('editor.account.folderManagement')}
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => logout.mutate()}>
           <LogOut /> {t('auth.signOut')}

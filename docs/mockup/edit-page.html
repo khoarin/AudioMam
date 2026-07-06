@@ -1,0 +1,214 @@
+<h2 class="sr-only">Layout đầy đủ kết hợp tính năng nhóm 15: header hai tầng, tìm kiếm và thư mục và Clipbin bên trái, trình biên tập đa rãnh với crossfade, fade, đường gain, đường bao pan/volume, đánh dấu ngược pha, marker và punch; thanh công cụ OneCut với lasso, scrub, phát quanh đoạn chọn; panel hiệu ứng có tab Hiệu ứng, Thông tin, Segment và có thể dock hoặc nổi; mixer bật tắt.</h2>
+<style>
+.de{border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-lg);overflow:hidden;background:var(--color-background-primary);font-family:var(--font-sans);color:var(--color-text-primary)}
+.tb{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0.5px solid var(--color-border-tertiary);border-radius:7px;background:var(--color-background-primary);font-size:14px;cursor:pointer;color:var(--color-text-secondary)}
+.tb.on{background:var(--color-background-info);border-color:var(--color-border-info);color:var(--color-text-info)}
+.mi{font-size:12px;color:var(--color-text-secondary);cursor:pointer;padding:2px 4px}
+.chip{font-size:11px;padding:4px 8px;border-radius:6px;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);color:var(--color-text-secondary);cursor:pointer;display:inline-flex;align-items:center;gap:5px;user-select:none}
+.chip.on{background:var(--color-background-info);border-color:var(--color-border-info);color:var(--color-text-info)}
+.it{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;font-size:12px;color:var(--color-text-secondary)}
+.it.sel{background:var(--color-background-info);color:var(--color-text-info)}
+.th2{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:0.5px solid var(--color-border-tertiary);border-radius:4px;font-size:11px;color:var(--color-text-tertiary)}
+.lbl{font-size:11px;color:var(--color-text-tertiary)}
+.sep{width:0.5px;height:18px;background:var(--color-border-tertiary);margin:0 2px}
+.slot{border:0.5px solid var(--color-border-tertiary);border-radius:7px;padding:6px 8px;margin-bottom:6px}
+.tog{width:24px;height:14px;border-radius:8px;background:var(--color-border-secondary);position:relative;display:inline-block;flex:none}
+.tog.on{background:var(--color-text-success)}.tog .dot{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff}.tog.on .dot{left:12px}
+.op{display:flex;align-items:center;gap:8px;padding:6px;border-radius:7px;font-size:12px;color:var(--color-text-secondary);cursor:pointer}
+.op:hover{background:var(--color-background-secondary)}.op i{font-size:15px;color:var(--color-text-tertiary)}
+.sidedock{flex:none;width:158px}
+.editor{flex:1;position:relative;min-width:0;overflow:hidden}
+.panel{background:var(--color-background-primary);height:100%;display:flex;flex-direction:column}
+.panel.floating{position:absolute;height:auto;z-index:6;border:0.5px solid var(--color-border-primary);border-radius:var(--border-radius-md);overflow:hidden}
+.fxhead{display:flex;align-items:center;gap:2px;padding:3px 5px;border-bottom:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary)}
+.tab{font-size:12px;padding:5px 6px;cursor:pointer;color:var(--color-text-tertiary);border-bottom:1.5px solid transparent}
+.tab.on{color:var(--color-text-primary);border-bottom-color:var(--color-text-info)}
+.pmode{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;font-size:12px;color:var(--color-text-tertiary);cursor:pointer}
+.pmode.on{background:var(--color-background-info);color:var(--color-text-info)}
+.horiz .slots{display:flex;gap:8px;flex-wrap:wrap}.horiz .slot{width:186px;margin-bottom:0}
+.strip{width:92px;flex:none;border-right:0.5px solid var(--color-border-tertiary);padding:6px;text-align:center}
+.fadv{width:6px;height:48px;background:var(--color-background-tertiary);border-radius:3px;position:relative;margin:0 auto}
+.fadh{position:absolute;left:-6px;width:18px;height:9px;border-radius:3px;background:var(--color-text-secondary)}
+.lanea{position:relative}
+.clip{position:absolute;top:7px;height:46px;border-radius:6px;overflow:hidden;border-left:3px solid #888}
+.clip canvas{position:absolute;inset:0;width:100%;height:100%}
+.clip .cnm{position:absolute;left:5px;bottom:1px;font-size:10px;font-weight:500;z-index:3}
+.ov{position:absolute;inset:0;width:100%;height:100%}
+.env{position:absolute;width:7px;height:7px;border-radius:50%;background:#378ADD;border:1.5px solid var(--color-background-primary);transform:translate(-50%,-50%);z-index:3}
+</style>
+
+<div class="de">
+
+  <div style="display:flex;align-items:center;gap:9px;padding:7px 12px;border-bottom:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary)">
+    <span style="display:flex;align-items:center;gap:7px;font-weight:500;font-size:15px"><i class="ti ti-wave-sine" style="color:var(--color-text-info);font-size:18px" aria-hidden="true"></i>Editing</span>
+    <span class="sep"></span><span class="mi">Tệp</span><span class="mi">Sửa</span><span class="mi">Hiển thị</span><span class="mi">Hiệu ứng</span>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.2"><span style="font-size:13px;font-weight:500">Thời sự 19h</span><span style="font-size:11px;color:var(--color-text-tertiary)">thoisu_19h.edl · đã lưu</span></div>
+    <span class="chip"><i class="ti ti-layout-grid" style="font-size:13px" aria-hidden="true"></i> Biên tập tin <i class="ti ti-chevron-down" style="font-size:12px" aria-hidden="true"></i></span>
+    <span class="tb" aria-label="Thông báo"><i class="ti ti-bell" aria-hidden="true"></i></span>
+    <span class="tb" aria-label="Giao diện"><i class="ti ti-moon" aria-hidden="true"></i></span>
+    <span style="width:27px;height:27px;border-radius:50%;background:var(--color-background-info);color:var(--color-text-info);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:500">HN</span>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 12px;border-bottom:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary)">
+    <span class="tb" aria-label="Phát" style="color:var(--color-text-success);border-color:var(--color-border-success)"><i class="ti ti-player-play" aria-hidden="true"></i></span>
+    <span class="tb" aria-label="Dừng"><i class="ti ti-player-stop" aria-hidden="true"></i></span>
+    <span class="tb" aria-label="Thu" style="color:var(--color-text-danger);border-color:var(--color-border-danger)"><i class="ti ti-circle-filled" aria-hidden="true"></i></span>
+    <span style="font-family:var(--font-mono);font-size:13px;margin:0 2px">00:14:08</span>
+    <span class="sep"></span>
+    <span class="tb on" data-t onclick="g15tool(this,'Chọn')" aria-label="Chọn"><i class="ti ti-pointer" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Lasso')" aria-label="Lasso"><i class="ti ti-lasso" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Scrub')" aria-label="Scrub"><i class="ti ti-hand-finger" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Cắt')" aria-label="Cắt"><i class="ti ti-slice" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Fade')" aria-label="Fade"><i class="ti ti-ramp" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Đường bao')" aria-label="Đường bao"><i class="ti ti-chart-line" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Marker')" aria-label="Marker"><i class="ti ti-flag" aria-hidden="true"></i></span>
+    <span class="tb" data-t onclick="g15tool(this,'Ngược pha')" aria-label="Ngược pha"><i class="ti ti-wave-sine" aria-hidden="true"></i></span>
+    <span class="sep"></span>
+    <span class="lbl">Phát quanh:</span>
+    <span class="chip" onclick="g15do('Phát 2s trước')">2s trước</span>
+    <span class="chip" onclick="g15do('Phát 2s sau')">2s sau</span>
+    <span class="chip" onclick="g15do('Punch in/out')">Punch</span>
+    <div style="flex:1"></div>
+    <span id="btnFx" class="chip on" onclick="toggleFx()"><i class="ti ti-stack-2" style="font-size:13px" aria-hidden="true"></i> Hiệu ứng</span>
+    <span id="btnMix" class="chip on" onclick="toggleMix()"><i class="ti ti-adjustments" style="font-size:13px" aria-hidden="true"></i> Mixer</span>
+  </div>
+
+  <div style="display:flex">
+    <aside style="border-right:0.5px solid var(--color-border-tertiary);padding:8px 7px;width:150px;flex:none">
+      <div style="display:flex;align-items:center;gap:6px;border:0.5px solid var(--color-border-tertiary);border-radius:8px;padding:5px 8px;margin-bottom:8px"><i class="ti ti-search" style="font-size:13px;color:var(--color-text-tertiary)" aria-hidden="true"></i><span style="font-size:12px;color:var(--color-text-tertiary)">Tìm file…</span></div>
+      <p class="lbl" style="margin:0 0 4px">Thư mục</p>
+      <div class="it sel"><i class="ti ti-folder-open" aria-hidden="true"></i> Thời sự</div>
+      <div class="it"><i class="ti ti-folder" aria-hidden="true"></i> Âm nhạc</div>
+      <div class="it"><i class="ti ti-link" aria-hidden="true"></i> Kho chung</div>
+      <p class="lbl" style="margin:11px 0 4px">Clipbin</p>
+      <div class="it"><i class="ti ti-cut" aria-hidden="true"></i> Intro</div>
+      <div class="it"><i class="ti ti-cut" aria-hidden="true"></i> Tiếng nền</div>
+    </aside>
+
+    <div id="dockLeft" class="sidedock" style="display:none;border-right:0.5px solid var(--color-border-tertiary)"></div>
+
+    <div class="editor" id="editor">
+      <div style="display:grid;grid-template-columns:118px 1fr;height:20px;border-bottom:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary)">
+        <div style="border-right:0.5px solid var(--color-border-tertiary)"></div>
+        <div style="position:relative">
+          <div style="position:absolute;left:30%;top:0;bottom:0;width:14%;background:var(--color-background-info);opacity:.5"></div>
+          <div style="position:absolute;left:60%;top:0;bottom:0;width:12%;background:var(--color-background-warning);opacity:.6"></div>
+          <span style="position:absolute;left:60.5%;top:0;font-size:10px;color:var(--color-text-warning)">Punch</span>
+          <i class="ti ti-flag" style="position:absolute;left:12%;top:1px;font-size:10px;color:var(--color-text-info)" aria-hidden="true"></i>
+          <div style="position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 6px;font-size:11px;color:var(--color-text-tertiary)"><span>0:00</span><span>0:10</span><span>0:20</span><span>0:30</span></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:118px 1fr;border-bottom:0.5px solid var(--color-border-tertiary)">
+        <div style="padding:6px 8px;border-right:0.5px solid var(--color-border-tertiary)"><div style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:#1D9E75"></span><span style="font-size:12px;font-weight:500">VO chính</span></div><div style="display:flex;gap:4px;margin-top:5px"><span class="th2">M</span><span class="th2">S</span><span class="th2" style="color:var(--color-text-danger);border-color:var(--color-border-danger)">R</span></div></div>
+        <div class="lanea" style="height:60px">
+          <div class="clip" style="left:3%;width:24%;border-left-color:#1D9E75;background:rgba(29,158,117,0.10)"><canvas class="wv" data-s="2" data-h="#1D9E75"></canvas><div style="position:absolute;left:55%;top:5px;width:10%;height:36px;background:rgba(226,75,74,0.22);border:0.5px solid var(--color-text-danger);border-radius:3px;z-index:2"></div><i class="ti ti-alert-triangle" style="position:absolute;left:56%;top:-2px;font-size:10px;color:var(--color-text-danger);z-index:3" aria-hidden="true"></i><span class="cnm" style="color:#0F6E56">VO 1</span></div>
+          <svg class="ov" viewBox="0 0 100 100" preserveAspectRatio="none" style="left:25%;width:5%;z-index:4"><line x1="0" y1="100" x2="100" y2="4" stroke="#1D9E75" stroke-width="1" vector-effect="non-scaling-stroke"/><line x1="0" y1="4" x2="100" y2="100" stroke="#1D9E75" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>
+          <div class="clip" style="left:27%;width:27%;border-left-color:#1D9E75;background:rgba(29,158,117,0.12);border:1.5px solid var(--color-border-info)"><canvas class="wv" data-s="5" data-h="#1D9E75"></canvas><svg class="ov" viewBox="0 0 100 100" preserveAspectRatio="none" style="z-index:2"><polygon points="0,2 16,2 0,32" fill="rgba(29,158,117,0.5)"/><polygon points="100,2 84,2 100,32" fill="rgba(29,158,117,0.5)"/><line x1="0" y1="32" x2="100" y2="32" stroke="#0F6E56" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg><div style="position:absolute;left:-2px;top:0;bottom:0;width:3px;background:var(--color-text-info);z-index:3"></div><div style="position:absolute;right:-2px;top:0;bottom:0;width:3px;background:var(--color-text-info);z-index:3"></div><span class="cnm" style="color:#0F6E56;z-index:4">VO 2 · chọn</span></div>
+          <span style="position:absolute;left:25%;top:-2px;font-size:10px;color:var(--color-text-tertiary);z-index:5">crossfade</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:118px 1fr;border-bottom:0.5px solid var(--color-border-tertiary)">
+        <div style="padding:6px 8px;border-right:0.5px solid var(--color-border-tertiary)"><div style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:#378ADD"></span><span style="font-size:12px;font-weight:500">Nhạc nền</span></div><div style="display:flex;gap:4px;margin-top:5px"><span class="th2">M</span><span class="th2">S</span><span class="th2">R</span></div></div>
+        <div class="lanea" style="height:60px">
+          <div class="clip" style="left:8%;width:74%;border-left-color:#378ADD;background:rgba(55,138,221,0.10)"><canvas class="wv" data-s="7" data-h="#378ADD"></canvas><svg class="ov" viewBox="0 0 100 100" preserveAspectRatio="none" style="z-index:2"><polyline points="5,55 32,26 58,62 82,40" fill="none" stroke="#185FA5" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><div class="env" style="left:5%;top:55%"></div><div class="env" style="left:32%;top:26%"></div><div class="env" style="left:58%;top:62%"></div><div class="env" style="left:82%;top:40%"></div><span class="cnm" style="color:#185FA5">Nhạc · đường bao</span></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:118px 1fr">
+        <div style="padding:6px 8px;border-right:0.5px solid var(--color-border-tertiary)"><div style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:#BA7517"></span><span style="font-size:12px;font-weight:500">Tiếng động</span></div><div style="display:flex;gap:4px;margin-top:5px"><span class="th2">M</span><span class="th2">S</span><span class="th2">R</span></div></div>
+        <div class="lanea" style="height:60px">
+          <div class="clip" style="left:6%;width:22%;border-left-color:#BA7517;background:rgba(186,117,23,0.10)"><canvas class="wv" data-s="3" data-h="#BA7517"></canvas><span class="cnm" style="color:#854F0B">SFX 1</span></div>
+          <div class="clip" style="left:64%;width:24%;border-left-color:#BA7517;background:rgba(186,117,23,0.10)"><canvas class="wv" data-s="9" data-h="#BA7517"></canvas><span class="cnm" style="color:#854F0B">SFX 2</span></div>
+        </div>
+      </div>
+
+      <div style="position:absolute;left:calc(118px + 40%);top:0;bottom:0;width:1.5px;background:var(--color-text-danger);pointer-events:none"></div>
+    </div>
+
+    <div id="dockRight" class="sidedock" style="border-left:0.5px solid var(--color-border-tertiary)">
+      <div id="fxPanel" class="panel">
+        <div class="fxhead" id="fxhead">
+          <span id="tabFx" class="tab on" onclick="showTab('fx')">Hiệu ứng</span>
+          <span id="tabMeta" class="tab" onclick="showTab('meta')">Thông tin</span>
+          <span id="tabSeg" class="tab" onclick="showTab('seg')">Segment</span>
+          <div style="flex:1"></div>
+          <span class="pmode" data-m="left" onclick="setMode('left')" title="Dock trái"><i class="ti ti-layout-sidebar-left" aria-hidden="true"></i></span>
+          <span class="pmode" data-m="right" onclick="setMode('right')" title="Dock phải"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i></span>
+          <span class="pmode" data-m="float" onclick="setMode('float')" title="Nổi"><i class="ti ti-app-window" aria-hidden="true"></i></span>
+          <span class="pmode" onclick="toggleFx()" title="Ẩn"><i class="ti ti-x" aria-hidden="true"></i></span>
+        </div>
+        <div id="paneFx" style="padding:8px">
+          <p class="lbl" style="margin:0 0 6px;color:var(--color-text-secondary);font-weight:500">Rãnh: VO chính</p>
+          <div class="slots">
+            <div class="slot"><div style="display:flex;align-items:center;gap:6px"><i class="ti ti-grip-vertical" style="font-size:13px;color:var(--color-text-tertiary)" aria-hidden="true"></i><span style="font-size:12px;flex:1">Noise Reduction</span><span class="tog on"><span class="dot"></span></span></div></div>
+            <div class="slot"><div style="display:flex;align-items:center;gap:6px"><i class="ti ti-grip-vertical" style="font-size:13px;color:var(--color-text-tertiary)" aria-hidden="true"></i><span style="font-size:12px;flex:1">Reverberation</span><span class="tog on"><span class="dot"></span></span></div></div>
+            <div class="slot" style="opacity:.6"><div style="display:flex;align-items:center;gap:6px"><i class="ti ti-grip-vertical" style="font-size:13px;color:var(--color-text-tertiary)" aria-hidden="true"></i><span style="font-size:12px;flex:1">Voice over</span><span class="tog"><span class="dot"></span></span></div></div>
+          </div>
+          <div style="border:0.5px dashed var(--color-border-secondary);border-radius:7px;padding:6px;text-align:center;font-size:11px;color:var(--color-text-tertiary);margin-top:6px"><i class="ti ti-plus" style="font-size:12px;vertical-align:-1px" aria-hidden="true"></i> Thêm hiệu ứng</div>
+        </div>
+        <div id="paneMeta" style="padding:8px">
+          <p class="lbl" style="margin:0 0 6px;color:var(--color-text-secondary);font-weight:500">AM form</p>
+          <p class="lbl" style="margin:0 0 2px">Tiêu đề</p><div style="font-size:12px;padding:5px 8px;border:0.5px solid var(--color-border-tertiary);border-radius:6px;margin-bottom:8px">VO dẫn chương trình</div>
+          <p class="lbl" style="margin:0 0 2px">Trạng thái</p><div style="font-size:12px;padding:5px 8px;border:0.5px solid var(--color-border-tertiary);border-radius:6px;display:flex;justify-content:space-between;align-items:center">Đang sửa <span style="width:8px;height:8px;border-radius:50%;background:var(--color-text-warning)"></span></div>
+        </div>
+        <div id="paneSeg" style="padding:8px">
+          <p class="lbl" style="margin:0 0 6px;color:var(--color-text-secondary);font-weight:500">Segment: VO 2 · 00:08</p>
+          <div class="op" onclick="g15do('Phân tách segment')"><i class="ti ti-cut" aria-hidden="true"></i> Phân tách</div>
+          <div class="op" onclick="g15do('Cắt khoảng lặng')"><i class="ti ti-wave-square" aria-hidden="true"></i> Cắt khoảng lặng</div>
+          <div class="op" onclick="g15do('Normalize')"><i class="ti ti-adjustments-alt" aria-hidden="true"></i> Normalize</div>
+          <div class="op" onclick="g15do('Kéo dãn')"><i class="ti ti-arrows-horizontal" aria-hidden="true"></i> Kéo dãn</div>
+          <div class="op" onclick="g15do('Crossfade')"><i class="ti ti-transition-right" aria-hidden="true"></i> Crossfade</div>
+          <div class="op" onclick="g15do('Khóa segment')"><i class="ti ti-lock" aria-hidden="true"></i> Khóa</div>
+          <div class="op" onclick="g15do('Gộp / ghi đè')"><i class="ti ti-layers-subtract" aria-hidden="true"></i> Gộp / ghi đè</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dockBottom" style="display:none;border-top:0.5px solid var(--color-border-tertiary)"></div>
+
+  <div id="mixer" style="border-top:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary)">
+    <p class="lbl" style="margin:0;padding:5px 10px;color:var(--color-text-secondary);font-weight:500;border-bottom:0.5px solid var(--color-border-tertiary)">Mixer</p>
+    <div style="display:flex;overflow:hidden">
+      <div class="strip"><div style="font-size:12px;font-weight:500">VO chính</div><div style="display:flex;gap:6px;justify-content:center;align-items:flex-start;margin-top:6px"><div class="fadv"><div class="fadh" style="top:22%"></div></div><canvas class="vm" data-l="0.78" style="width:12px;height:48px;display:block"></canvas></div></div>
+      <div class="strip"><div style="font-size:12px;font-weight:500">Nhạc nền</div><div style="display:flex;gap:6px;justify-content:center;align-items:flex-start;margin-top:6px"><div class="fadv"><div class="fadh" style="top:46%"></div></div><canvas class="vm" data-l="0.5" style="width:12px;height:48px;display:block"></canvas></div></div>
+      <div class="strip"><div style="font-size:12px;font-weight:500">Tiếng động</div><div style="display:flex;gap:6px;justify-content:center;align-items:flex-start;margin-top:6px"><div class="fadv"><div class="fadh" style="top:58%"></div></div><canvas class="vm" data-l="0.34" style="width:12px;height:48px;display:block"></canvas></div></div>
+      <div class="strip" style="background:var(--color-background-primary)"><div style="font-size:12px;font-weight:500">Master</div><div style="display:flex;gap:5px;justify-content:center;align-items:flex-start;margin-top:6px"><div class="fadv"><div class="fadh" style="top:18%"></div></div><canvas class="vm" data-l="0.82" data-s="1" style="width:18px;height:48px;display:block"></canvas></div></div>
+      <div style="flex:1"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;border-top:0.5px solid var(--color-border-tertiary);padding:5px 12px;font-size:11px;color:var(--color-text-tertiary);background:var(--color-background-secondary)">
+    <span><i class="ti ti-circle-filled" style="font-size:9px;color:var(--color-text-success)" aria-hidden="true"></i> Đã lưu</span><span class="sep"></span>
+    <span id="g15stat">Đoạn chọn: VO 2 · 00:08</span>
+    <div style="flex:1"></div><span id="fxstat">Hiệu ứng: dock phải</span><span class="sep"></span><span>48 kHz</span>
+  </div>
+</div>
+
+<script>
+function hexA(hex,a){var n=parseInt(hex.slice(1),16);return'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+function wvOne(cv){var dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;cv.width=w*dpr;cv.height=h*dpr;var x=cv.getContext('2d');x.scale(dpr,dpr);var seed=+cv.getAttribute('data-s'),hex=cv.getAttribute('data-h');x.fillStyle=hexA(hex,0.8);var mid=h/2,bars=Math.floor(w/2.6);for(var i=0;i<bars;i++){var v=(Math.sin(i*0.4+seed)*0.4+Math.sin(i*0.16+seed)*0.3+0.5)*(0.4+0.6*Math.abs(Math.sin(i*1.8+seed)));var bh=Math.max(1,v*(h*0.36));x.fillRect(i*2.6,mid-bh,1.5,bh*2);}}
+function drawWaves(){document.querySelectorAll('canvas.wv').forEach(wvOne);}
+document.querySelectorAll('canvas.vm').forEach(function(cv){var level=+cv.getAttribute('data-l'),stereo=cv.getAttribute('data-s')==='1',dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;cv.width=w*dpr;cv.height=h*dpr;var x=cv.getContext('2d');x.scale(dpr,dpr);var cols=stereo?[{x:0,l:level},{x:w/2+1,l:level*0.9}]:[{x:0,l:level}];var cw=stereo?w/2-1:w,segs=11,gap=2,sh=(h-(segs-1)*gap)/segs;cols.forEach(function(c){for(var i=0;i<segs;i++){var frac=(segs-i)/segs,yy=i*(sh+gap),lit=frac<=c.l,color=frac>0.9?'#E24B4A':frac>0.72?'#EF9F27':'#1D9E75';x.fillStyle=lit?color:'rgba(136,135,128,0.22)';x.fillRect(c.x,yy,cw,sh);}});});
+
+var mode='right',fxVisible=true,NAMES={left:'dock trái',right:'dock phải',float:'nổi'};
+function el(id){return document.getElementById(id);}
+function clearDocks(){['dockLeft','dockRight','dockBottom'].forEach(function(id){el(id).style.display='none';});}
+function setMode(m){mode=m;var p=el('fxPanel');p.style.cssText='';p.classList.remove('floating');clearDocks();
+  if(m==='left'){el('dockLeft').style.display='block';el('dockLeft').appendChild(p);}
+  else if(m==='right'){el('dockRight').style.display='block';el('dockRight').appendChild(p);}
+  else if(m==='float'){el('editor').appendChild(p);p.classList.add('floating');p.style.left='40px';p.style.top='24px';p.style.width='208px';}
+  fxVisible=true;updateBtns();setTimeout(drawWaves,50);}
+function toggleFx(){fxVisible=!fxVisible;if(fxVisible){setMode(mode);}else{el('fxPanel').style.display='none';clearDocks();updateBtns();setTimeout(drawWaves,50);}}
+function toggleMix(){var b=el('btnMix');b.classList.toggle('on');el('mixer').style.display=b.classList.contains('on')?'':'none';}
+function showTab(t){['fx','meta','seg'].forEach(function(k){el('tab'+k.charAt(0).toUpperCase()+k.slice(1)).classList.toggle('on',k===t);el('pane'+k.charAt(0).toUpperCase()+k.slice(1)).style.display=k===t?'':'none';});}
+function updateBtns(){el('btnFx').classList.toggle('on',fxVisible);document.querySelectorAll('.pmode[data-m]').forEach(function(b){b.classList.toggle('on',fxVisible&&b.getAttribute('data-m')===mode);});el('fxstat').textContent='Hiệu ứng: '+(fxVisible?NAMES[mode]:'ẩn');}
+function g15tool(b,n){document.querySelectorAll('.tb[data-t]').forEach(function(t){t.classList.remove('on');});b.classList.add('on');el('g15stat').textContent='Công cụ: '+n;}
+function g15do(n){el('g15stat').textContent='Đã: '+n+' · trên VO 2';}
+el('fxhead').addEventListener('pointerdown',function(e){var p=el('fxPanel');if(!p.classList.contains('floating'))return;if(e.target.closest('.tab,.pmode'))return;p._d={dx:e.clientX-p.offsetLeft,dy:e.clientY-p.offsetTop};el('fxhead').setPointerCapture(e.pointerId);e.preventDefault();});
+el('fxhead').addEventListener('pointermove',function(e){var p=el('fxPanel');if(!p._d)return;var ed=el('editor');p.style.left=Math.max(0,Math.min(ed.clientWidth-p.offsetWidth,e.clientX-p._d.dx))+'px';p.style.top=Math.max(0,Math.min(ed.clientHeight-p.offsetHeight,e.clientY-p._d.dy))+'px';});
+el('fxhead').addEventListener('pointerup',function(){el('fxPanel')._d=null;});
+drawWaves();showTab('fx');updateBtns();
+</script>

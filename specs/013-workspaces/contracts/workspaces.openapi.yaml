@@ -1,0 +1,212 @@
+# Contract delta for docs/api/audiomam-api.openapi.yaml (merge under the `workspaces` tag
+# in the same change set as the implementation — constitution §VI, API-first).
+# Auth: cookie session (`amid`), same as all endpoints. Feature flag: `Workspaces`
+# (404 on all routes while disabled, matching the Catalog flag filter pattern).
+
+openapi: 3.0.3
+info:
+  title: AudioMam API — Workspaces delta
+  version: 0.4.0-draft
+tags:
+  - name: workspaces
+    description: Named, per-user UI layout snapshots (dock layout + toolbar). Layout only — no content state.
+
+paths:
+  /api/workspaces:
+    get:
+      tags: [workspaces]
+      operationId: listWorkspaces
+      summary: List the signed-in user's workspaces (summaries, no snapshots)
+      responses:
+        '200':
+          description: Workspaces owned by the current user, ordered by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WorkspaceSummary' }
+    post:
+      tags: [workspaces]
+      operationId: createWorkspace
+      summary: Save the current arrangement as a new named workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateWorkspaceInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '400': { $ref: '#/components/responses/InvalidName' }        # workspaces.invalid_name
+        '409': { $ref: '#/components/responses/WorkspaceConflict' }   # workspaces.duplicate_name | workspaces.limit_reached
+        '413': { $ref: '#/components/responses/SnapshotTooLarge' }    # workspaces.snapshot_too_large
+
+  /api/workspaces/{workspaceId}:
+    parameters:
+      - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [workspaces]
+      operationId: getWorkspace
+      summary: Get one workspace including its snapshot (fetched on switch / sign-in)
+      responses:
+        '200':
+          description: Full workspace
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '404': { $ref: '#/components/responses/WorkspaceNotFound' }
+    put:
+      tags: [workspaces]
+      operationId: updateWorkspace
+      summary: Rename and/or replace the snapshot (update-in-place save)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateWorkspaceInput' }
+      responses:
+        '200':
+          description: Updated workspace
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '400': { $ref: '#/components/responses/InvalidName' }
+        '404': { $ref: '#/components/responses/WorkspaceNotFound' }
+        '409': { $ref: '#/components/responses/WorkspaceConflict' }
+        '413': { $ref: '#/components/responses/SnapshotTooLarge' }
+    delete:
+      tags: [workspaces]
+      operationId: deleteWorkspace
+      summary: Delete a workspace (ui-state pointer degrades via ON DELETE SET NULL)
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/WorkspaceNotFound' }
+
+  /api/workspaces/{workspaceId}/default:
+    parameters:
+      - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [workspaces]
+      operationId: setDefaultWorkspace
+      summary: Designate this workspace as the user's default (idempotent; moves the single default marker)
+      responses:
+        '200':
+          description: Updated summary (isDefault = true)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceSummary' }
+        '404': { $ref: '#/components/responses/WorkspaceNotFound' }
+
+  /api/workspaces/ui-state:
+    get:
+      tags: [workspaces]
+      operationId: getWorkspaceUiState
+      summary: Get the last-active workspace pointer (drives the sign-in fallback chain)
+      responses:
+        '200':
+          description: Current pointer (all-null/false when never set)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceUiState' }
+    put:
+      tags: [workspaces]
+      operationId: setWorkspaceUiState
+      summary: Record the active selection after a successful apply (last write wins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkspaceUiState' }
+      responses:
+        '204': { description: Recorded }
+        '404': { $ref: '#/components/responses/WorkspaceNotFound' }  # activeWorkspaceId references a missing workspace
+
+components:
+  schemas:
+    WorkspaceSummary:
+      type: object
+      required: [id, name, isDefault, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60, description: 'Unicode incl. Vietnamese; unique per user (case-insensitive)' }
+        isDefault: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    Workspace:
+      allOf:
+        - { $ref: '#/components/schemas/WorkspaceSummary' }
+        - type: object
+          required: [snapshot, createdAt]
+          properties:
+            snapshot: { $ref: '#/components/schemas/WorkspaceSnapshot' }
+            createdAt: { type: string, format: date-time }
+    WorkspaceSnapshot:
+      type: object
+      description: >-
+        Client-owned versioned envelope, opaque to the server (≤ 256 KB).
+        version 1: { version, layout: SerializedDockview, toolbar: { shown, iconOverrides } }.
+        Never contains popout groups (normalized to floating at capture) and never contains theme.
+      required: [version, layout, toolbar]
+      properties:
+        version: { type: integer, minimum: 1 }
+        layout: { type: object, description: 'dockview-react SerializedDockview (api.toJSON())' }
+        toolbar:
+          type: object
+          required: [shown, iconOverrides]
+          properties:
+            shown:
+              type: array
+              items: { type: string }
+              description: 'Visible toolbar CommandIds in display order'
+            iconOverrides:
+              type: object
+              additionalProperties: { type: string }
+              description: 'CommandId → replacement IconId'
+      additionalProperties: false
+    CreateWorkspaceInput:
+      type: object
+      required: [name, snapshot]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        snapshot: { $ref: '#/components/schemas/WorkspaceSnapshot' }
+    UpdateWorkspaceInput:
+      type: object
+      description: At least one of name/snapshot must be present.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        snapshot: { $ref: '#/components/schemas/WorkspaceSnapshot' }
+      minProperties: 1
+    WorkspaceUiState:
+      type: object
+      required: [activeWorkspaceId, activeIsBuiltin]
+      properties:
+        activeWorkspaceId:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'null + activeIsBuiltin=false → unset (fallback chain applies); null + true → built-in default'
+        activeIsBuiltin: { type: boolean }
+
+  responses:
+    WorkspaceNotFound:
+      description: 'Problem code: workspaces.not_found'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InvalidName:
+      description: 'Problem code: workspaces.invalid_name (empty after trim / over 60 chars)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    WorkspaceConflict:
+      description: 'Problem codes: workspaces.duplicate_name | workspaces.limit_reached (50/user)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SnapshotTooLarge:
+      description: 'Problem code: workspaces.snapshot_too_large (> 256 KB)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

@@ -1,0 +1,78 @@
+/**
+ * AudioMam Dockview theme (Sprint 3, FR-012).
+ *
+ * The workspace dock area is hosted by Dockview (`DockviewReact`). Per the front-end constitution
+ * §VIII ("theme a third-party widget by mapping its CSS variables to our semantic tokens — never raw
+ * hex/forks"), this layer maps Dockview's `--dv-*` colour variables onto the S1 design tokens.
+ *
+ * HOW THIS IS APPLIED (important — verified against dockview-react@6.6.1):
+ * Each built-in theme class (e.g. `.dockview-theme-light`) defines the COMPLETE ~110 `--dv-*` set —
+ * structural vars (radii, font-size, sash transitions, tab-group chip palette, z-index) AND colour
+ * vars. A partial override class on its own would leave the structural vars unset. So the dock host
+ * applies BOTH classes together, base first:
+ *
+ *     <div className="dockview-theme-light dockview-theme-audiomam"> <DockviewReact … /> </div>
+ *     (or the `theme` prop: theme={{ name:'audiomam', className:'dockview-theme-light dockview-theme-audiomam', colorScheme }})
+ *
+ * - `dockview-theme-light` supplies every variable (we only ride its theme-agnostic STRUCTURAL vars).
+ * - `.dockview-theme-audiomam` (loaded AFTER dockview.css → wins on equal specificity) overrides every
+ *   CONSUMED COLOUR var below to a semantic token. Because the tokens switch with `[data-theme]` on
+ *   `<html>`, the chrome follows light/dark uniformly (SC-005) even though the structural base is the
+ *   "light" class — every colour is re-pointed at a theme-switched token, so no light colour leaks in
+ *   dark mode. The host should still pass `colorScheme` (from the theme store) via the `theme` prop so
+ *   Dockview adapts any content-level heuristics.
+ *
+ * Import order (see `index.css`): Tailwind/tokens → `dockview-react/dist/styles/dockview.css` → this.
+ */
+
+.dockview-theme-audiomam {
+  /* ---- Surfaces ---- */
+  --dv-group-view-background-color: var(--background);
+  --dv-tabs-and-actions-container-background-color: var(--muted);
+
+  /* ---- Separators / sashes (the resize splitters) ---- */
+  --dv-separator-border: var(--border);
+  --dv-paneview-header-border-color: var(--border);
+  --dv-paneview-active-outline-color: var(--ring);
+  --dv-active-sash-color: var(--ring);
+
+  /* ---- Tabs: visible (active panel) vs hidden, in the active vs inactive group ---- */
+  /* The **active** tab takes the panel-body surface (`--background`) so it reads as a connected, lifted
+     tab against the muted tab strip; inactive/hidden tabs stay muted. All values are semantic tokens, so
+     every tab colour follows the app's light/dark theme. Dockview also uses the active tab's background
+     var for the active-indicator border, so this gives a visible, theme-aware active state. */
+  --dv-activegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-activegroup-visiblepanel-tab-color: var(--foreground);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--muted);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted-foreground);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--muted-foreground);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted-foreground);
+  --dv-tab-divider-color: var(--border);
+
+  /* ---- Hover / icons / scrollbars ---- */
+  --dv-icon-hover-background-color: var(--accent);
+  --dv-tabs-container-scrollbar-color: var(--muted-foreground);
+  --dv-scrollbar-background-color: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
+
+  /* ---- Drop targets / drag overlay (kept disabled in S3; themed now so S4 drag-dock is ready) ---- */
+  --dv-drag-over-background-color: color-mix(in oklch, var(--primary) 18%, transparent);
+  --dv-drag-over-border-color: var(--primary);
+
+  /* ---- Floating groups (disabled in S3; themed for S5) ---- */
+  --dv-floating-box-shadow: var(--elevation-overlay);
+  --dv-floating-border: 1px solid var(--border);
+}
+
+/* Reduced-motion (Sprint 4, FR-013/§VI): users who prefer less motion get no tab/drop/sash transitions
+   or animations in the dock chrome. Scoped to the themed host so it never affects unrelated UI. */
+@media (prefers-reduced-motion: reduce) {
+  .dockview-theme-audiomam *,
+  .dockview-theme-audiomam *::before,
+  .dockview-theme-audiomam *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

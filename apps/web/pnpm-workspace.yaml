@@ -1,0 +1,3 @@
+allowBuilds:
+  # msw's postinstall is its standard service-worker setup — safe to run.
+  msw: true

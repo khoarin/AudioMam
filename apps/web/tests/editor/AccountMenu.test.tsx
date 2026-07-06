@@ -2,34 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { RouterProvider, createMemoryRouter } from 'react-router-dom';
-import { renderWithClient } from '../test-utils';
+import { renderWithProviders } from '../test-utils';
 import { server } from '@/mocks/server';
 import { AccountMenu } from '@features/editor/AccountMenu';
 
-// SC-009/SC-010: the account menu carries functional Sign out + Folder management (→ /folders).
-function renderAccountMenu() {
-  const router = createMemoryRouter(
-    [
-      { path: '/', element: <AccountMenu /> },
-      { path: '/folders', element: <div>folders route</div> },
-    ],
-    { initialEntries: ['/'] },
-  );
-  return renderWithClient(<RouterProvider router={router} />);
-}
-
+// The account menu carries a functional Sign out. The former "Folder management" item was removed
+// when the standalone /folders route was retired in favor of the single workspace shell (FR-012).
 describe('AccountMenu', () => {
-  it('Folder management navigates to the folder view', async () => {
-    const user = userEvent.setup();
-    renderAccountMenu();
-
-    await user.click(screen.getByRole('button', { name: /account menu/i }));
-    await user.click(await screen.findByRole('menuitem', { name: /folder management/i }));
-
-    expect(await screen.findByText('folders route')).toBeInTheDocument();
-  });
-
   it('Sign out calls the logout endpoint', async () => {
     const user = userEvent.setup();
     let loggedOut = false;
@@ -39,11 +18,19 @@ describe('AccountMenu', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderAccountMenu();
+    renderWithProviders(<AccountMenu />);
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(await screen.findByRole('menuitem', { name: /sign out/i }));
 
     await waitFor(() => expect(loggedOut).toBe(true));
+  });
+
+  it('no longer offers a Folder management item (route retired)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AccountMenu />);
+
+    await user.click(screen.getByRole('button', { name: /account menu/i }));
+    expect(screen.queryByRole('menuitem', { name: /folder management/i })).not.toBeInTheDocument();
   });
 });

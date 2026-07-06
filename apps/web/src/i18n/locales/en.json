@@ -129,6 +129,198 @@
       "folderManagement": "Folder management"
     }
   },
+  "shell": {
+    "appLabel": "AudioMam workspace",
+    "brand": "AudioMam",
+    "documentTitle": { "sample": "Evening News 19:00", "sampleMeta": "thoisu_19h.edl · saved" },
+    "menu": {
+      "label": "Application menu",
+      "file": "File",
+      "edit": "Edit",
+      "view": "View",
+      "effects": "Effects",
+      "tools": "Tools"
+    },
+    "toolbar": {
+      "label": "Toolbar",
+      "play": "Play",
+      "stop": "Stop",
+      "record": "Record",
+      "select": "Select tool",
+      "cut": "Cut tool"
+    },
+    "command": {
+      "play": "Play",
+      "stop": "Stop",
+      "record": "Record",
+      "select": "Select tool",
+      "cut": "Cut tool",
+      "save": "Save",
+      "export": "Export",
+      "undo": "Undo",
+      "redo": "Redo",
+      "effectsRack": "Effects rack",
+      "customizeToolbar": "Customize toolbar…"
+    },
+    "customize": {
+      "open": "Customize toolbar",
+      "title": "Customize toolbar",
+      "description": "Add, hide, reorder, and change the icon of toolbar buttons.",
+      "shownHeading": "On the toolbar",
+      "availableHeading": "Available commands",
+      "empty": "No buttons on the toolbar. Add commands from the list below.",
+      "add": "Add {{command}}",
+      "hide": "Hide {{command}}",
+      "moveUp": "Move {{command}} up",
+      "moveDown": "Move {{command}} down",
+      "changeIcon": "Change {{command}} icon",
+      "resetIcon": "Reset {{command}} icon",
+      "reset": "Reset to default",
+      "cancel": "Cancel",
+      "resetConfirm": "Reset the toolbar to its default buttons and icons?",
+      "added": "{{command}} added to the toolbar",
+      "hidden": "{{command}} removed from the toolbar",
+      "movedUp": "{{command}} moved up",
+      "movedDown": "{{command}} moved down",
+      "iconChanged": "{{command}} icon changed",
+      "wasReset": "Toolbar reset to default"
+    },
+    "iconPicker": {
+      "title": "Choose an icon",
+      "label": "Built-in icons"
+    },
+    "icon": {
+      "play": "Play",
+      "stop": "Stop",
+      "record": "Record",
+      "select": "Pointer",
+      "cut": "Scissors",
+      "save": "Save",
+      "export": "Export",
+      "undo": "Undo",
+      "redo": "Redo",
+      "effects": "Sliders",
+      "settings": "Settings",
+      "star": "Star",
+      "bookmark": "Bookmark",
+      "mic": "Microphone",
+      "volume": "Volume",
+      "zoom": "Zoom"
+    },
+    "region": {
+      "left": "Side navigation",
+      "center": "Editor area",
+      "right": "Inspector",
+      "bottom": "Mixer area"
+    },
+    "view": {
+      "menuLabel": "View",
+      "panelsHeading": "Panels",
+      "resetLayout": "Reset layout"
+    },
+    "dock": {
+      "actions": "{{panel}} options",
+      "moveHeading": "Move to",
+      "close": "Close"
+    },
+    "move": {
+      "left": "Left",
+      "right": "Right",
+      "bottom": "Bottom",
+      "center": "Beside editor"
+    },
+    "float": {
+      "command": "Float",
+      "window": "{{panel}} (floating)"
+    },
+    "redock": {
+      "command": "Re-dock"
+    },
+    "panel": {
+      "folderTree": "Folders",
+      "search": "Search",
+      "clipbin": "Clipbin",
+      "editor": "Editor",
+      "effects": "Effects",
+      "info": "Info",
+      "segment": "Segment",
+      "mixer": "Mixer"
+    },
+    "placeholder": {
+      "notAvailable": "Not yet available",
+      "hint": "This panel arrives in a later sprint."
+    },
+    "inspector": { "label": "Inspector panels" },
+    "workspaceSelector": { "label": "Workspace", "default": "News editing" },
+    "workspaces": {
+      "builtin": "Default",
+      "unsavedDot": "Unsaved layout changes",
+      "menu": {
+        "heading": "Workspaces",
+        "save": "Save workspace",
+        "saveAs": "Save workspace as…",
+        "manage": "Manage workspaces…"
+      },
+      "saveDialog": {
+        "title": "Save workspace as",
+        "nameLabel": "Workspace name",
+        "confirm": "Save",
+        "cancel": "Cancel"
+      },
+      "renameDialog": {
+        "title": "Rename workspace",
+        "confirm": "Rename"
+      },
+      "unsavedDialog": {
+        "title": "Unsaved layout changes",
+        "message": "The workspace \"{{name}}\" has unsaved layout changes. Save them before switching?",
+        "save": "Save",
+        "discard": "Discard",
+        "cancel": "Cancel"
+      },
+      "manageDialog": {
+        "title": "Manage workspaces",
+        "empty": "No saved workspaces yet.",
+        "rename": "Rename",
+        "renameAction": "Rename {{name}}",
+        "delete": "Delete",
+        "deleteAction": "Delete {{name}}",
+        "setDefault": "Set as default",
+        "setDefaultAction": "Set {{name}} as default",
+        "defaultBadge": "Default",
+        "deleteConfirmTitle": "Delete workspace",
+        "deleteConfirmMessage": "Delete the workspace \"{{name}}\"? This cannot be undone.",
+        "deleteConfirm": "Delete",
+        "close": "Close"
+      },
+      "toasts": {
+        "saved": "Workspace \"{{name}}\" saved.",
+        "applied": "Workspace \"{{name}}\" applied.",
+        "deleted": "Workspace \"{{name}}\" deleted.",
+        "defaultSet": "\"{{name}}\" is now the default workspace.",
+        "applyFallback": "The workspace could not be applied — a default arrangement was loaded instead.",
+        "actionFailed": "The action failed — your current arrangement is unchanged."
+      },
+      "errors": {
+        "duplicate_name": "A workspace with this name already exists.",
+        "invalid_name": "Enter a name between 1 and 60 characters.",
+        "limit_reached": "You have reached the maximum number of workspaces.",
+        "snapshot_too_large": "This layout is too large to save.",
+        "not_found": "The workspace no longer exists.",
+        "invalid_update": "Nothing to save.",
+        "unexpected": "Something went wrong."
+      }
+    },
+    "notifications": { "label": "Notifications" },
+    "sideNav": { "label": "Side navigation", "search": "Search files…" },
+    "status": {
+      "label": "Status bar",
+      "save": { "label": "Save state", "value": "Saved" },
+      "selection": { "label": "Selection", "value": "No selection" },
+      "dock": { "label": "Layout", "value": "Default" },
+      "format": { "label": "Format", "value": "48 kHz" }
+    }
+  },
   "errors": {
     "unknown": "Something went wrong.",
     "notFound": {

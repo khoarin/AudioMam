@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Menubar as MenubarPrimitive } from 'radix-ui';
+import { CheckIcon } from 'lucide-react';
 
 import { cn } from '@lib/utils';
 
@@ -65,6 +66,32 @@ function MenubarItem({ className, ...props }: React.ComponentProps<typeof Menuba
   );
 }
 
+function MenubarCheckboxItem({
+  className,
+  children,
+  checked,
+  ...props
+}: React.ComponentProps<typeof MenubarPrimitive.CheckboxItem>) {
+  return (
+    <MenubarPrimitive.CheckboxItem
+      data-slot="menubar-checkbox-item"
+      className={cn(
+        'relative flex cursor-default select-none items-center gap-2 rounded-md py-1 pr-8 pl-2 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50',
+        className,
+      )}
+      checked={checked}
+      {...props}
+    >
+      <span className="pointer-events-none absolute right-2 flex items-center justify-center">
+        <MenubarPrimitive.ItemIndicator>
+          <CheckIcon className="size-4" />
+        </MenubarPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </MenubarPrimitive.CheckboxItem>
+  );
+}
+
 function MenubarSeparator({
   className,
   ...props
@@ -78,4 +105,12 @@ function MenubarSeparator({
   );
 }
 
-export { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem, MenubarSeparator };
+export {
+  Menubar,
+  MenubarMenu,
+  MenubarTrigger,
+  MenubarContent,
+  MenubarItem,
+  MenubarCheckboxItem,
+  MenubarSeparator,
+};

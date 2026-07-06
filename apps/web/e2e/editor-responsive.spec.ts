@@ -1,27 +1,38 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-// US3 (SC-007): the dense editor layout stays legible/usable from the tablet floor (~768px) to wide
-// desktop — regions reflow/scroll rather than clipping/overflowing.
+// US1 (FR-011/SC-008): at ≥1024px the four-region shell fits without horizontal scroll; below 1024px
+// the shell scrolls (min-width container) rather than reflowing or re-docking.
 //
-// Requires the API running with the `Editor` feature flag enabled and a valid session.
-// Run: pnpm exec playwright install && pnpm e2e
-test.describe('editor shell — responsive', () => {
-  test('stays legible/usable from ~768px to wide desktop', async ({ page }) => {
-    await page.goto('/');
+// Requires the API (port 5080) + PostgreSQL behind the Vite proxy. Run: pnpm exec playwright install && pnpm e2e
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password').fill(process.env.E2E_PASSWORD ?? 'ChangeMe!Sprint0');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('main', { name: /workspace/i })).toBeVisible();
+}
 
-    for (const width of [768, 1024, 1600]) {
+const horizontalOverflow = (page: Page) =>
+  page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+
+test.describe('workspace shell — responsive (FR-011)', () => {
+  test('≥1024px fits without horizontal scroll', async ({ page }) => {
+    await signIn(page);
+    for (const width of [1024, 1440, 1600]) {
       await page.setViewportSize({ width, height: 900 });
-
-      // Core regions remain visible at every bound (they reflow/scroll, not disappear).
-      await expect(page.getByRole('toolbar', { name: /transport/i })).toBeVisible();
-      await expect(page.getByRole('region', { name: /^timeline$/i })).toBeVisible();
-      await expect(page.getByText(/no audio loaded/i)).toBeVisible();
-
-      // No horizontal overflow of the document itself (regions scroll internally instead).
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(1);
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
     }
+  });
+
+  test('below 1024px the shell scrolls rather than reflowing', async ({ page }) => {
+    await signIn(page);
+    await page.setViewportSize({ width: 800, height: 900 });
+    expect(await horizontalOverflow(page)).toBeGreaterThan(0);
+    // The frame stays coherent — the rails remain present (reachable by scrolling), not removed/
+    // reflowed. The left rail surfaces as its native dockview tab group (no ARIA tab role in
+    // dockview 6.x — locate by the .dv-tab element).
+    await expect(page.locator('.dv-tab', { hasText: 'Folders' })).toBeVisible();
   });
 });
