@@ -53,6 +53,51 @@ front-end engineering standards directly (no Spec Kit workflow required).
   from behavior changes; intention-revealing names; small components; declarative JSX; few props
   (a wide prop API only for reusable components).
 
+## Layout engine — Dockview (`DockviewReact`)
+
+Dockview is the **adopted layout engine** for the workspace/panel system (dockable, resizable,
+tabbed, floating panels). Decided in Sprint 3 (`specs/007-panel-resize-show-hide/`); applies to all
+shell/panel work. Best practices (consistent with §I/§III/§VI/§VIII):
+
+- **Reuse, don't hand-roll (§I).** Use Dockview for docking/resize/tabs/float/serialization instead of
+  building splitters/drag-dock/floating yourself. It is a vetted dependency (MIT, active, first-class
+  TS, zero runtime deps). Build custom only for genuine gaps (see a11y below).
+- **Pick `DockviewReact`, gate features — don't downgrade the component.** When the roadmap needs
+  tabs/drag-dock/float/serialization, build on **`DockviewReact`** from the start and **disable**
+  not-yet-in-scope features (`disableDnd`, `locked` groups, no floating/popout calls, no tab-add
+  affordance). Do **not** start on `GridviewReact`/`PaneviewReact` for a resize-only slice if docking is
+  coming — you'd have to swap engines later. Use Gridview/Splitview/Paneview only when full docking is
+  genuinely never needed for that surface.
+- **Confine the engine to the dock area.** App chrome (app bar, toolbar, status bar) stays **bespoke
+  shadcn/Tailwind** outside Dockview; Dockview governs only the panel/dock region.
+- **Theme via CSS-variable mapping, not forks (§VIII).** Import the Dockview stylesheet, then map its
+  `--dv-*` variables to our **semantic tokens** (`--dv-group-view-background-color: var(--background)`,
+  separators → `var(--border)`, …) for **both** themes, scoped under the `[data-theme]` attribute. This
+  is the §VIII-permitted "`style`/CSS sets a variable, tokens supply the value" pattern. **Never** patch
+  Dockview CSS with raw hex/palette values, and never let its chrome theme inconsistently from the rest
+  of the shell.
+- **Wrap, don't duplicate.** Register existing panel bodies as Dockview panel components; don't rewrite
+  panel content to live inside the engine.
+- **Registry is the single source of the region map.** Build the layout programmatically from a typed
+  panel registry (id, region, default size, min/max, grow priority, hideable); reproduce geometry in
+  code rather than hard-coding a serialized blob as the source of truth.
+- **Layout state is UI state (§III).** Visibility / collapse / sizes go in a **focused Zustand store**
+  (selectors, immutable updates, **no server data**). **Persist layout only when it is an intended
+  feature** (Workspaces) via `toJSON`/`fromJSON`; otherwise **no `persist`** (session-only) so reload
+  returns to the default.
+- **Accessibility is non-negotiable (§VI) — verify the sashes.** Dockview's splitter keyboard/ARIA is
+  **undocumented**; verify with keyboard + axe (both themes). If sashes aren't focusable, arrow-key
+  resizable, and exposing `role="separator"` + `aria-orientation`/`aria-valuenow`, **build a thin
+  keyboard/ARIA layer on top** of Dockview's sizing API — don't switch engines or skip a11y.
+- **Types (§II).** Type panel `params`/component props and the registry; no `any` on Dockview APIs.
+- **Effects cleanup (§IV/§XIII).** Dispose Dockview API subscriptions (`onDidLayoutChange`, etc.) on
+  unmount; no floating promises.
+- **Testing (§IX).** jsdom has **no layout engine** — test resize geometry/drag/min-max and reload
+  behavior in **Playwright**; use **RTL** for visibility/collapse **state**, menu behavior, and ARIA;
+  MSW at the network boundary. i18n all panel titles/menu labels (en + vi).
+- **Visual (§XV/§XV.a).** Engine chrome stays calm/flat/token-themed, but resize/collapse **handles must
+  stay discoverable** with visible hover/active/focus — minimalism must not hide affordances.
+
 ## Verify
 
 After changes, the standard expects: `pnpm -C apps/web build`, `pnpm -C apps/web lint`, and

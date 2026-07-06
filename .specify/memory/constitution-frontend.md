@@ -27,6 +27,20 @@ constitution.
   library is **lucide-react**. Use these by default; introduce an alternative only with recorded
   justification. Import icons individually (`import { Play } from 'lucide-react'`), size them with
   Tailwind utilities (`size-4`), and let them inherit color via `currentColor`/theme tokens.
+- **Adopted layout engine (Dockview).** The workspace/panel system's docking, resizing, tabbing, and
+  floating MUST be built on **Dockview** (`DockviewReact`) rather than hand-rolled — this is
+  "reuse before build" for the docking engine; vet and record the dependency like any other. Prefer
+  **`DockviewReact` with out-of-scope features disabled** over downgrading to `GridviewReact`/
+  `PaneviewReact` when tabs / drag-dock / float / serialization are on the roadmap, so a later engine
+  swap is avoided. **Confine the engine to the dock area** — app chrome (app bar, toolbar, status bar)
+  stays bespoke shadcn. **Theme its `--dv-*` CSS variables by mapping them to semantic tokens** (the
+  §VIII-permitted "`style` sets a CSS variable, utilities read it" pattern), never raw hex or forked
+  CSS. Keep layout state in **Zustand** (no `persist` unless persistence is an intended Workspaces
+  feature), never server data (§III). **Verify the engine's splitter keyboard/ARIA and build a keyboard/
+  ARIA layer on top if it falls short** — accessibility is non-negotiable (§VI). Type panel `params`
+  (§II) and dispose engine subscriptions on unmount (§IV). Because jsdom has no layout engine, **test
+  geometry/drag in Playwright and state/ARIA in RTL** (§IX). Adopted in Sprint 3
+  (`specs/007-panel-resize-show-hide`).
 - Each component has a single responsibility and is small enough to read at a glance; extract a
   child component or a custom hook before a file becomes hard to follow.
 - Prefer **composition over configuration**: build complex UI by composing small components and
@@ -569,9 +583,21 @@ export function TrackList({ tracks, onSelect }: TrackListProps) {
 }
 ```
 
-**Version**: 1.13.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-19
+**Version**: 1.14.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-22
 
 <!--
+Amendment 1.14.0 (2026-06-22, MINOR — expanded guidance): §I gains an "Adopted layout engine
+(Dockview)" rule — the workspace/panel system's docking/resize/tabs/float MUST be built on Dockview
+(DockviewReact), not hand-rolled (reuse-before-build, vetted/recorded); prefer DockviewReact with
+out-of-scope features disabled over downgrading to Gridview/Paneview when docking is on the roadmap;
+confine the engine to the dock area (app chrome stays bespoke shadcn); theme its --dv-* variables by
+mapping to semantic tokens (§VIII-permitted), never raw hex/forks; layout state in Zustand (no persist
+unless an intended Workspaces feature, §III); verify and, if needed, supply splitter keyboard/ARIA
+(§VI non-negotiable); type panel params (§II), dispose subscriptions on unmount (§IV); test
+geometry/drag in Playwright and state/ARIA in RTL since jsdom has no layout engine (§IX). Reconciles
+drift where this guidance lived only in the frontend-constitution skill; decided in Sprint 3
+(specs/007-panel-resize-show-hide). No principle removed/redefined.
+
 Amendment 1.13.0 (2026-06-19, MINOR — new principle): added §XVI "Routing & Navigation (React
 Router)" — React Router as a centralized data router (`createBrowserRouter` + `RouterProvider`);
 the URL (route + validated search params) is the source of truth for navigational state (extends §III,
