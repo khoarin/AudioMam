@@ -1,0 +1,158 @@
+# Design-time contract for Sprint 9 (feature 015). Merges additively into
+# docs/api/audiomam-api.openapi.yaml (the source of truth) during implementation.
+openapi: 3.1.0
+info:
+  title: AudioMam API — Sprint 9 media additions (design contract)
+  version: 0.9.0
+  description: >
+    File import (streaming multipart upload, one file per request), media streaming for
+    preview (Range-capable), and the additive media fields on file DTOs. All endpoints
+    require the authenticated session (Sprint 0) and are gated by the `Media` feature flag;
+    permission semantics are the Sprint 8 folder policy (write = import, read = stream,
+    browse = list). Errors are RFC 9457 ProblemDetails with stable, locale-independent
+    `code` values.
+
+paths:
+  /folders/{folderId}/files/import:
+    post:
+      tags: [files]
+      summary: Import one audio file into a folder (drag-drop upload)
+      description: >
+        Streams one file (multipart/form-data, part name `file`). Content-based format
+        detection — PCM WAV, BWF, MPEG-1 Layer II only. Creates the file entry (Sprint 8
+        defaults; BWF bext Description becomes the title when none is carried) and stores the
+        original bytes unaltered. Name collisions auto-uniquify ("name (2)"); the applied name
+        is returned. No partial state on any failure. Limits: 2 GiB/file; the client enforces
+        ≤20 files per drop (one request each).
+      operationId: importFile
+      parameters:
+        - $ref: '#/components/parameters/FolderId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The audio file. Original OS file name must be preserved in the part's filename.
+      responses:
+        '201':
+          description: Imported; entry visible in subsequent folder browses.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileEntryWithMedia' }
+        '400':
+          description: catalog.media.unsupported_format | catalog.media.corrupt_content | catalog.file.invalid_name | catalog.media.name_exhausted (uniquify bound reached — practically unreachable)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+        '403':
+          description: catalog.access.denied (no write right on folder)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+        '404':
+          description: catalog.folder.not_found (or hidden by permissions)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+        '413':
+          description: catalog.media.too_large (over 2 GiB)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+
+  /files/{fileId}/media:
+    get:
+      tags: [files]
+      summary: Stream a file's original media bytes (preview)
+      description: >
+        Serves the stored original, unaltered. Supports HTTP Range (`Accept-Ranges: bytes`)
+        for progressive playback. Content-Type is `audio/wav` (pcm_wav, bwf) or `audio/mpeg`
+        (mpeg1_layer2). Requires read rights on the containing folder.
+      operationId: getFileMedia
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+        - in: header
+          name: Range
+          required: false
+          schema: { type: string, example: 'bytes=0-1048575' }
+      responses:
+        '200':
+          description: Full content.
+          headers:
+            Accept-Ranges: { schema: { type: string, const: bytes } }
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '206':
+          description: Partial content for a valid Range.
+          headers:
+            Content-Range: { schema: { type: string } }
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '404':
+          description: catalog.file.not_found | catalog.media.no_media (empty entry) — also used when read is denied (no content leak)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+        '416':
+          description: catalog.media.range_not_satisfiable
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+
+  # Additive change to the EXISTING browse/read contracts (documented here, edited in
+  # docs/api/audiomam-api.openapi.yaml): FileEntry DTOs gain a nullable `media` object and
+  # folder-contents file lists are returned ordered by name (Vietnamese-aware ICU collation,
+  # ascending, id tiebreaker).
+
+components:
+  parameters:
+    FolderId:
+      name: folderId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    MediaInfo:
+      type: object
+      description: Technical properties read at import. Null on entries without media.
+      required: [format, durationMs, sampleRateHz, channels, sizeBytes, sourceFileName, importedAt]
+      properties:
+        format:
+          type: string
+          enum: [pcm_wav, bwf, mpeg1_layer2]
+        durationMs:     { type: integer, format: int64, minimum: 1 }
+        sampleRateHz:   { type: integer, minimum: 1 }
+        channels:       { type: integer, minimum: 1 }
+        bitDepth:       { type: [integer, 'null'], description: PCM/BWF only }
+        bitRateKbps:    { type: [integer, 'null'], description: MPEG-1 Layer II only }
+        sizeBytes:      { type: integer, format: int64, minimum: 1 }
+        sourceFileName: { type: string, maxLength: 255 }
+        importedAt:     { type: string, format: date-time }
+
+    FileEntryWithMedia:
+      allOf:
+        - $ref: '#/components/schemas/FileEntry'   # existing Sprint 8 schema in docs/api/
+        - type: object
+          required: [media]
+          properties:
+            media:
+              oneOf:
+                - $ref: '#/components/schemas/MediaInfo'
+                - type: 'null'
+
+    FileEntry:
+      type: object
+      description: Placeholder reference — the canonical definition lives in docs/api/audiomam-api.openapi.yaml (Sprint 8).
+      properties: {}
+
+    Problem:
+      type: object
+      description: RFC 9457 ProblemDetails with stable `code` (existing ApiProblems shape).
+      properties:
+        type:   { type: string }
+        title:  { type: string }
+        status: { type: integer }
+        code:   { type: string }
+        detail: { type: string }
