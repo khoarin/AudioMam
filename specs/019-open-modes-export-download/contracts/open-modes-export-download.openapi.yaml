@@ -1,0 +1,110 @@
+# New paths and schemas for feature 019 (Sprint 12). Merged into
+# docs/api/audiomam-api.openapi.yaml in the same change set (Principle VI).
+# Both new endpoints are registered only when the `Delivery` feature flag is on.
+# Multi-mode open is a front-end intent (metadata/preview reuse existing endpoints;
+# production/on-air are placeholders) — it adds NO backend surface.
+openapi: 3.0.3
+info:
+  title: AudioMam API — multi-mode open, watch-folder export & MP3 download (delta)
+  version: 0.19.0
+paths:
+  /api/files/{fileId}/download:
+    get:
+      tags: [files]
+      summary: Download the file's original media (unaltered)
+      operationId: downloadFile
+      description: >
+        Requires the read right on the file's folder. Streams the stored ORIGINAL bytes, unaltered
+        (no transcode) — a lossless byte-faithful copy in its original format. Content type is
+        audio/wav (pcm_wav, bwf) or audio/mpeg (mpeg1_layer2); Range-capable for resumable
+        downloads. The response carries a UTF-8 (RFC 5987) attachment filename derived from the
+        title/name (extension .wav or .mp2). Not audited (no history entry). Live files only —
+        trashed entries answer 404 (as preview does); empty entries answer 404 no_media. Link ids
+        resolve to the root file. Single file only (no batch this sprint).
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Range, in: header, required: false, schema: { type: string, example: bytes=0-1048575 } }
+      responses:
+        '200':
+          description: The original media, streamed as an attachment
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              description: "attachment; filename*=UTF-8''<encoded title>.<wav|mp2>"
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '206':
+          description: Partial content for a valid Range
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: not_found — no live entry (trashed/invisible) OR no_media (empty file)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /api/files/{fileId}/export:
+    post:
+      tags: [files]
+      summary: Export the file to the watch folder (media + Dalet XML)
+      operationId: exportFileToWatchFolder
+      description: >
+        Requires the read right on the file's folder. Transcodes the stored audio to the canonical
+        broadcast format (BWF; PCM WAV fallback) and writes it plus a well-formed Dalet-style XML
+        metadata sidecar atomically into the configured server-side drop-folder under a UNIQUE base
+        name (never overwriting a prior pair). Appends one `exported` history entry (actor + time);
+        does NOT change the file's status. Live files only (404 trashed); empty entries 404
+        no_media; an unconfigured/unreachable/unwritable drop-folder answers 503
+        sink_unavailable with nothing written. Link ids resolve to the root file. Single file only.
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "Reserved for future export options; empty this sprint." }
+      responses:
+        '200':
+          description: Exported — the unique base name and canonical format written
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportResult' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: not_found — no live entry (trashed/invisible) OR no_media (empty file)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '422':
+          description: transcode_failed — the stored content could not be transcoded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '503':
+          description: sink_unavailable — the export drop-folder is unconfigured/unreachable/unwritable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+components:
+  schemas:
+    ExportResult:
+      type: object
+      required: [exportedAs, format]
+      properties:
+        exportedAs:
+          type: string
+          description: The unique base name written to the drop-folder (media + XML share it).
+          example: ban-tin-sang-20260708T031530123Z
+        format:
+          type: string
+          enum: [bwf, pcm_wav]
+          description: The canonical media format actually written.
+    # ApiError and the Forbidden/NotFound/ValidationError responses are the shared components
+    # already defined in docs/api/audiomam-api.openapi.yaml. New stable error codes introduced
+    # by this feature (carried in ApiError.code):
+    #   catalog.media.no_media          (404) — reused from Sprint 9 (shared Guard maps it to 404)
+    #   catalog.media.transcode_failed  (422) — NEW
+    #   catalog.export.sink_unavailable (503) — NEW
+    #   catalog.file.not_found          (404) — reused
