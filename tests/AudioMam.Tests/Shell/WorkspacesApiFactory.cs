@@ -31,6 +31,8 @@ public sealed class WorkspacesApiFactory : WebApplicationFactory<Program>, IAsyn
         await _db.StartAsync();
         await ApplyMigrationAsync(_db.GetConnectionString(), "V2__catalog_folders.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V3__workspaces.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V4__catalog_reference_permissions.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V5__file_media.sql");
     }
 
     async Task IAsyncLifetime.DisposeAsync()

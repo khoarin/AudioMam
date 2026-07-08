@@ -27,8 +27,15 @@ function buildLayout(api: DockviewApi, translate: TranslateFn): void {
   let referenceId: string | null = null;
   const center = panelsInRegion('center');
   if (center.length > 0) {
-    addRegistryPanel(api, translate, center[0]);
+    const anchor = addRegistryPanel(api, translate, center[0]);
     referenceId = center[0].id;
+    for (let index = 1; index < center.length; index++) {
+      addRegistryPanel(api, translate, center[index], {
+        referenceGroup: anchor.group,
+        direction: 'within',
+      });
+    }
+    anchor.api.setActive();
   }
 
   for (const region of ['left', 'right'] as const) {

@@ -4,6 +4,22 @@
 # Startup order: postgres (healthcheck) -> flyway (migrate + seed, then exits) -> api -> web.
 # Migrations/seed are Flyway versioned SQL under ../postgres/migration (single source of truth,
 # identical on-prem and cloud). Dev credentials below are placeholders — override per environment.
+#
+# SCHEMA MIGRATION STEP (do this whenever a spec adds/changes a migration under
+# ../postgres/migration, e.g. a new V<n>__*.sql):
+#   - `docker compose up` re-runs the flyway service and applies any pending migrations to the
+#     persistent `pgdata` volume automatically — no extra step needed for the full stack.
+#   - BUT if Postgres is already running and the API is started some other way (e.g. `dotnet run`
+#     locally, or the DB container was launched outside this compose file), Flyway does NOT re-run
+#     on its own. Apply the new migration explicitly before hitting the API, or the new
+#     tables/columns won't exist and endpoints touching them return 500 (server.unexpected_error):
+#       docker compose -f infrastructure/docker/docker-compose.yml run --rm flyway migrate
+#     (against a DB started outside this compose, point a one-off flyway container at it:
+#       docker run --rm -v "<repo>/infrastructure/postgres/migration:/flyway/sql:ro" flyway/flyway:10 \
+#         -url=jdbc:postgresql://host.docker.internal:5432/audiomam -user=audiomam -password=... \
+#         -baselineOnMigrate=true migrate)
+#   - Testcontainers integration tests apply migrations themselves (see CatalogApiFactory) — add the
+#     new V<n> file to that migration list too so tests exercise the current schema.
 services:
   postgres:
     image: postgres:16
@@ -51,8 +67,12 @@ services:
       - Auth__Password=ChangeMe!Sprint0
       - ConnectionStrings__Catalog=Host=postgres;Port=5432;Database=audiomam;Username=audiomam;Password=ChangeMe!Sprint1
       - FeatureManagement__Catalog=true
+      - FeatureManagement__Media=true
+      - Media__StorageRoot=/var/lib/audiomam/media
     ports:
       - "5080:5080"
+    volumes:
+      - mediadata:/var/lib/audiomam/media
     depends_on:
       flyway:
         condition: service_completed_successfully
@@ -68,3 +88,4 @@ services:
 
 volumes:
   pgdata:
+  mediadata:

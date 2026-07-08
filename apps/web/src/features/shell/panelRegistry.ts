@@ -10,9 +10,12 @@ import type { PanelDefinition, PanelId, RegionId, StatusBarSlot } from './types'
 export const PANEL_REGISTRY: readonly PanelDefinition[] = [
   // Left navigation rail
   { id: 'folderTree', titleKey: 'shell.panel.folderTree', region: 'left', hideable: true },
-  { id: 'search', titleKey: 'shell.panel.search', region: 'left', hideable: true },
+  // Sprint 13 (feature 021): search is no longer a dock panel — it is a search box in the folder
+  // panel that opens a modal popup (docs/mockup/edit-page.html). The old 'search' placeholder is gone.
   { id: 'clipbin', titleKey: 'shell.panel.clipbin', region: 'left', hideable: true },
-  // Center editor (content gated by the existing Editor flag). A normal native panel — closable, no pin.
+  // Center group: the File browser (Sprint 9, spec 015 US1) tabbed before the editor (content gated
+  // by the existing Editor flag). Both are normal native panels — closable, no pin.
+  { id: 'browser', titleKey: 'shell.panel.browser', region: 'center', hideable: true },
   { id: 'editor', titleKey: 'shell.panel.editor', region: 'center', flag: 'Editor', hideable: true },
   // Right inspector tab strip
   { id: 'effects', titleKey: 'shell.panel.effects', region: 'right', group: 'inspector', hideable: true },

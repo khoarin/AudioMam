@@ -21,7 +21,9 @@ public sealed class CreateFileEntryHandler(
     IFileEntryRepository files,
     IReferenceDataReader references,
     IFolderAccessEvaluator access,
-    IUnitOfWork uow)
+    IFileHistoryRepository history,
+    IUnitOfWork uow,
+    TimeProvider clock)
 {
     public async Task<FileDto> ExecuteAsync(CreateFileEntryCommand cmd, CancellationToken ct)
     {
@@ -38,7 +40,8 @@ public sealed class CreateFileEntryHandler(
         if (!rights.Contains(AccessRight.Write))
             throw new AccessDeniedException(cmd.FolderId);
 
-        if (await files.ExistsWithNameAsync(folder.Id, name.ComparisonKey, ct))
+        // Reserve against the whole shown-name domain: live files AND link shown-names (017 D2).
+        if (await files.ExistsShownNameAsync(folder.Id, name.ComparisonKey, ct))
             throw new DuplicateFileNameException(name.Value);
 
         var group = await ResolveGroupAsync(cmd.GroupId, owner, ct);
@@ -48,6 +51,7 @@ public sealed class CreateFileEntryHandler(
         var file = FileEntry.Create(folder.Id, name, owner, title, group, category, status);
 
         await files.AddAsync(file, ct);
+        await history.AppendAsync(FileHistoryEntry.Created(file.Id, owner, clock.GetUtcNow()), ct);
         await uow.SaveChangesAsync(ct);
 
         return file.ToDto();

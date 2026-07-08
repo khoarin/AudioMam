@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Standard sample media set (constitution Principle II) — canonical inputs for format tests. -->
+    <None Include="TestData\samples\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\AudioMam.Api\AudioMam.Api.csproj" />
     <ProjectReference Include="..\..\src\AudioMam.Domain\AudioMam.Domain.csproj" />
     <ProjectReference Include="..\..\src\AudioMam.Application\AudioMam.Application.csproj" />

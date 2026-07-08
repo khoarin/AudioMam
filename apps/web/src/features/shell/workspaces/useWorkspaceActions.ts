@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getWorkspace, type Workspace, type WorkspaceSnapshotEnvelope } from '@lib/apiClient';
+import {
+  getWorkspace,
+  type Workspace,
+  type WorkspaceSnapshotEnvelope,
+  type WorkspaceUiState,
+} from '@lib/apiClient';
 import { PANEL_REGISTRY } from '../panelRegistry';
 import { usePanelLayoutStore } from '../panelLayoutStore';
 import { useToolbarStore } from '../toolbarStore';
@@ -61,15 +66,21 @@ export function useWorkspaceActions() {
     return !!(snapshot && baseline && !snapshotsEqual(snapshot, baseline));
   }, [captureCurrent, baseline]);
 
-  /** Record the active selection server-side (FR-013) — best-effort bookkeeping, silent on failure. */
+  /** Record the active selection server-side (FR-013) — best-effort bookkeeping, silent on failure.
+   *  PUT replaces the WHOLE ui-state, so the browser display mode is carried over (read-modify-write). */
   const recordActive = useCallback(
     (workspaceId: string | null, isBuiltin: boolean) => {
+      const current = queryClient.getQueryData<WorkspaceUiState>(workspaceKeys.uiState());
       uiStateMutation.mutate(
-        { activeWorkspaceId: workspaceId, activeIsBuiltin: isBuiltin },
+        {
+          activeWorkspaceId: workspaceId,
+          activeIsBuiltin: isBuiltin,
+          browserDisplayMode: current?.browserDisplayMode ?? null,
+        },
         { onError: () => undefined },
       );
     },
-    [uiStateMutation],
+    [queryClient, uiStateMutation],
   );
 
   /** Apply the shipped default arrangement + toolbar (the built-in default workspace). */

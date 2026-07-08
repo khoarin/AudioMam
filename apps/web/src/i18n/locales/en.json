@@ -46,6 +46,18 @@
   "language": { "label": "Language", "en": "English", "vi": "Vietnamese" },
   "catalog": {
     "title": "Folders",
+    "search": {
+      "placeholder": "Find file…",
+      "inputLabel": "Search files",
+      "title": "Search files",
+      "description": "Search files across all folders by name, title or metadata.",
+      "clear": "Clear search",
+      "resultsLabel": "Search results",
+      "minLengthHint": "Type at least {{count}} characters to search.",
+      "loading": "Searching…",
+      "noResults": "No files match your search.",
+      "moreResults": "More results match — refine your search."
+    },
     "newRootFolder": "New folder",
     "newSubfolder": "New subfolder",
     "rename": "Rename",
@@ -72,7 +84,234 @@
     "loading": "Loading…",
     "created": "Folder created.",
     "renamed": "Folder renamed.",
-    "deleted": "Folder deleted."
+    "deleted": "Folder deleted.",
+    "info": {
+      "formLabel": "File metadata (AM form)",
+      "empty": "Select a file to see its metadata.",
+      "save": "Save",
+      "saved": "Metadata saved.",
+      "fields": {
+        "name": "Name",
+        "title": "Title",
+        "description": "Description",
+        "author": "Author",
+        "editor": "Editor",
+        "source": "Source",
+        "group": "Group",
+        "category": "Category",
+        "language": "Language",
+        "languageNone": "—",
+        "airAt": "Air date & time",
+        "keywords": "Keywords",
+        "status": "Status"
+      },
+      "keywords": {
+        "inputLabel": "Keyword",
+        "placeholder": "Add a keyword…",
+        "add": "Add",
+        "duplicate": "\"{{term}}\" is already added.",
+        "listLabel": "Keywords",
+        "remove": "Remove {{term}}"
+      },
+      "technical": {
+        "heading": "Technical",
+        "format": "Format",
+        "duration": "Duration",
+        "sampleRate": "Sample rate",
+        "channels": "Channels",
+        "empty": "No audio yet."
+      },
+      "validation": {
+        "maxLength": "At most {{max}} characters."
+      },
+      "statusChanged": "Status changed."
+    },
+    "status": {
+      "New": "New",
+      "Ready": "Ready",
+      "OnAir": "On air",
+      "Archived": "Archived"
+    },
+    "browser": {
+      "toolbar": "File browser toolbar",
+      "modes": "Display mode",
+      "mode": { "detail": "Detail", "mosaic": "Mosaic", "snippet": "Snippet" },
+      "refresh": "Refresh",
+      "files": "Files",
+      "noFolderSelected": "No folder selected.",
+      "emptyFolder": "This folder is empty.",
+      "emptyFile": "Empty file",
+      "columns": {
+        "name": "Name",
+        "title": "Title",
+        "duration": "Duration",
+        "format": "Format",
+        "status": "Status",
+        "category": "Category",
+        "owner": "Owner"
+      },
+      "format": {
+        "pcm_wav": "WAV (PCM)",
+        "bwf": "BWF",
+        "mpeg1_layer2": "MPEG-1 Layer II"
+      },
+      "import": {
+        "dropHere": "Drop files here to import",
+        "pickFiles": "Import files…",
+        "foldersNotSupported": "Folders are not supported — drop files only.",
+        "tooManyFiles": "At most 20 files per drop.",
+        "uploads": "Uploads",
+        "queued": "Queued",
+        "imported": "Imported",
+        "importedAs": "Imported as \"{{name}}\"",
+        "progressOf": "Upload progress of {{name}}",
+        "retryOf": "Retry {{name}}",
+        "dismissOf": "Dismiss {{name}}"
+      },
+      "preview": {
+        "bar": "Preview",
+        "pause": "Pause",
+        "resume": "Play",
+        "stop": "Stop",
+        "noAudio": "No audio yet",
+        "playFile": "Preview {{name}}",
+        "stopFile": "Stop preview of {{name}}"
+      },
+      "newFile": {
+        "action": "New file",
+        "title": "Create empty file",
+        "description": "Reserve a named file to record into later.",
+        "nameLabel": "Name",
+        "titleLabel": "Title (optional)",
+        "create": "Create",
+        "cancel": "Cancel",
+        "created": "Empty file created.",
+        "nameRequired": "Enter a valid file name.",
+        "nameTooLong": "The name may not exceed 255 characters."
+      },
+      "actions": {
+        "menuFor": "Actions for {{name}}",
+        "rename": "Rename…",
+        "move": "Move to…",
+        "copy": "Copy to…",
+        "link": "Link to…",
+        "removeLink": "Remove link",
+        "changeStatus": "Change status",
+        "history": "History",
+        "download": "Download",
+        "export": "Export to watch folder",
+        "delete": "Delete"
+      },
+      "export": {
+        "done": "Exported as \"{{name}}\"."
+      },
+      "openMode": {
+        "trigger": "Open",
+        "metadata": "Metadata",
+        "preview": "Preview",
+        "production": {
+          "label": "Production",
+          "title": "Production — \"{{name}}\"",
+          "body": "The multitrack editor arrives in a later sprint. This view is a placeholder for now."
+        },
+        "onair": {
+          "label": "On-air",
+          "title": "On-air — \"{{name}}\"",
+          "body": "Playout arrives in a later sprint. This view is a placeholder for now."
+        }
+      },
+      "history": {
+        "title": "History",
+        "description": "Everything that happened to \"{{name}}\", newest first.",
+        "empty": "No history yet.",
+        "emptyValue": "(empty)",
+        "fieldChange": "{{field}}: {{previous}} → {{new}}",
+        "kind": {
+          "created": "Created",
+          "copied": "Created as a copy",
+          "metadataEdited": "Metadata edited",
+          "statusChanged": "Status changed",
+          "renamed": "Renamed \"{{previous}}\" to \"{{new}}\"",
+          "moved": "Moved from \"{{from}}\" to \"{{to}}\"",
+          "trashed": "Moved to trash",
+          "restored": "Restored from trash"
+        }
+      },
+      "statusChange": {
+        "title": "Change status",
+        "description": "Set the lifecycle status of \"{{name}}\".",
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "changed": "Status changed."
+      },
+      "link": {
+        "badge": "Link",
+        "removed": "Link removed."
+      },
+      "linkFile": {
+        "title": "Link into folder",
+        "description": "The file will also appear in the chosen folder. Both point to the same file.",
+        "confirm": "Link",
+        "linked": "File linked."
+      },
+      "moveFile": {
+        "title": "Move to folder",
+        "description": "Pick the destination folder. Selected files move together.",
+        "confirm": "Move",
+        "moved": "File moved.",
+        "outcomeTitle": "Move outcome"
+      },
+      "copyFile": {
+        "title": "Copy to folder",
+        "description": "Pick the destination folder and what to copy.",
+        "confirm": "Copy",
+        "copied": "Copied as \"{{name}}\".",
+        "modeLabel": "What to copy",
+        "mode": {
+          "full": "Metadata and audio",
+          "metadataOnly": "Metadata only (empty file)"
+        }
+      },
+      "deleteFile": {
+        "title": "Move to trash?",
+        "description_one": "The file will be moved to the trash. You can restore it later.",
+        "description_other": "{{count}} files will be moved to the trash. You can restore them later.",
+        "confirm": "Delete",
+        "cancel": "Cancel",
+        "deleted": "Moved to trash.",
+        "outcomeTitle": "Delete outcome"
+      },
+      "trash": {
+        "node": "Trash",
+        "label": "Trashed files",
+        "empty": "The trash is empty.",
+        "restore": "Restore",
+        "restoreOf": "Restore {{name}}",
+        "origin": "From \"{{folder}}\""
+      },
+      "picker": {
+        "expand": "Expand {{name}}",
+        "collapse": "Collapse {{name}}",
+        "loading": "Loading…",
+        "empty": "No folders.",
+        "cancel": "Cancel"
+      },
+      "outcome": {
+        "description": "The result for each file in the selection.",
+        "done": "Done",
+        "close": "Close"
+      },
+      "renameFile": {
+        "title": "Rename file",
+        "description": "Change the file's name everywhere it appears. The title is edited in the Info panel.",
+        "nameLabel": "New name",
+        "confirm": "Rename",
+        "cancel": "Cancel",
+        "renamed": "File renamed.",
+        "nameRequired": "Enter a valid file name.",
+        "nameTooLong": "The name may not exceed 255 characters."
+      }
+    }
   },
   "editor": {
     "appLabel": "AudioMam editor",
@@ -240,6 +479,7 @@
       "folderTree": "Folders",
       "search": "Search",
       "clipbin": "Clipbin",
+      "browser": "File browser",
       "editor": "Editor",
       "effects": "Effects",
       "info": "Info",
@@ -340,7 +580,35 @@
       "not_found": "That folder no longer exists.",
       "access_denied": "You don't have permission to do that.",
       "unavailable": "Folders are unavailable right now. Please try again.",
-      "name_required": "Folder name is required."
+      "name_required": "Folder name is required.",
+      "file_duplicate_name": "A file with this name already exists in this folder.",
+      "file_invalid_name": "Enter a valid file name.",
+      "file_not_found": "That file no longer exists.",
+      "file_linked": "This file is linked into other folders. Remove the links before deleting it.",
+      "restore_folder_deleted": "The original folder is deleted, so this file can't be restored.",
+      "name_exhausted": "No free name could be found for the copy.",
+      "link_duplicate": "This file is already linked into that folder.",
+      "link_same_folder": "The file already lives in that folder.",
+      "link_not_found": "That link no longer exists.",
+      "folder_contains_linked_files": "This folder holds files linked elsewhere. Remove those links first.",
+      "invalid_metadata": "A metadata field is invalid — check the field limits.",
+      "file_trashed": "This file is in the trash. Restore it before editing.",
+      "reference_unknown": "A referenced value (group, category or language) no longer exists.",
+      "status_protected": "This file is on air (protected status) and can't be deleted.",
+      "search_query_too_short": "Type a little more to search."
+    },
+    "media": {
+      "unsupported_format": "Unsupported format — only WAV (PCM), BWF and MPEG-1 Layer II can be imported.",
+      "corrupt_content": "The audio content is corrupt or truncated.",
+      "too_large": "The file exceeds the 2 GiB upload limit.",
+      "invalid_request": "The upload request was invalid.",
+      "name_exhausted": "No unique name could be derived for this file.",
+      "no_media": "This file has no audio yet.",
+      "network": "Upload interrupted — check the connection and retry."
+    },
+    "delivery": {
+      "transcode_failed": "The audio could not be converted for delivery.",
+      "sink_unavailable": "The export destination is unavailable. Check the watch folder and retry."
     },
     "server": { "unexpected_error": "An unexpected error occurred." }
   }

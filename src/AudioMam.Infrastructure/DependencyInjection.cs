@@ -24,6 +24,17 @@ public static class DependencyInjection
         services.AddScoped<IFolderAccessReader>(sp => sp.GetRequiredService<FolderAccessStore>());
         services.AddScoped<IFolderAccessWriter>(sp => sp.GetRequiredService<FolderAccessStore>());
         services.AddScoped<IFolderContentReader, FolderContentReader>();
+        services.AddScoped<ITrashReader, TrashReader>();
+        services.AddScoped<IFileMediaRepository, FileMediaRepository>();
+        services.AddScoped<IFileLinkRepository, FileLinkRepository>();
+        services.AddScoped<FileHistoryRepository>();
+        services.AddScoped<IFileHistoryRepository>(sp => sp.GetRequiredService<FileHistoryRepository>());
+        services.AddScoped<IFileHistoryReader>(sp => sp.GetRequiredService<FileHistoryRepository>());
+        services.AddScoped<ILanguageReader, LanguageReader>();
+        // Feature 021 search: the query adapter (the Elasticsearch swap point — swap this one line for
+        // an Elastic reader later) and the no-op indexer (Postgres needs no push indexing, research §6).
+        services.AddScoped<IFileSearchReader, PostgresFileSearchReader>();
+        services.AddScoped<IFileSearchIndexer, NoOpFileSearchIndexer>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

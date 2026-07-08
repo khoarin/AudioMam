@@ -1,4 +1,5 @@
 using AudioMam.Domain.Catalog;
+using AudioMam.Domain.Catalog.ValueObjects;
 
 namespace AudioMam.Application.Catalog.Mapping;
 
@@ -13,5 +14,29 @@ public static class FileEntryMappings
         file.OwnerId.Value,
         file.GroupId.Value,
         file.CategoryId.Value,
-        file.StatusId.Value);
+        file.StatusId.Value,
+        file.Media.ToDto(),
+        LinkId: null,
+        Description: file.Description?.Value,
+        Author: file.Author?.Value,
+        Editor: file.Editor?.Value,
+        Source: file.Source?.Value,
+        LanguageId: file.LanguageId?.Value,
+        AirAt: file.AirAt?.Value,
+        Keywords: file.Keywords.Select(k => k.Value).ToList());
+
+    public static LanguageDto ToDto(this Language language)
+        => new(language.Id.Value, language.Code, language.Name);
+
+    public static MediaDto? ToDto(this MediaInfo? media) => media is null
+        ? null
+        : new MediaDto(
+            media.Format.Wire,
+            media.DurationMs,
+            media.SampleRateHz,
+            media.Channels,
+            media.BitDepth,
+            media.BitRateKbps,
+            media.SizeBytes,
+            media.SourceFileName);
 }

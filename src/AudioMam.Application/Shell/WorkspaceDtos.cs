@@ -16,5 +16,7 @@ public sealed record WorkspaceDto(
     JsonElement Snapshot,
     DateTimeOffset CreatedAt);
 
-/// <summary>The per-user last-active pointer (FR-007/FR-013).</summary>
-public sealed record WorkspaceUiStateDto(Guid? ActiveWorkspaceId, bool ActiveIsBuiltin);
+/// <summary>The per-user last-active pointer (FR-007/FR-013); since Sprint 9 also the browser
+/// display-mode preference (null = client default, "detail").</summary>
+public sealed record WorkspaceUiStateDto(
+    Guid? ActiveWorkspaceId, bool ActiveIsBuiltin, string? BrowserDisplayMode);

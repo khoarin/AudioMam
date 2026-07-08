@@ -66,17 +66,17 @@ describe('Panel visibility (dock-owned, mirror-follows-engine)', () => {
 
     const api = dockApi();
     act(() => {
-      const panel = api.getPanel('search');
+      const panel = api.getPanel('clipbin');
       if (panel) api.removePanel(panel);
     });
-    expect(screen.queryByRole('region', { name: 'Search' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Clipbin' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /view/i }));
-    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Search' }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Clipbin' }));
     await user.keyboard('{Escape}'); // close the menu so page content is not aria-hidden
 
-    expect(screen.getByRole('region', { name: 'Search' })).toBeInTheDocument();
-    expect(usePanelLayoutStore.getState().visibility.search).toBe(true);
+    expect(screen.getByRole('region', { name: 'Clipbin' })).toBeInTheDocument();
+    expect(usePanelLayoutStore.getState().visibility.clipbin).toBe(true);
   });
 
   it('keeps the mirror and menu correct after a wholesale fromJSON replacement (workspace apply)', async () => {

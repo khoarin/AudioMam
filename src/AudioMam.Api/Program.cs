@@ -10,6 +10,7 @@ using AudioMam.Application.Catalog.CreateFolder;
 using AudioMam.Application.Catalog.DeleteFolder;
 using AudioMam.Application.Catalog.FolderAccess;
 using AudioMam.Application.Catalog.GetFileEntry;
+using AudioMam.Application.Catalog.ImportFile;
 using AudioMam.Application.Catalog.ListRootFolders;
 using AudioMam.Application.Catalog.RenameFolder;
 using AudioMam.Application.Identity.Groups;
@@ -65,6 +66,55 @@ builder.Services.AddScoped<ListRootFoldersHandler>();
 // --- Catalog data completion (Sprint 8): file entries, reference data, groups ---
 builder.Services.AddScoped<CreateFileEntryHandler>();
 builder.Services.AddScoped<GetFileEntryHandler>();
+
+// Sprint 9 — media import & storage (feature 015). The store root and limits come from the
+// Media configuration section, resolved from the runtime IConfiguration (like CatalogSession)
+// so host/test configuration overrides apply; the startup sweep clears staging leftovers (§1).
+builder.Services.AddSingleton(sp => new AudioMam.Infrastructure.Media.MediaStoreOptions(
+    sp.GetRequiredService<IConfiguration>()["Media:StorageRoot"]
+        ?? throw new InvalidOperationException("Media:StorageRoot must be configured.")));
+builder.Services.AddSingleton(sp => new MediaLimits(
+    sp.GetRequiredService<IConfiguration>().GetValue<long?>("Media:MaxUploadBytes") ?? 2_147_483_648));
+builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IMediaStore,
+    AudioMam.Infrastructure.Media.FileSystemMediaStore>();
+builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IAudioFormatReader,
+    AudioMam.Infrastructure.Media.AudioFormatReader>();
+builder.Services.AddScoped<ImportFileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.OpenMediaStream.OpenMediaStreamHandler>();
+
+// Sprint 12 — multi-mode open, watch-folder export & MP3 download (feature 019). Transcoder +
+// drop-folder are filesystem/FFmpeg adapters behind ports; config supplies the ffmpeg path,
+// bitrate, drop-folder, and canonical format (research §1, §3, §7).
+builder.Services.AddSingleton(sp => new AudioMam.Infrastructure.Media.TranscodeOptions(
+    sp.GetRequiredService<IConfiguration>()["Ffmpeg:Path"] ?? "ffmpeg",
+    sp.GetRequiredService<IConfiguration>().GetValue<int?>("Download:Mp3BitrateKbps") ?? 192));
+builder.Services.AddSingleton(sp => new AudioMam.Infrastructure.Media.WatchFolderOptions(
+    sp.GetRequiredService<IConfiguration>()["Export:DropFolder"]
+        ?? throw new InvalidOperationException("Export:DropFolder must be configured.")));
+builder.Services.AddSingleton(sp => new AudioMam.Application.Catalog.ExportFile.ExportSettings(
+    sp.GetRequiredService<IConfiguration>()["Export:CanonicalFormat"] ?? "bwf"));
+builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IAudioTranscoder,
+    AudioMam.Infrastructure.Media.FfmpegAudioTranscoder>();
+builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IWatchFolderExportStore,
+    AudioMam.Infrastructure.Media.FileSystemWatchFolderExportStore>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.DownloadFile.DownloadFileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.ExportFile.ExportFileHandler>();
+
+// Sprint 10 — file operations (feature 017): rename / move / copy / link / trash / restore.
+builder.Services.AddScoped<AudioMam.Application.Catalog.RenameFileEntry.RenameFileEntryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.MoveFileEntry.MoveFileEntryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.CopyFileEntry.CopyFileEntryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.TrashFileEntry.TrashFileEntryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.RestoreFileEntry.RestoreFileEntryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.ListTrash.ListTrashHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.CreateFileLink.CreateFileLinkHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.RemoveFileLink.RemoveFileLinkHandler>();
+// Sprint 11 — AM metadata, status & history (feature 018).
+builder.Services.AddScoped<AudioMam.Application.Catalog.UpdateFileMetadata.UpdateFileMetadataHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.GetLanguages.GetLanguagesHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.ChangeFileStatus.ChangeFileStatusHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.GetFileHistory.GetFileHistoryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.SearchFiles.SearchFilesHandler>();
 builder.Services.AddScoped<CreateCategoryHandler>();
 builder.Services.AddScoped<RenameCategoryHandler>();
 builder.Services.AddScoped<DeleteCategoryHandler>();
@@ -114,6 +164,10 @@ builder.Services.AddAuthorization();
 builder.Services.AddFeatureManagement();
 
 var app = builder.Build();
+
+// Sprint 9 — clear stale media staging leftovers (>24 h) at startup (research §1).
+await app.Services.GetRequiredService<AudioMam.Domain.Catalog.Ports.IMediaStore>()
+    .SweepOrphansAsync(TimeSpan.FromHours(24), CancellationToken.None);
 
 app.UseMiddleware<CorrelationIdMiddleware>();      // T037
 app.UseMiddleware<ExceptionHandlingMiddleware>();  // T038

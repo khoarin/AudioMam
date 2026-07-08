@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using AudioMam.Domain.Catalog.Ports;
 using AudioMam.Domain.Identity.Ports;
 using AudioMam.Infrastructure.Auth;
 using AudioMam.Infrastructure.Persistence;
@@ -29,17 +30,39 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// <summary>Direct database access for tests that seed extra users/groups or verify raw state.</summary>
     public string ConnectionString => _db.GetConnectionString();
 
+    /// <summary>Throwaway media-store root for this factory instance (Sprint 9).</summary>
+    public string MediaRoot { get; } = Path.Combine(
+        Path.GetTempPath(), "audiomam-tests-media", Guid.NewGuid().ToString("N"));
+
+    /// <summary>Throwaway watch-folder export drop-folder for this factory instance (Sprint 12).</summary>
+    public string ExportRoot { get; } = Path.Combine(
+        Path.GetTempPath(), "audiomam-tests-export", Guid.NewGuid().ToString("N"));
+
+    /// <summary>Deterministic test doubles for the Sprint 12 transcode/export ports (no ffmpeg /
+    /// no real drop-folder needed for HTTP contract tests; the real adapters are covered by their
+    /// own tests). Toggles let a test simulate failure paths.</summary>
+    public FakeAudioTranscoder Transcoder { get; } = new();
+
+    public FakeWatchFolderExportStore ExportStore { get; } = new();
+
     async Task IAsyncLifetime.InitializeAsync()
     {
         await _db.StartAsync();
         await ApplyMigrationAsync(_db.GetConnectionString(), "V2__catalog_folders.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V3__workspaces.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V4__catalog_reference_permissions.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V5__file_media.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V6__file_links.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V7__file_metadata_history.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V8__file_search.sql");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await _db.DisposeAsync();
         await base.DisposeAsync();
+        if (Directory.Exists(MediaRoot)) Directory.Delete(MediaRoot, recursive: true);
+        if (Directory.Exists(ExportRoot)) Directory.Delete(ExportRoot, recursive: true);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -50,6 +73,15 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
             {
                 ["ConnectionStrings:Catalog"] = _db.GetConnectionString(),
                 ["FeatureManagement:Catalog"] = "true",
+                ["FeatureManagement:Media"] = "true",
+                ["FeatureManagement:FileOps"] = "true",
+                ["FeatureManagement:Metadata"] = "true",
+                ["FeatureManagement:Delivery"] = "true",
+                ["FeatureManagement:Search"] = "true",
+                ["Media:StorageRoot"] = MediaRoot,
+                ["Export:DropFolder"] = ExportRoot,
+                ["Export:CanonicalFormat"] = "bwf",
+                ["Download:Mp3BitrateKbps"] = "192",
             }));
         builder.ConfigureTestServices(services =>
         {
@@ -58,6 +90,13 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
             services.AddSingleton<IUserRepository>(_ => new InMemoryUserRepository(Username));
             services.AddSingleton<IAuthenticator>(sp =>
                 new HardcodedAuthenticator(Username, Password, sp.GetRequiredService<IUserRepository>()));
+
+            // Sprint 12: substitute the ffmpeg/filesystem adapters with deterministic fakes so
+            // HTTP contract tests need neither ffmpeg nor a real drop-folder.
+            services.RemoveAll<IAudioTranscoder>();
+            services.RemoveAll<IWatchFolderExportStore>();
+            services.AddSingleton<IAudioTranscoder>(Transcoder);
+            services.AddSingleton<IWatchFolderExportStore>(ExportStore);
         });
     }
 

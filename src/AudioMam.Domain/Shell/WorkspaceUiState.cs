@@ -10,8 +10,14 @@ namespace AudioMam.Domain.Shell;
 /// <item>null + !ActiveIsBuiltin → unset — the client walks the fallback chain
 /// (designated default → built-in default).</item>
 /// </list>
+/// Since Sprint 9 it also carries the per-user browser display-mode preference
+/// (<c>detail</c> | <c>mosaic</c> | <c>snippet</c>; null = client default).
 /// </summary>
-public sealed record WorkspaceUiState(WorkspaceId? ActiveWorkspaceId, bool ActiveIsBuiltin)
+public sealed record WorkspaceUiState(
+    WorkspaceId? ActiveWorkspaceId, bool ActiveIsBuiltin, string? BrowserDisplayMode = null)
 {
+    public static readonly IReadOnlySet<string> DisplayModes =
+        new HashSet<string>(["detail", "mosaic", "snippet"]);
+
     public static WorkspaceUiState Unset { get; } = new(null, ActiveIsBuiltin: false);
 }

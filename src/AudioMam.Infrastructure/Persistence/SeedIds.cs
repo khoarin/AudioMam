@@ -21,4 +21,8 @@ public static class SeedIds
     public static readonly StatusId StatusReady = new(Guid.Parse("33333333-3333-3333-3333-333333333302"));
     public static readonly StatusId StatusOnAir = new(Guid.Parse("33333333-3333-3333-3333-333333333303"));
     public static readonly StatusId StatusArchived = new(Guid.Parse("33333333-3333-3333-3333-333333333304"));
+
+    // V7__file_metadata_history.sql (feature 018)
+    public static readonly LanguageId LanguageVietnamese = new(Guid.Parse("44444444-4444-4444-4444-444444444401"));
+    public static readonly LanguageId LanguageEnglish = new(Guid.Parse("44444444-4444-4444-4444-444444444402"));
 }

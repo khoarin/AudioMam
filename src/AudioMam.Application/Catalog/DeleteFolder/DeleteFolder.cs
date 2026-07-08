@@ -10,7 +10,8 @@ public sealed record DeleteFolderCommand(Guid FolderId, Guid ActorId);
 /// <summary>Soft-deletes a folder and its descendants as one unit (FR-004, recoverable);
 /// requires the delete right (FR-013).</summary>
 public sealed class DeleteFolderHandler(
-    IFolderRepository folders, IFolderAccessEvaluator access, IUnitOfWork uow, TimeProvider clock)
+    IFolderRepository folders, IFileLinkRepository links, IFolderAccessEvaluator access,
+    IUnitOfWork uow, TimeProvider clock)
 {
     public async Task ExecuteAsync(DeleteFolderCommand cmd, CancellationToken ct)
     {
@@ -23,6 +24,13 @@ public sealed class DeleteFolderHandler(
         if (!rights.Contains(AccessRight.Delete))
             throw new AccessDeniedException(cmd.FolderId);
 
+        // Feature 017 D4: refuse if any file inside the subtree is linked OUTSIDE it — the cascade
+        // would orphan those links, which the clarified "no broken links" invariant forbids. Links
+        // wholly inside the subtree die with it (removed in the same transaction).
+        if (await links.HasLinksOutsideSubtreeAsync(id, ct))
+            throw new FolderContainsLinkedFilesException(cmd.FolderId);
+
+        await links.RemoveInsideSubtreeAsync(id, ct);
         await folders.SoftDeleteSubtreeAsync(id, clock.GetUtcNow(), ct);
         await uow.SaveChangesAsync(ct);
     }

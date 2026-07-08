@@ -11,7 +11,8 @@ describe('WorkspaceShell structure', () => {
     // Two-tier header: banner contains the app menu (tier 1) and the toolbar row (tier 2).
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('menubar', { name: /application menu/i })).toBeInTheDocument();
-    expect(screen.getByRole('toolbar', { name: /toolbar/i })).toBeInTheDocument();
+    // Exact name: the File browser panel adds its own "File browser toolbar" (Sprint 9 US1).
+    expect(screen.getByRole('toolbar', { name: 'Toolbar' })).toBeInTheDocument();
 
     // Main area hosting the four dock regions inside the Dockview engine: each region's panels render
     // as labelled landmarks. Assert one representative panel per region (left/center/right/bottom).

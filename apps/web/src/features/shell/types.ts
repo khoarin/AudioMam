@@ -16,8 +16,8 @@ export const REGION_IDS: readonly RegionId[] = ['left', 'center', 'right', 'bott
 /** Stable identity of every registered product panel. */
 export type PanelId =
   | 'folderTree'
-  | 'search'
   | 'clipbin'
+  | 'browser'
   | 'editor'
   | 'effects'
   | 'info'

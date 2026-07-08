@@ -7,6 +7,9 @@ import { FolderTreeItem } from './FolderTreeItem';
 interface FolderTreeProps {
   roots: Folder[];
   selectedId: string | null;
+  /** Render each expanded folder's files as inline display-only leaves (feature 016 US2).
+   *  Default false — the standalone Folders page keeps its folder-only tree. */
+  showFiles?: boolean;
   onSelect: (folder: Folder) => void;
   onCreateChild: (parent: Folder) => void;
   onRename: (folder: Folder) => void;
@@ -23,6 +26,7 @@ interface FolderTreeProps {
 export function FolderTree({
   roots,
   selectedId,
+  showFiles = false,
   onSelect,
   onCreateChild,
   onRename,
@@ -99,9 +103,11 @@ export function FolderTree({
     expandedIds,
     selectedId,
     focusedId,
+    showFiles,
     setExpanded,
     toggleExpanded,
     select,
+    focus: setFocusedIdState,
     onCreateChild,
     onRename,
     onDelete,

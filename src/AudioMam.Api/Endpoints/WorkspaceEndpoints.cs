@@ -18,7 +18,8 @@ public sealed record CreateWorkspaceBody(string Name, JsonElement Snapshot);
 
 public sealed record UpdateWorkspaceBody(string? Name, JsonElement? Snapshot);
 
-public sealed record WorkspaceUiStateBody(Guid? ActiveWorkspaceId, bool ActiveIsBuiltin);
+public sealed record WorkspaceUiStateBody(
+    Guid? ActiveWorkspaceId, bool ActiveIsBuiltin, string? BrowserDisplayMode = null);
 
 /// <summary>
 /// Workspaces HTTP surface (Sprint 7). The whole group requires an authenticated session and is
@@ -74,7 +75,8 @@ public static class WorkspaceEndpoints
             await Guard(ctx, async () =>
             {
                 await handler.ExecuteAsync(
-                    new SetActiveWorkspaceCommand(OwnerId(ctx, users), body.ActiveWorkspaceId, body.ActiveIsBuiltin), ct);
+                    new SetActiveWorkspaceCommand(
+                        OwnerId(ctx, users), body.ActiveWorkspaceId, body.ActiveIsBuiltin, body.BrowserDisplayMode), ct);
                 return Results.NoContent();
             }));
 

@@ -137,15 +137,17 @@ public sealed class WorkspaceRepository(CatalogSession session) : IWorkspaceRepo
     public async Task<WorkspaceUiState> GetUiStateAsync(UserId owner, CancellationToken ct)
     {
         var conn = await session.GetConnectionAsync(ct);
-        var row = await conn.QuerySingleOrDefaultAsync<(Guid? ActiveWorkspaceId, bool ActiveIsBuiltin)?>(
+        var row = await conn.QuerySingleOrDefaultAsync<(Guid? ActiveWorkspaceId, bool ActiveIsBuiltin, string? BrowserDisplayMode)?>(
             new CommandDefinition(
-                "SELECT active_workspace_id, active_is_builtin FROM shell.workspace_ui_state WHERE owner_id = @owner",
+                "SELECT active_workspace_id, active_is_builtin, browser_display_mode " +
+                "FROM shell.workspace_ui_state WHERE owner_id = @owner",
                 new { owner = owner.Value }, session.Transaction, cancellationToken: ct));
 
         return row is { } state
             ? new WorkspaceUiState(
                 state.ActiveWorkspaceId is { } id ? new WorkspaceId(id) : null,
-                state.ActiveIsBuiltin)
+                state.ActiveIsBuiltin,
+                state.BrowserDisplayMode)
             : WorkspaceUiState.Unset;
     }
 
@@ -153,11 +155,17 @@ public sealed class WorkspaceRepository(CatalogSession session) : IWorkspaceRepo
     {
         var tx = await session.BeginTransactionAsync(ct);
         await tx.Connection!.ExecuteAsync(new CommandDefinition(
-            "INSERT INTO shell.workspace_ui_state (owner_id, active_workspace_id, active_is_builtin, updated_at) " +
-            "VALUES (@owner, @active, @builtin, now()) " +
+            "INSERT INTO shell.workspace_ui_state (owner_id, active_workspace_id, active_is_builtin, browser_display_mode, updated_at) " +
+            "VALUES (@owner, @active, @builtin, @mode, now()) " +
             "ON CONFLICT (owner_id) DO UPDATE " +
-            "SET active_workspace_id = @active, active_is_builtin = @builtin, updated_at = now()",
-            new { owner = owner.Value, active = state.ActiveWorkspaceId?.Value, builtin = state.ActiveIsBuiltin },
+            "SET active_workspace_id = @active, active_is_builtin = @builtin, browser_display_mode = @mode, updated_at = now()",
+            new
+            {
+                owner = owner.Value,
+                active = state.ActiveWorkspaceId?.Value,
+                builtin = state.ActiveIsBuiltin,
+                mode = state.BrowserDisplayMode,
+            },
             tx, cancellationToken: ct));
     }
 }

@@ -89,7 +89,12 @@ describe('useActiveWorkspace bootstrap chain', () => {
     await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Mix' }));
 
     await waitFor(() =>
-      expect(recorded).toContainEqual({ activeWorkspaceId: 'ws-1', activeIsBuiltin: false }),
+      // The recorded pointer carries the browser display mode through (whole-state PUT, Sprint 9).
+      expect(recorded).toContainEqual({
+        activeWorkspaceId: 'ws-1',
+        activeIsBuiltin: false,
+        browserDisplayMode: null,
+      }),
     );
   });
 });

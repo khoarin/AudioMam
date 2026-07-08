@@ -22,7 +22,7 @@ describe('ViewMenu', () => {
     await user.click(screen.getByRole('button', { name: /view/i }));
 
     const items = await screen.findAllByRole('menuitemcheckbox');
-    expect(items).toHaveLength(hideablePanels().length); // all 8 panels — editor is no longer pinned
+    expect(items).toHaveLength(hideablePanels().length); // every registry panel — editor is no longer pinned
     expect(screen.getByRole('menuitemcheckbox', { name: 'Editor' })).toBeInTheDocument();
   });
 
@@ -37,17 +37,17 @@ describe('ViewMenu', () => {
   });
 
   it('renders checkbox state from the visibility mirror (FR-005 / 013 C1)', async () => {
-    // The mirror says the search panel is closed (as the dock's panel events would report).
+    // The mirror says the clipbin panel is closed (as the dock's panel events would report).
     const open = hideablePanels()
       .map((panel) => panel.id)
-      .filter((id) => id !== 'search');
+      .filter((id) => id !== 'clipbin');
     usePanelLayoutStore.getState().syncFromDock(open);
 
     const user = userEvent.setup();
     render(<ViewMenu />);
     await user.click(screen.getByRole('button', { name: /view/i }));
 
-    expect(await screen.findByRole('menuitemcheckbox', { name: 'Search' })).toHaveAttribute(
+    expect(await screen.findByRole('menuitemcheckbox', { name: 'Clipbin' })).toHaveAttribute(
       'aria-checked',
       'false',
     );

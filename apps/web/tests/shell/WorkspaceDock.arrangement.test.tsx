@@ -14,7 +14,6 @@ describe('WorkspaceDock default arrangement', () => {
     renderWithProviders(<WorkspaceDock />);
     for (const name of [
       'Folders',
-      'Search',
       'Clipbin',
       'Editor',
       'Effects',

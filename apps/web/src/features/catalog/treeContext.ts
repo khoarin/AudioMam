@@ -5,9 +5,13 @@ export interface TreeContextValue {
   expandedIds: ReadonlySet<string>;
   selectedId: string | null;
   focusedId: string | null;
+  /** Show a folder's files as inline display-only leaves when expanded (feature 016 US2). */
+  showFiles: boolean;
   setExpanded: (id: string, expanded: boolean) => void;
   toggleExpanded: (id: string) => void;
   select: (folder: Folder) => void;
+  /** Move the roving tab stop (file leaves focus without selecting, feature 016). */
+  focus: (id: string) => void;
   /** Open the per-node create-child / rename / delete actions. */
   onCreateChild: (parent: Folder) => void;
   onRename: (folder: Folder) => void;

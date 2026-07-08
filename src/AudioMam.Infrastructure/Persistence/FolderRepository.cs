@@ -59,7 +59,9 @@ public sealed class FolderRepository(CatalogSession session) : IFolderRepository
     {
         var conn = await session.GetConnectionAsync(ct);
         var rows = await conn.QueryAsync<FolderRow>(new CommandDefinition(
-            $"SELECT {SelectColumns} FROM catalog.folders WHERE parent_id = @parent AND is_deleted = false ORDER BY name",
+            // Vietnamese-aware ordering (feature 016): the V5 collation + id tiebreaker, like files.
+            $"SELECT {SelectColumns} FROM catalog.folders WHERE parent_id = @parent AND is_deleted = false " +
+            "ORDER BY name COLLATE catalog.vietnamese, id",
             new { parent = parentId.Value }, session.Transaction, cancellationToken: ct));
         return rows.Select(Map).ToList();
     }
@@ -69,8 +71,18 @@ public sealed class FolderRepository(CatalogSession session) : IFolderRepository
         var conn = await session.GetConnectionAsync(ct);
         var rows = await conn.QueryAsync<FolderRow>(new CommandDefinition(
             $"SELECT {SelectColumns} FROM catalog.folders " +
-            "WHERE parent_id IS NULL AND owner_id = @owner AND is_deleted = false ORDER BY name",
+            "WHERE parent_id IS NULL AND owner_id = @owner AND is_deleted = false " +
+            "ORDER BY name COLLATE catalog.vietnamese, id",
             new { owner = owner.Value }, session.Transaction, cancellationToken: ct));
+        return rows.Select(Map).ToList();
+    }
+
+    public async Task<IReadOnlyList<Folder>> GetAllAsync(CancellationToken ct)
+    {
+        var conn = await session.GetConnectionAsync(ct);
+        var rows = await conn.QueryAsync<FolderRow>(new CommandDefinition(
+            $"SELECT {SelectColumns} FROM catalog.folders WHERE is_deleted = false",
+            transaction: session.Transaction, cancellationToken: ct));
         return rows.Select(Map).ToList();
     }
 

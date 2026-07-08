@@ -72,3 +72,90 @@ public sealed class AccessDeniedException(Guid folderId)
 {
     public Guid FolderId { get; } = folderId;
 }
+
+// --- Sprint 10 (feature 017): file operations ---
+
+/// <summary>Expected application failure: the file is already linked into that folder (017 FR-007).</summary>
+public sealed class DuplicateLinkException(Guid fileId, Guid folderId)
+    : Exception($"File '{fileId}' is already linked into folder '{folderId}'.")
+{
+    public Guid FileId { get; } = fileId;
+    public Guid FolderId { get; } = folderId;
+}
+
+/// <summary>Expected application failure: the requested link appearance does not exist.</summary>
+public sealed class LinkNotFoundException(Guid linkId)
+    : Exception($"Link '{linkId}' was not found.")
+{
+    public Guid LinkId { get; } = linkId;
+}
+
+/// <summary>Expected application failure: a link cannot target the root file's own folder (017 FR-007).</summary>
+public sealed class SameFolderLinkException(Guid fileId, Guid folderId)
+    : Exception($"File '{fileId}' already lives in folder '{folderId}'; a link there is meaningless.")
+{
+    public Guid FileId { get; } = fileId;
+    public Guid FolderId { get; } = folderId;
+}
+
+/// <summary>Expected application failure: a root file with live links cannot be trashed until its
+/// links are removed (017 FR-010, clarified deletion constraint).</summary>
+public sealed class FileLinkedException(Guid fileId)
+    : Exception($"File '{fileId}' is linked into other folders and cannot be deleted while links exist.")
+{
+    public Guid FileId { get; } = fileId;
+}
+
+/// <summary>Expected application failure: the trashed file's original folder is deleted, so the
+/// restore is refused (017 FR-011).</summary>
+public sealed class RestoreFolderDeletedException(Guid fileId)
+    : Exception($"File '{fileId}' cannot be restored because its original folder is deleted.")
+{
+    public Guid FileId { get; } = fileId;
+}
+
+/// <summary>Expected application failure: the folder subtree contains files linked into folders
+/// outside it; deleting it would break those links (research D4).</summary>
+public sealed class FolderContainsLinkedFilesException(Guid folderId)
+    : Exception($"Folder '{folderId}' contains files linked into folders outside it and cannot be deleted while those links exist.")
+{
+    public Guid FolderId { get; } = folderId;
+}
+
+// --- Sprint 11 (feature 018): AM metadata, status & history ---
+
+/// <summary>Expected application failure: the file's current status is protected (e.g. OnAir),
+/// so trashing is refused (018 FR-006 — the constraint deferred from Sprint 10).</summary>
+public sealed class StatusProtectedException(Guid fileId, string statusCode)
+    : Exception($"File '{fileId}' carries the protected status '{statusCode}' and cannot be trashed.")
+{
+    public Guid FileId { get; } = fileId;
+    public string StatusCode { get; } = statusCode;
+}
+
+/// <summary>Expected application failure: the referenced language does not exist in the fixed
+/// pick-list (018 FR-004).</summary>
+public sealed class LanguageNotFoundException(Guid languageId)
+    : Exception($"Language '{languageId}' was not found.")
+{
+    public Guid LanguageId { get; } = languageId;
+}
+
+/// <summary>Expected application failure: the file is in the trash — metadata and status are
+/// immutable until it is restored (018 FR-011).</summary>
+public sealed class FileTrashedException(Guid fileId)
+    : Exception($"File '{fileId}' is in the trash and cannot be edited until restored.")
+{
+    public Guid FileId { get; } = fileId;
+}
+
+// --- Sprint 13 (feature 021): full-text search ---
+
+/// <summary>Expected application failure: a search query below the 3-character minimum reached the
+/// endpoint directly (021 FR-013). The as-you-type client gates before calling; this covers
+/// direct/API callers.</summary>
+public sealed class SearchQueryTooShortException(int minimumLength)
+    : Exception($"A search query must be at least {minimumLength} characters.")
+{
+    public int MinimumLength { get; } = minimumLength;
+}

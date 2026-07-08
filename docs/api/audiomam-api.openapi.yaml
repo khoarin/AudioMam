@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: AudioMam API
-  version: 0.4.0
+  version: 0.20.0
   description: >
     Canonical AudioMam API contract (source of truth per constitution Principle VI). Sprint 0
     foundation (auth, a sample operation, health/readiness); Sprint 3 adds the Catalog folder tree
     (create/list-roots/browse/rename/soft-delete) consumed by the Web client; Sprint 7 adds
-    Workspaces (named, per-user UI layout snapshots + last-active pointer). The back-end does NOT
-    localize; errors carry a stable, locale-independent `code` the front-end maps to en/vi.
+    Workspaces (named, per-user UI layout snapshots + last-active pointer); Sprint 10 (feature
+    017) adds file operations — rename/move/copy/link/trash/restore — behind the `FileOps` flag;
+    Sprint 11 (feature 018) adds the AM metadata form, manual status changes with a protected
+    status, and the append-only per-file history — behind the `Metadata` flag.
+    The back-end does NOT localize; errors carry a stable, locale-independent `code` the
+    front-end maps to en/vi.
 servers:
   - url: /api
     description: Same-origin API base (hybrid on-prem / cloud)
@@ -15,6 +19,8 @@ tags:
   - name: auth
   - name: sample
   - name: folders
+  - name: files
+  - name: trash
   - name: workspaces
   - name: ops
 
@@ -106,7 +112,10 @@ paths:
       operationId: listRootFolders
       responses:
         '200':
-          description: The user's root folders (possibly empty).
+          description: >
+            The user's root folders (possibly empty), in display order: alphabetical by name,
+            ascending, Vietnamese-aware ICU collation (locale vi), id as tiebreaker — the same
+            rule as file listings (feature 016).
           content:
             application/json:
               schema:
@@ -218,6 +227,150 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }   # catalog.file.duplicate_name
         '422': { $ref: '#/components/responses/Problem' }   # catalog.reference.unknown
 
+  /folders/{folderId}/files/import:
+    post:
+      tags: [files]
+      summary: Import one audio file into a folder (Sprint 9 drag-drop upload)
+      description: >
+        Streams one file (multipart/form-data, part name `file`; the part's filename is the
+        source name). Content-based format detection — PCM WAV, BWF, MPEG-1 Layer II only; the
+        stored media is the original bytes, unaltered. The entry takes the Sprint 8 creation
+        defaults; a BWF bext Description becomes the title when none is carried. Name collisions
+        auto-uniquify ("name (2)") — imports never fail on collision; the applied name is
+        returned. No partial state on any failure. Limits: 2 GiB per file (enforced while
+        streaming); the client enforces ≤20 files per drop (one request each). Requires the
+        write right and the `Media` feature flag (404 when off).
+      operationId: importFile
+      parameters:
+        - name: folderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Imported; the response carries the applied (possibly uniquified) name and media properties.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.media.unsupported_format / catalog.media.corrupt_content / catalog.media.invalid_request / catalog.media.name_exhausted / catalog.file.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.folder.not_found (or Media flag off)
+        '413': { $ref: '#/components/responses/Problem' }   # catalog.media.too_large (over 2 GiB)
+
+  /files/{fileId}/media:
+    get:
+      tags: [files]
+      summary: Stream a file's original media bytes (Sprint 9 preview)
+      description: >
+        Serves the stored original, unaltered. Range-capable (`Accept-Ranges: bytes`, 206/416)
+        for progressive playback of large files. Content-Type is `audio/wav` (pcm_wav, bwf) or
+        `audio/mpeg` (mpeg1_layer2). Requires the read right on the containing folder — denied
+        reads answer 404 (not-found shape, deliberate: reads never reveal existence, while write
+        denials on known-visible folders use 403). Gated by the `Media` feature flag.
+      operationId: getFileMedia
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Range
+          in: header
+          required: false
+          schema: { type: string, example: bytes=0-1048575 }
+      responses:
+        '200':
+          description: Full content.
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '206':
+          description: Partial content for a valid Range.
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (incl. denied reads / soft-deleted) or catalog.media.no_media (empty entry)
+        '416': { description: Requested range not satisfiable. }
+
+  /files/{fileId}/download:
+    get:
+      tags: [files]
+      summary: Download a file's original media (Sprint 12, feature 019 US1)
+      description: >
+        Streams the file's stored ORIGINAL bytes, unaltered, as an attachment — a lossless,
+        byte-faithful copy in its original format (no transcode). Content-Type is `audio/wav`
+        (pcm_wav, bwf) or `audio/mpeg` (mpeg1_layer2); Range-capable for resumable downloads.
+        Requires the read right — denied reads answer 404 (not-found shape, like preview). Live
+        files only (trashed ⇒ 404); empty entries ⇒ 404 catalog.media.no_media. NOT audited (no
+        history entry). Single file only. Gated by the `Delivery` feature flag (404 when off).
+      operationId: downloadFile
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Range
+          in: header
+          required: false
+          schema: { type: string, example: bytes=0-1048575 }
+      responses:
+        '200':
+          description: The original media (streamed as an attachment).
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              description: "attachment; filename*=UTF-8''<encoded title>.<wav|mp2>"
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '206':
+          description: Partial content for a valid Range.
+          content:
+            audio/wav:  { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (denied/trashed) or catalog.media.no_media (empty)
+
+  /files/{fileId}/export:
+    post:
+      tags: [files]
+      summary: Export a file to the watch folder (media + Dalet XML) (Sprint 12, feature 019 US2)
+      description: >
+        Transcodes the stored audio to the canonical broadcast format (BWF; PCM WAV fallback) and
+        writes it plus a well-formed Dalet-style XML sidecar atomically into the configured
+        server-side drop-folder under a UNIQUE base name (never overwriting a prior pair). Appends
+        one `exported` history entry (actor + time); does NOT change the file's status. Requires
+        the read right (denied ⇒ 404). Live files only (trashed ⇒ 404); empty entries ⇒ 404
+        catalog.media.no_media. An unconfigured/unreachable/unwritable drop-folder answers 503
+        catalog.export.sink_unavailable with nothing written. Single file only. Gated by the
+        `Delivery` feature flag (404 when off).
+      operationId: exportFileToWatchFolder
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exported — the unique base name and canonical format written.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (denied/trashed) or catalog.media.no_media (empty)
+        '422': { $ref: '#/components/responses/Problem' }   # catalog.media.transcode_failed
+        '503': { $ref: '#/components/responses/Problem' }   # catalog.export.sink_unavailable
+
   /files/{fileId}:
     get:
       tags: [files]
@@ -236,6 +389,402 @@ paths:
               schema: { $ref: '#/components/schemas/File' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also for denied reads)
+    delete:
+      tags: [files]
+      summary: Trash a file (Sprint 10 US3; soft delete, recoverable)
+      description: >
+        Soft-deletes the file to the recoverable trash (feature 017 FR-009). Requires the delete
+        right on the file's folder (owner always allowed). Refused when the file is a root with
+        live links into other folders (`catalog.file.linked`, the clarified deletion constraint) —
+        remove the links first — and, since Sprint 11 (feature 018 FR-006), when the file's
+        current status is protected (`catalog.file.status_protected`; seed: OnAir). Gated by the
+        `FileOps` feature flag.
+      operationId: trashFile
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: The file was moved to the trash. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no delete right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also invisible targets)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.linked | catalog.file.status_protected
+    patch:
+      tags: [files]
+      summary: Rename a file's unique name (Sprint 10 US1; the title is not editable here)
+      description: >
+        Renames the file's unique name only (feature 017 clarification — the free-form title gets
+        its editor with the Sprint 11 AM form). Requires the write right on the file's folder
+        (owner always allowed). The new name must be free in the folder's whole shown-name
+        uniqueness domain — live file names AND link shown-names, including every folder holding a
+        link to this file. A same-key rename (casing/diacritics fix) succeeds as a no-op. Gated by
+        the `FileOps` feature flag (404 while off).
+      operationId: renameFile
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: The renamed file entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.file.invalid_name
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (visible, no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also for invisible targets)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.duplicate_name (live file OR link shown-name)
+
+  /files/{fileId}/metadata:
+    patch:
+      tags: [files]
+      summary: Save the AM form — the full editable field set (Sprint 11 US1)
+      description: >
+        Whole-form save (feature 018 FR-002..FR-004): title, group, category, description,
+        author, editor, source, language, air date-time, and the keyword tag set, applied in one
+        transaction. Requires the write right on the file's folder (owner always allowed). The
+        server diffs against the current record and appends ONE `metadataEdited` history entry
+        carrying previous → new for the fields that actually changed; saving identical values is
+        a silent no-op. Last write wins — a stale writer's save applies and both saves are
+        audited. Trashed files are immutable (`catalog.file.trashed`). The unique NAME is not
+        edited here (that is the rename operation). Gated by the `Metadata` feature flag
+        (404 while off).
+      operationId: updateFileMetadata
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateFileMetadataRequest' }
+      responses:
+        '200':
+          description: The updated file entry (also returned unchanged on a no-op save).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.file.invalid_metadata (field named in the message)
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (visible, no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also invisible targets)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.trashed
+        '422': { $ref: '#/components/responses/Problem' }   # catalog.reference.unknown (group/category/language)
+
+  /files/{fileId}/status:
+    post:
+      tags: [files]
+      summary: Change the file's lifecycle status manually (Sprint 11 US2)
+      description: >
+        Free-form transition over the fixed seeded set (feature 018 FR-005, clarified — any
+        defined status from any status; discipline comes from the audit trail). Requires the
+        write right on the file's folder (owner always allowed). An effective change appends a
+        `statusChanged` history entry with the previous and new status; setting the current
+        status is a silent no-op. Trashed files are refused (`catalog.file.trashed`). Gated by
+        the `Metadata` feature flag (404 while off).
+      operationId: changeFileStatus
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statusId]
+              properties:
+                statusId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The file with its (possibly unchanged) status applied.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (visible, no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also invisible targets)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.trashed
+        '422': { $ref: '#/components/responses/Problem' }   # catalog.reference.unknown (unknown status)
+
+  /files/{fileId}/history:
+    get:
+      tags: [files]
+      summary: The file's history, newest first (Sprint 11 US3)
+      description: >
+        Every recorded change of the file (feature 018 FR-009/FR-010) — immutable, append-only,
+        newest first, with the acting user's name resolved. Requires the read right on the
+        file's folder for a live file; a TRASHED file's history follows the trash-visibility
+        rule (delete right on the original folder). The owner always reads it. Gated by the
+        `Metadata` feature flag (404 while off).
+      operationId: getFileHistory
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The history entries, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FileHistoryEntry' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also unreadable/invisible targets)
+
+  /languages:
+    get:
+      tags: [files]
+      summary: The fixed language pick-list for the AM form (Sprint 11 US1)
+      description: >
+        The system-seeded language set (vi, en) the AM form's language field references —
+        listable, not user-manageable (the statuses regime). Gated by the `Metadata` feature
+        flag (404 while off).
+      operationId: listLanguages
+      responses:
+        '200':
+          description: The seeded languages, ordered by code.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Language' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /search:
+    get:
+      tags: [files]
+      summary: Quick full-text search across file metadata (Sprint 13, feature 021)
+      description: >
+        Single-box quick search over a file entry's descriptive metadata (name, title, description,
+        author, editor, source, keywords) across the whole catalog the caller may see. Matching is
+        diacritic- and case-insensitive (`thu am` matches `Thu Âm`) and substring (a term matches
+        anywhere within a word); multiple whitespace-separated terms all narrow (implicit AND —
+        boolean operators are Sprint 14 and treated as literal text). Ranked with name/title
+        weighted above the other fields, capped at the top 25 with `hasMore` when more matched. A
+        trimmed query under 3 characters is rejected (`catalog.search.query_too_short`) — the Web
+        client gates this before calling. Permission-scoped by the folder-inherited grant model: a
+        file appears only if the caller may browse its folder; detail-field matches and the returned
+        `title` require the read right; trashed files and files in deleted folders never appear.
+        Gated by the `Search` feature flag (404 when off).
+      operationId: searchFiles
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The raw query text (trimmed, NFC-normalized, split into terms server-side).
+          schema: { type: string, minLength: 3, maxLength: 200 }
+      responses:
+        '200':
+          description: Up to 25 ranked results (strongest first) plus whether more matches exist.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponse' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.search.query_too_short
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # Search feature flag off
+
+  /files/{fileId}/move:
+    post:
+      tags: [files]
+      summary: Move a file to another folder (Sprint 10 US2)
+      description: >
+        Re-parents the file — identity, metadata, and audio are preserved. Rights (feature 017
+        clarified mapping): write on the source folder AND write on the destination (owners
+        bypass). Name collisions in the destination are refused, with ONE exception: when the
+        colliding shown-name is a link to this very file, the redundant link is removed atomically
+        and the move completes (`replacedLink: true`). Gated by the `FileOps` feature flag.
+      operationId: moveFile
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetFolderId]
+              properties:
+                targetFolderId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The moved file entry, flattened with the auto-replace marker.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/File' }
+                  - type: object
+                    required: [replacedLink]
+                    properties:
+                      replacedLink: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (source or destination write right missing)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found | catalog.folder.not_found (incl. invisible targets)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.duplicate_name (live file or link to a DIFFERENT root)
+
+  /files/{fileId}/links:
+    post:
+      tags: [files]
+      summary: Link a file into another folder (Sprint 10 US5; appearance resolves the root)
+      description: >
+        Creates a link appearance of the file in another folder (feature 017 FR-007). The link
+        resolves to the root file — reads through it always reflect the root (FR-008). Rights: read
+        on the source folder + write on the destination. Refused when the destination is the file's
+        own folder (`catalog.link.same_folder`), when the file is already linked there
+        (`catalog.link.duplicate`), or when the root's shown name collides with a live entry or
+        another link there (`catalog.file.duplicate_name`). Gated by the `FileOps` feature flag.
+      operationId: createFileLink
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [folderId]
+              properties:
+                folderId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The created link appearance.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write on destination)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found | catalog.folder.not_found
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.link.same_folder | catalog.link.duplicate | catalog.file.duplicate_name
+
+  /links/{linkId}:
+    delete:
+      tags: [files]
+      summary: Remove a link appearance (Sprint 10 US5)
+      description: >
+        Removes only that appearance; the root file and any other links are untouched (feature 017
+        FR-008). Requires the write right on the folder holding the link. Gated by the `FileOps`
+        feature flag.
+      operationId: removeFileLink
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: The link was removed. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.link.not_found
+
+  /files/{fileId}/copy:
+    post:
+      tags: [files]
+      summary: Copy a file into a folder (Sprint 10 US4; full or metadata-only)
+      description: >
+        Creates a new independent entry carrying the source's title, group, and category, reset to
+        the designated initial status and owned by the caller (feature 017 FR-005). `full`
+        duplicates the audio byte-for-byte; `metadataOnly` leaves it empty. Rights: read on the
+        source folder + write on the destination. A name collision is resolved automatically by the
+        documented rule — insert " (n)" before the final extension, first free n ≥ 2
+        ("News.wav" → "News (2).wav") — and the used name is in the response; exhaustion yields
+        409 catalog.media.name_exhausted. Gated by the `FileOps` feature flag.
+      operationId: copyFile
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetFolderId, mode]
+              properties:
+                targetFolderId: { type: string, format: uuid }
+                mode: { type: string, enum: [full, metadataOnly] }
+      responses:
+        '201':
+          description: The new copy (its `name` is the derived, collision-free name).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write on destination)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also denied source reads) | catalog.folder.not_found
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.media.name_exhausted
+
+  /files/{fileId}/restore:
+    post:
+      tags: [trash]
+      summary: Restore a trashed file to its original folder (Sprint 10 US3)
+      description: >
+        Un-deletes the file into its original folder with all metadata and audio intact (feature
+        017 FR-011). Requires the delete right on the original folder (owner always allowed).
+        Refused when the original folder is deleted (`catalog.file.restore_folder_deleted`) or its
+        unique name is now taken by a live file or a link's shown-name (`catalog.file.duplicate_name`).
+        Gated by the `FileOps` feature flag.
+      operationId: restoreFile
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The restored file entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (missing or not trashed)
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.restore_folder_deleted | catalog.file.duplicate_name
+
+  /trash:
+    get:
+      tags: [trash]
+      summary: List the trashed files the caller may see (Sprint 10 US3)
+      description: >
+        The soft-deleted files the actor holds the delete right for on their original folder
+        (owner always included), most recently trashed first. Gated by the `FileOps` feature flag.
+      operationId: listTrash
+      responses:
+        '200':
+          description: Trashed entries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TrashEntry' }
+        '401': { $ref: '#/components/responses/Problem' }
 
   /folders/{folderId}/access:
     parameters:
@@ -601,6 +1150,19 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    ExportResult:
+      type: object
+      description: Result of a watch-folder export (Sprint 12, feature 019 US2).
+      required: [exportedAs, format]
+      properties:
+        exportedAs:
+          type: string
+          description: The unique base name written to the drop-folder (media + XML share it).
+          example: ban-tin-sang-20260708T031530123Z
+        format:
+          type: string
+          enum: [bwf, pcm_wav]
+          description: The canonical media format actually written.
     LoginRequest:
       type: object
       required: [username, password]
@@ -679,17 +1241,26 @@ components:
       properties:
         folders:
           type: array
+          description: >
+            Live child folders in display order: alphabetical by name, ascending,
+            Vietnamese-aware ICU collation (locale vi), id as tiebreaker (feature 016 —
+            same rule as the files array).
           items: { $ref: '#/components/schemas/Folder' }
         files:
           type: array
+          description: >
+            Live entries of the folder, in display order: alphabetical by name, ascending,
+            using the Vietnamese-aware ICU collation (locale vi), id as tiebreaker — identical
+            in every client display mode (Sprint 9 clarified ordering).
           items: { $ref: '#/components/schemas/File' }
     File:
       type: object
       description: >
-        Catalog file entry (Sprint 8): metadata record only — media content arrives with import
-        (Sprint 9). Reference values are ids; resolve display names via /groups, /categories,
-        /statuses.
-      required: [id, folderId, name, ownerId, groupId, categoryId, statusId]
+        Catalog file entry (Sprint 8): descriptive metadata; since Sprint 9 it optionally carries
+        the imported audio's technical properties (media — null means an empty entry, e.g. a
+        named file reserved for recording). Reference values are ids; resolve display names via
+        /groups, /categories, /statuses.
+      required: [id, folderId, name, ownerId, groupId, categoryId, statusId, media]
       properties:
         id: { type: string, format: uuid }
         folderId: { type: string, format: uuid }
@@ -699,6 +1270,130 @@ components:
         groupId: { type: string, format: uuid }
         categoryId: { type: string, format: uuid }
         statusId: { type: string, format: uuid }
+        media:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/MediaInfo' }]
+        linkId:
+          type: string
+          format: uuid
+          nullable: true
+          description: >
+            Sprint 10 (feature 017): non-null ONLY in a folder listing, marking this row as a link
+            appearance — the field values are the ROOT file's and folderId is the root's home
+            folder. Null/absent on the root's own row and on single-entry responses.
+        description: { type: string, nullable: true, maxLength: 2000, description: Sprint 11 AM field. }
+        author: { type: string, nullable: true, maxLength: 200, description: Sprint 11 AM field (reporter/creator). }
+        editor: { type: string, nullable: true, maxLength: 200, description: Sprint 11 AM field. }
+        source: { type: string, nullable: true, maxLength: 200, description: Sprint 11 AM field (agency). }
+        languageId: { type: string, format: uuid, nullable: true, description: Sprint 11 — references /languages. }
+        airAt: { type: string, format: date-time, nullable: true, description: Sprint 11 — exact air moment (UTC on the wire; clients render local time). }
+        keywords:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: Sprint 11 — discrete keyword tags; unique per file (case-insensitive, NFC).
+    UpdateFileMetadataRequest:
+      type: object
+      description: >
+        The full editable AM field set (Sprint 11 US1) — a whole-form save; omitted/null optional
+        fields clear the value. The unique name and the owner are never edited here; the status
+        has its own operation.
+      required: [groupId, categoryId]
+      properties:
+        title: { type: string, maxLength: 255, nullable: true }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        description: { type: string, maxLength: 2000, nullable: true }
+        author: { type: string, maxLength: 200, nullable: true }
+        editor: { type: string, maxLength: 200, nullable: true }
+        source: { type: string, maxLength: 200, nullable: true }
+        languageId: { type: string, format: uuid, nullable: true }
+        airAt: { type: string, format: date-time, nullable: true }
+        keywords:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: Duplicates on the normalized key (case-insensitive, NFC) are rejected.
+    Language:
+      type: object
+      description: A language from the fixed seeded pick-list (Sprint 11; vi, en — not user-manageable).
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, enum: [vi, en] }
+        name: { type: string }
+    FileHistoryEntry:
+      type: object
+      description: >
+        One immutable recorded change of a file (Sprint 11 US3), never user-editable or
+        user-deletable. `detail` is kind-specific — metadataEdited: { changes: [{ field,
+        previous, new }] } (keyword diffs as string arrays); statusChanged: { previousStatusId,
+        newStatusId }; renamed: { previous, new }; moved: { fromFolderId, toFolderId,
+        fromFolderName, toFolderName } (names are snapshots at move time); created: {} or
+        { copiedFromFileId }; trashed/restored: {}.
+      required: [id, kind, actorId, actorName, occurredAt, detail]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [created, metadataEdited, statusChanged, renamed, moved, trashed, restored]
+        actorId: { type: string, format: uuid }
+        actorName: { type: string }
+        occurredAt: { type: string, format: date-time }
+        detail: { type: object, additionalProperties: true }
+    FileLink:
+      type: object
+      description: A link appearance of a root file in another folder (Sprint 10 US5).
+      required: [id, fileId, folderId]
+      properties:
+        id: { type: string, format: uuid }
+        fileId: { type: string, format: uuid, description: The root file the link resolves to. }
+        folderId: { type: string, format: uuid, description: The folder the link appears in. }
+    TrashEntry:
+      type: object
+      description: One trashed file under the Trash node (Sprint 10 US3), most recently trashed first.
+      required: [fileId, name, originalFolderId, originalFolderName, deletedAt, hasMedia]
+      properties:
+        fileId: { type: string, format: uuid }
+        name: { type: string }
+        title: { type: string, nullable: true }
+        originalFolderId: { type: string, format: uuid }
+        originalFolderName: { type: string }
+        deletedAt: { type: string, format: date-time }
+        hasMedia: { type: boolean }
+    SearchResult:
+      type: object
+      description: One quick-search match (Sprint 13). `title` is withheld (null) for a folder the caller may browse but not read.
+      required: [fileId, folderId, name, folderPath]
+      properties:
+        fileId: { type: string, format: uuid }
+        folderId: { type: string, format: uuid, description: Containing folder — activating the result selects it and reveals the file. }
+        name: { type: string, description: Always present (visible at browse level). }
+        title: { type: string, nullable: true, description: Present only with the read right on the folder. }
+        folderPath: { type: string, description: Human-readable containing-folder label for the result row. }
+    SearchResponse:
+      type: object
+      description: The quick-search response (Sprint 13) — up to 25 ranked results and whether more matched.
+      required: [results, hasMore]
+      properties:
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/SearchResult' }
+        hasMore: { type: boolean, description: True when more than 25 files matched; the client shows a "refine your search" hint. }
+    MediaInfo:
+      type: object
+      description: >
+        Technical properties read from the audio content at import (Sprint 9). The stored media
+        is the original, unaltered source; bitDepth applies to pcm_wav/bwf only, bitRateKbps to
+        mpeg1_layer2 only.
+      required: [format, durationMs, sampleRateHz, channels, sizeBytes, sourceFileName]
+      properties:
+        format: { type: string, enum: [pcm_wav, bwf, mpeg1_layer2] }
+        durationMs: { type: integer, format: int64, minimum: 1 }
+        sampleRateHz: { type: integer, minimum: 1 }
+        channels: { type: integer, minimum: 1 }
+        bitDepth: { type: integer, nullable: true, description: PCM/BWF only. }
+        bitRateKbps: { type: integer, nullable: true, description: MPEG-1 Layer II only. }
+        sizeBytes: { type: integer, format: int64, minimum: 1, description: At most 2 GiB (2147483648). }
+        sourceFileName: { type: string, maxLength: 255, description: Original OS file name as dropped. }
     CreateFileEntryRequest:
       type: object
       required: [name]
@@ -762,12 +1457,15 @@ components:
         name: { type: string, minLength: 1, maxLength: 255 }
     Status:
       type: object
-      description: Fixed, system-defined lifecycle value (transitions arrive with the Sprint 11 state machine).
-      required: [id, code, isInitial]
+      description: >
+        Fixed, system-defined lifecycle value. Sprint 11: manual transitions are free-form
+        (clarified — no transition order); a protected status (OnAir) blocks trashing.
+      required: [id, code, isInitial, isProtected]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, enum: [New, Ready, OnAir, Archived] }
         isInitial: { type: boolean }
+        isProtected: { type: boolean, description: Files carrying this status cannot be trashed (Sprint 11 FR-006). }
     WorkspaceSummary:
       type: object
       required: [id, name, isDefault, updatedAt]
@@ -827,10 +1525,15 @@ components:
         Per-user last-active pointer. activeWorkspaceId null + activeIsBuiltin false means unset
         (the client walks the fallback chain: designated default, else built-in default);
         null + true means the user explicitly chose the built-in default workspace.
+        Since Sprint 9 it also carries the browser display-mode preference (null = client
+        default, detail). PUT replaces the whole state — clients read-modify-write.
       required: [activeWorkspaceId, activeIsBuiltin]
       properties:
         activeWorkspaceId: { type: [string, 'null'], format: uuid }
         activeIsBuiltin: { type: boolean }
+        browserDisplayMode:
+          type: [string, 'null']
+          enum: [detail, mosaic, snippet, null]
     Problem:
       type: object
       description: >

@@ -4,6 +4,9 @@
 import type { FunctionComponent } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { PanelPlaceholder } from '@components/shell/PanelPlaceholder';
+import { BrowserPanel } from '@features/catalog/browser/BrowserPanel';
+import { FolderTreeDockPanel } from '@features/catalog/FolderTreeDockPanel';
+import { InfoDockPanel } from '@features/catalog/info/InfoDockPanel';
 import { EditorPanel } from './EditorPanel';
 import type { PanelId } from './types';
 
@@ -20,14 +23,17 @@ export type DockPanelParams = {
 };
 
 /**
- * The single Dockview panel renderer (FR-005). The always-on center `editor` panel renders the reused
- * mock (`EditorPanel`, itself flag-gated, FR-015); every other registered panel renders the shared
- * `PanelPlaceholder` body carrying its registry title. Existing bodies are reused as-is — no content
- * rewrite. (Each registered panel is its own Dockview panel, so the S2 combined `SideNav`/
- * `InspectorTabs` mocks are superseded by per-panel placeholders in the docked shell.)
+ * The single Dockview panel renderer (FR-005). The center `editor` panel renders the reused mock
+ * (`EditorPanel`, itself flag-gated, FR-015); `browser` renders the File browser (Sprint 9, spec
+ * 015) and `folderTree` the tree-only dock composition with inline file leaves (spec 016 — the
+ * standalone Folders page keeps the tree + contents `FolderTreePanel`); every other registered
+ * panel renders the shared `PanelPlaceholder` body carrying its registry title.
  */
 function DockPanelBody({ params }: IDockviewPanelProps<DockPanelParams>) {
   if (params.panelId === 'editor') return <EditorPanel />;
+  if (params.panelId === 'browser') return <BrowserPanel />;
+  if (params.panelId === 'folderTree') return <FolderTreeDockPanel />;
+  if (params.panelId === 'info') return <InfoDockPanel />; // Sprint 11 — AM form (self-gating)
   return <PanelPlaceholder titleKey={params.titleKey} className="min-h-0 flex-1" />;
 }
 

@@ -21,3 +21,13 @@ public readonly record struct StatusId(Guid Value)
 {
     public static StatusId New() => new(Guid.NewGuid());
 }
+
+public readonly record struct LinkId(Guid Value)
+{
+    public static LinkId New() => new(Guid.NewGuid());
+}
+
+public readonly record struct LanguageId(Guid Value)
+{
+    public static LanguageId New() => new(Guid.NewGuid());
+}

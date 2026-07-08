@@ -27,4 +27,8 @@ public interface IReferenceDataReader
 
     /// <summary>The full fixed status set (FR-009) — listable, never user-manageable this sprint.</summary>
     Task<IReadOnlyList<Status>> ListStatusesAsync(CancellationToken ct);
+
+    /// <summary>One status with its full definition (incl. <c>IsProtected</c>, feature 018
+    /// FR-005/FR-006); null when the id does not resolve.</summary>
+    Task<Status?> GetStatusAsync(StatusId id, CancellationToken ct);
 }

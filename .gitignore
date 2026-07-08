@@ -31,3 +31,6 @@ test-results/
 Thumbs.db
 *.swp
 *.tmp
+
+# ---- Runtime data (media store + watch-folder exports; not source) ----
+/src/AudioMam.Api/data/

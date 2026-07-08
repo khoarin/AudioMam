@@ -46,6 +46,18 @@
   "language": { "label": "Ngôn ngữ", "en": "Tiếng Anh", "vi": "Tiếng Việt" },
   "catalog": {
     "title": "Thư mục",
+    "search": {
+      "placeholder": "Tìm file…",
+      "inputLabel": "Tìm kiếm tệp",
+      "title": "Tìm kiếm tệp",
+      "description": "Tìm tệp trên tất cả thư mục theo tên, tiêu đề hoặc siêu dữ liệu.",
+      "clear": "Xóa tìm kiếm",
+      "resultsLabel": "Kết quả tìm kiếm",
+      "minLengthHint": "Nhập ít nhất {{count}} ký tự để tìm kiếm.",
+      "loading": "Đang tìm…",
+      "noResults": "Không có tệp nào khớp.",
+      "moreResults": "Còn nhiều kết quả khác — hãy thu hẹp tìm kiếm."
+    },
     "newRootFolder": "Thư mục mới",
     "newSubfolder": "Thư mục con mới",
     "rename": "Đổi tên",
@@ -72,7 +84,234 @@
     "loading": "Đang tải…",
     "created": "Đã tạo thư mục.",
     "renamed": "Đã đổi tên thư mục.",
-    "deleted": "Đã xóa thư mục."
+    "deleted": "Đã xóa thư mục.",
+    "info": {
+      "formLabel": "Siêu dữ liệu tệp (biểu mẫu AM)",
+      "empty": "Chọn một tệp để xem siêu dữ liệu.",
+      "save": "Lưu",
+      "saved": "Đã lưu siêu dữ liệu.",
+      "fields": {
+        "name": "Tên",
+        "title": "Tiêu đề",
+        "description": "Mô tả",
+        "author": "Tác giả",
+        "editor": "Biên tập viên",
+        "source": "Nguồn",
+        "group": "Nhóm",
+        "category": "Danh mục",
+        "language": "Ngôn ngữ",
+        "languageNone": "—",
+        "airAt": "Ngày giờ phát sóng",
+        "keywords": "Từ khóa",
+        "status": "Trạng thái"
+      },
+      "keywords": {
+        "inputLabel": "Từ khóa",
+        "placeholder": "Thêm từ khóa…",
+        "add": "Thêm",
+        "duplicate": "\"{{term}}\" đã có trong danh sách.",
+        "listLabel": "Từ khóa",
+        "remove": "Xóa {{term}}"
+      },
+      "technical": {
+        "heading": "Kỹ thuật",
+        "format": "Định dạng",
+        "duration": "Thời lượng",
+        "sampleRate": "Tần số lấy mẫu",
+        "channels": "Số kênh",
+        "empty": "Chưa có âm thanh."
+      },
+      "validation": {
+        "maxLength": "Tối đa {{max}} ký tự."
+      },
+      "statusChanged": "Đã đổi trạng thái."
+    },
+    "status": {
+      "New": "Mới",
+      "Ready": "Sẵn sàng",
+      "OnAir": "Đang phát sóng",
+      "Archived": "Lưu trữ"
+    },
+    "browser": {
+      "toolbar": "Thanh công cụ trình duyệt tệp",
+      "modes": "Chế độ hiển thị",
+      "mode": { "detail": "Chi tiết", "mosaic": "Lưới", "snippet": "Tóm tắt" },
+      "refresh": "Làm mới",
+      "files": "Tệp",
+      "noFolderSelected": "Chưa chọn thư mục.",
+      "emptyFolder": "Thư mục trống.",
+      "emptyFile": "Tệp rỗng",
+      "columns": {
+        "name": "Tên",
+        "title": "Tiêu đề",
+        "duration": "Thời lượng",
+        "format": "Định dạng",
+        "status": "Trạng thái",
+        "category": "Thể loại",
+        "owner": "Chủ sở hữu"
+      },
+      "format": {
+        "pcm_wav": "WAV (PCM)",
+        "bwf": "BWF",
+        "mpeg1_layer2": "MPEG-1 Layer II"
+      },
+      "import": {
+        "dropHere": "Kéo thả tệp vào đây để nhập",
+        "pickFiles": "Nhập tệp…",
+        "foldersNotSupported": "Không hỗ trợ thư mục — chỉ thả tệp.",
+        "tooManyFiles": "Tối đa 20 tệp mỗi lần thả.",
+        "uploads": "Đang tải lên",
+        "queued": "Đang chờ",
+        "imported": "Đã nhập",
+        "importedAs": "Đã nhập dưới tên \"{{name}}\"",
+        "progressOf": "Tiến trình tải lên của {{name}}",
+        "retryOf": "Thử lại {{name}}",
+        "dismissOf": "Bỏ qua {{name}}"
+      },
+      "preview": {
+        "bar": "Nghe thử",
+        "pause": "Tạm dừng",
+        "resume": "Phát",
+        "stop": "Dừng",
+        "noAudio": "Chưa có âm thanh",
+        "playFile": "Nghe thử {{name}}",
+        "stopFile": "Dừng nghe thử {{name}}"
+      },
+      "newFile": {
+        "action": "Tệp mới",
+        "title": "Tạo tệp rỗng",
+        "description": "Đặt trước một tệp có tên để ghi âm sau.",
+        "nameLabel": "Tên",
+        "titleLabel": "Tiêu đề (tùy chọn)",
+        "create": "Tạo",
+        "cancel": "Hủy",
+        "created": "Đã tạo tệp rỗng.",
+        "nameRequired": "Nhập tên tệp hợp lệ.",
+        "nameTooLong": "Tên không được vượt quá 255 ký tự."
+      },
+      "actions": {
+        "menuFor": "Thao tác với {{name}}",
+        "rename": "Đổi tên…",
+        "move": "Chuyển tới…",
+        "copy": "Sao chép tới…",
+        "link": "Liên kết tới…",
+        "removeLink": "Gỡ liên kết",
+        "changeStatus": "Đổi trạng thái",
+        "history": "Lịch sử",
+        "download": "Tải xuống",
+        "export": "Xuất tới thư mục theo dõi",
+        "delete": "Xóa"
+      },
+      "export": {
+        "done": "Đã xuất thành \"{{name}}\"."
+      },
+      "openMode": {
+        "trigger": "Mở",
+        "metadata": "Siêu dữ liệu",
+        "preview": "Nghe thử",
+        "production": {
+          "label": "Sản xuất",
+          "title": "Sản xuất — \"{{name}}\"",
+          "body": "Trình biên tập đa rãnh sẽ có ở giai đoạn sau. Đây tạm thời là màn hình giữ chỗ."
+        },
+        "onair": {
+          "label": "Phát sóng",
+          "title": "Phát sóng — \"{{name}}\"",
+          "body": "Chức năng phát sóng sẽ có ở giai đoạn sau. Đây tạm thời là màn hình giữ chỗ."
+        }
+      },
+      "history": {
+        "title": "Lịch sử",
+        "description": "Mọi thay đổi của \"{{name}}\", mới nhất trước.",
+        "empty": "Chưa có lịch sử.",
+        "emptyValue": "(trống)",
+        "fieldChange": "{{field}}: {{previous}} → {{new}}",
+        "kind": {
+          "created": "Đã tạo",
+          "copied": "Được tạo từ bản sao",
+          "metadataEdited": "Đã sửa siêu dữ liệu",
+          "statusChanged": "Đã đổi trạng thái",
+          "renamed": "Đã đổi tên \"{{previous}}\" thành \"{{new}}\"",
+          "moved": "Đã chuyển từ \"{{from}}\" sang \"{{to}}\"",
+          "trashed": "Đã chuyển vào thùng rác",
+          "restored": "Đã khôi phục từ thùng rác"
+        }
+      },
+      "statusChange": {
+        "title": "Đổi trạng thái",
+        "description": "Đặt trạng thái vòng đời của \"{{name}}\".",
+        "apply": "Áp dụng",
+        "cancel": "Hủy",
+        "changed": "Đã đổi trạng thái."
+      },
+      "link": {
+        "badge": "Liên kết",
+        "removed": "Đã gỡ liên kết."
+      },
+      "linkFile": {
+        "title": "Liên kết vào thư mục",
+        "description": "Tệp cũng sẽ xuất hiện trong thư mục đã chọn. Cả hai trỏ tới cùng một tệp.",
+        "confirm": "Liên kết",
+        "linked": "Đã liên kết tệp."
+      },
+      "moveFile": {
+        "title": "Chuyển tới thư mục",
+        "description": "Chọn thư mục đích. Các tệp đã chọn sẽ chuyển cùng nhau.",
+        "confirm": "Chuyển",
+        "moved": "Đã chuyển tệp.",
+        "outcomeTitle": "Kết quả chuyển"
+      },
+      "copyFile": {
+        "title": "Sao chép tới thư mục",
+        "description": "Chọn thư mục đích và nội dung cần sao chép.",
+        "confirm": "Sao chép",
+        "copied": "Đã sao chép thành \"{{name}}\".",
+        "modeLabel": "Sao chép gì",
+        "mode": {
+          "full": "Siêu dữ liệu và âm thanh",
+          "metadataOnly": "Chỉ siêu dữ liệu (tệp rỗng)"
+        }
+      },
+      "deleteFile": {
+        "title": "Chuyển vào thùng rác?",
+        "description_one": "Tệp sẽ được chuyển vào thùng rác. Bạn có thể khôi phục sau.",
+        "description_other": "{{count}} tệp sẽ được chuyển vào thùng rác. Bạn có thể khôi phục sau.",
+        "confirm": "Xóa",
+        "cancel": "Hủy",
+        "deleted": "Đã chuyển vào thùng rác.",
+        "outcomeTitle": "Kết quả xóa"
+      },
+      "trash": {
+        "node": "Thùng rác",
+        "label": "Tệp trong thùng rác",
+        "empty": "Thùng rác trống.",
+        "restore": "Khôi phục",
+        "restoreOf": "Khôi phục {{name}}",
+        "origin": "Từ \"{{folder}}\""
+      },
+      "picker": {
+        "expand": "Mở rộng {{name}}",
+        "collapse": "Thu gọn {{name}}",
+        "loading": "Đang tải…",
+        "empty": "Chưa có thư mục.",
+        "cancel": "Hủy"
+      },
+      "outcome": {
+        "description": "Kết quả cho từng tệp trong lựa chọn.",
+        "done": "Hoàn tất",
+        "close": "Đóng"
+      },
+      "renameFile": {
+        "title": "Đổi tên tệp",
+        "description": "Đổi tên tệp ở mọi nơi nó xuất hiện. Tiêu đề được sửa trong bảng Thông tin.",
+        "nameLabel": "Tên mới",
+        "confirm": "Đổi tên",
+        "cancel": "Hủy",
+        "renamed": "Đã đổi tên tệp.",
+        "nameRequired": "Nhập tên tệp hợp lệ.",
+        "nameTooLong": "Tên không được vượt quá 255 ký tự."
+      }
+    }
   },
   "editor": {
     "appLabel": "Trình biên tập AudioMam",
@@ -240,6 +479,7 @@
       "folderTree": "Thư mục",
       "search": "Tìm kiếm",
       "clipbin": "Clipbin",
+      "browser": "Trình duyệt tệp",
       "editor": "Trình biên tập",
       "effects": "Hiệu ứng",
       "info": "Thông tin",
@@ -340,7 +580,35 @@
       "not_found": "Thư mục này không còn tồn tại.",
       "access_denied": "Bạn không có quyền thực hiện thao tác này.",
       "unavailable": "Hiện không thể truy cập thư mục. Vui lòng thử lại.",
-      "name_required": "Vui lòng nhập tên thư mục."
+      "name_required": "Vui lòng nhập tên thư mục.",
+      "file_duplicate_name": "Đã có tệp trùng tên trong thư mục này.",
+      "file_invalid_name": "Nhập tên tệp hợp lệ.",
+      "file_not_found": "Tệp không còn tồn tại.",
+      "file_linked": "Tệp này đang được liên kết vào thư mục khác. Hãy gỡ liên kết trước khi xóa.",
+      "restore_folder_deleted": "Thư mục gốc đã bị xóa nên không thể khôi phục tệp này.",
+      "name_exhausted": "Không tìm được tên trống cho bản sao.",
+      "link_duplicate": "Tệp này đã được liên kết vào thư mục đó.",
+      "link_same_folder": "Tệp đã nằm trong thư mục đó.",
+      "link_not_found": "Liên kết không còn tồn tại.",
+      "folder_contains_linked_files": "Thư mục này chứa tệp được liên kết ở nơi khác. Hãy gỡ các liên kết đó trước.",
+      "invalid_metadata": "Một trường siêu dữ liệu không hợp lệ — kiểm tra giới hạn của trường.",
+      "file_trashed": "Tệp đang ở thùng rác. Hãy khôi phục trước khi chỉnh sửa.",
+      "reference_unknown": "Một giá trị tham chiếu (nhóm, danh mục hoặc ngôn ngữ) không còn tồn tại.",
+      "status_protected": "Tệp đang phát sóng (trạng thái được bảo vệ) nên không thể xóa.",
+      "search_query_too_short": "Hãy nhập thêm để tìm kiếm."
+    },
+    "media": {
+      "unsupported_format": "Định dạng không được hỗ trợ — chỉ nhập được WAV (PCM), BWF và MPEG-1 Layer II.",
+      "corrupt_content": "Nội dung âm thanh bị hỏng hoặc bị cắt.",
+      "too_large": "Tệp vượt quá giới hạn tải lên 2 GiB.",
+      "invalid_request": "Yêu cầu tải lên không hợp lệ.",
+      "name_exhausted": "Không tạo được tên duy nhất cho tệp này.",
+      "no_media": "Tệp này chưa có âm thanh.",
+      "network": "Tải lên bị gián đoạn — kiểm tra kết nối và thử lại."
+    },
+    "delivery": {
+      "transcode_failed": "Không thể chuyển đổi âm thanh để xuất/tải xuống.",
+      "sink_unavailable": "Không truy cập được đích xuất. Kiểm tra thư mục theo dõi rồi thử lại."
     },
     "server": { "unexpected_error": "Đã xảy ra lỗi không mong muốn." }
   }

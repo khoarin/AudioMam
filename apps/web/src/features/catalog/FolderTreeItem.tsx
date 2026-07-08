@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu';
 import { useFolderContents } from './api';
+import { FileTreeLeaf } from './FileTreeLeaf';
 import { useTreeContext } from './treeContext';
 
 interface FolderTreeItemProps {
@@ -20,15 +21,27 @@ interface FolderTreeItemProps {
 }
 
 /** One folder node: a chevron toggle, the folder name (click to open), and an actions menu. Its
- *  children are lazily fetched only while the node is expanded (FR-002, §V). */
+ *  children are lazily fetched only while the node is expanded (FR-002, §V). With the tree's
+ *  `showFiles` option, the folder's files render after its subfolders as display-only leaves
+ *  (feature 016 US2) — same query, so no extra requests and browser-panel cache coherence. */
 export function FolderTreeItem({ folder, level, parentId }: Readonly<FolderTreeItemProps>) {
   const { t } = useTranslation();
-  const { expandedIds, selectedId, focusedId, toggleExpanded, select, onCreateChild, onRename, onDelete } =
-    useTreeContext();
+  const {
+    expandedIds,
+    selectedId,
+    focusedId,
+    showFiles,
+    toggleExpanded,
+    select,
+    onCreateChild,
+    onRename,
+    onDelete,
+  } = useTreeContext();
 
   const expanded = expandedIds.has(folder.id);
   const contents = useFolderContents(folder.id, { enabled: expanded });
   const children = contents.data?.folders ?? [];
+  const files = showFiles ? (contents.data?.files ?? []) : [];
 
   // Enter/Space opens the folder; arrow/Home/End bubble to the tree's roving-focus handler.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -43,6 +56,7 @@ export function FolderTreeItem({ folder, level, parentId }: Readonly<FolderTreeI
       <div
         role="treeitem"
         data-id={folder.id}
+        data-name={folder.name}
         data-parent={parentId ?? undefined}
         data-haschildren="true"
         aria-level={level}
@@ -105,6 +119,9 @@ export function FolderTreeItem({ folder, level, parentId }: Readonly<FolderTreeI
         <ul role="group">
           {children.map((child) => (
             <FolderTreeItem key={child.id} folder={child} level={level + 1} parentId={folder.id} />
+          ))}
+          {files.map((file) => (
+            <FileTreeLeaf key={file.id} file={file} level={level + 1} parentId={folder.id} />
           ))}
         </ul>
       )}

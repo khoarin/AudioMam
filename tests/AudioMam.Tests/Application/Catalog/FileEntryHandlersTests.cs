@@ -44,7 +44,10 @@ public class FileEntryHandlersTests
             .Returns(FolderAccessPolicy.FullRights);
     }
 
-    private CreateFileEntryHandler CreateHandler() => new(_folders, _files, _references, _access, _uow);
+    private readonly IFileHistoryRepository _history = Substitute.For<IFileHistoryRepository>();
+
+    private CreateFileEntryHandler CreateHandler()
+        => new(_folders, _files, _references, _access, _history, _uow, TimeProvider.System);
 
     private CreateFileEntryCommand Command(
         string name = "Take 1", Guid? group = null, Guid? category = null, Guid? status = null)
@@ -91,7 +94,7 @@ public class FileEntryHandlersTests
     [Fact]
     public async Task Create_duplicate_name_in_folder_conflicts()
     {
-        _files.ExistsWithNameAsync(_folder.Id, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _files.ExistsShownNameAsync(_folder.Id, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
 
         await FluentActions.Awaiting(() => CreateHandler().ExecuteAsync(Command(), CancellationToken.None))
             .Should().ThrowAsync<DuplicateFileNameException>();

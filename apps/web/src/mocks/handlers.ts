@@ -1,5 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import type { Workspace, WorkspaceSnapshotEnvelope, WorkspaceUiState } from '@lib/apiClient';
+import type {
+  FileEntry,
+  Workspace,
+  WorkspaceSnapshotEnvelope,
+  WorkspaceUiState,
+} from '@lib/apiClient';
 
 const base = 'http://localhost/api';
 
@@ -7,8 +12,14 @@ const base = 'http://localhost/api';
 
 const WORKSPACE_LIMIT = 50;
 
+const defaultUiState = (): WorkspaceUiState => ({
+  activeWorkspaceId: null,
+  activeIsBuiltin: false,
+  browserDisplayMode: null,
+});
+
 let workspaceRows: Workspace[] = [];
-let workspaceUiState: WorkspaceUiState = { activeWorkspaceId: null, activeIsBuiltin: false };
+let workspaceUiState: WorkspaceUiState = defaultUiState();
 let workspaceSeq = 0;
 
 /** Reset (and optionally seed) the in-memory workspace mock between tests. */
@@ -17,7 +28,7 @@ export function resetWorkspaceMocks(seed?: {
   uiState?: WorkspaceUiState;
 }): void {
   workspaceRows = seed?.workspaces ? [...seed.workspaces] : [];
-  workspaceUiState = seed?.uiState ?? { activeWorkspaceId: null, activeIsBuiltin: false };
+  workspaceUiState = seed?.uiState ?? defaultUiState();
   workspaceSeq = workspaceRows.length;
 }
 
@@ -73,7 +84,12 @@ const workspaceHandlers = [
     if (body.activeWorkspaceId && !workspaceRows.some((w) => w.id === body.activeWorkspaceId)) {
       return workspaceProblem(404, 'workspaces.not_found');
     }
-    workspaceUiState = body;
+    // PUT replaces the WHOLE state — an omitted browserDisplayMode resets to the default (null).
+    workspaceUiState = {
+      activeWorkspaceId: body.activeWorkspaceId,
+      activeIsBuiltin: body.activeIsBuiltin,
+      browserDisplayMode: body.browserDisplayMode ?? null,
+    };
     return new HttpResponse(null, { status: 204 });
   }),
   http.get(`${base}/workspaces/:id`, ({ params }) => {
@@ -115,6 +131,63 @@ const workspaceHandlers = [
   }),
 ];
 
+/** File entries (with and without media) served for a browsed folder — already server-sorted. */
+function browserFileFixtures(folderId: string): FileEntry[] {
+  return [
+    {
+      id: 'file-1',
+      folderId,
+      name: 'Bản tin sáng.wav',
+      title: 'Bản tin sáng',
+      ownerId: 'u1',
+      groupId: 'g1',
+      categoryId: 'cat-news',
+      statusId: 'st-draft',
+      media: {
+        format: 'pcm_wav',
+        durationMs: 83_000,
+        sampleRateHz: 48_000,
+        channels: 2,
+        bitDepth: 16,
+        bitRateKbps: null,
+        sizeBytes: 15_936_000,
+        sourceFileName: 'ban-tin-sang.wav',
+      },
+    },
+    {
+      id: 'file-2',
+      folderId,
+      name: 'Đưa cơm cho mẹ đi cày.mp2',
+      title: null,
+      ownerId: 'u1',
+      groupId: 'g1',
+      categoryId: 'cat-music',
+      statusId: 'st-approved',
+      media: {
+        format: 'mpeg1_layer2',
+        durationMs: 245_000,
+        sampleRateHz: 48_000,
+        channels: 2,
+        bitDepth: null,
+        bitRateKbps: 256,
+        sizeBytes: 7_840_000,
+        sourceFileName: 'dua-com-cho-me-di-cay.mp2',
+      },
+    },
+    {
+      id: 'file-3',
+      folderId,
+      name: 'Phóng sự chưa thu.wav',
+      title: null,
+      ownerId: 'u2',
+      groupId: 'g2',
+      categoryId: 'cat-news',
+      statusId: 'st-draft',
+      media: null, // placeholder entry — no imported audio yet
+    },
+  ];
+}
+
 /** Network-boundary mocks mirroring the OpenAPI contract (docs/api). */
 export const handlers = [
   http.post(`${base}/auth/login`, async ({ request }) => {
@@ -146,7 +219,61 @@ export const handlers = [
       { name: 'Editor', enabled: false },
       { name: 'ToolbarCustomization', enabled: false },
       { name: 'Workspaces', enabled: true },
+      { name: 'FileOps', enabled: true },
+      { name: 'Metadata', enabled: true },
+      { name: 'Delivery', enabled: true },
+      { name: 'Search', enabled: true },
     ]),
+  ),
+
+  // --- Sprint 13 (feature 021): quick full-text search. Default empty; tests override per scenario. ---
+  http.get(`${base}/search`, () => HttpResponse.json({ results: [], hasMore: false })),
+
+  // --- Sprint 11 (feature 018): AM form reference pick-lists. Tests override per scenario. ---
+  http.get(`${base}/languages`, () =>
+    HttpResponse.json([
+      { id: '44444444-4444-4444-4444-444444444402', code: 'en', name: 'English' },
+      { id: '44444444-4444-4444-4444-444444444401', code: 'vi', name: 'Tiếng Việt' },
+    ]),
+  ),
+  http.get(`${base}/categories`, () =>
+    HttpResponse.json([
+      {
+        id: '22222222-2222-2222-2222-222222222222',
+        name: 'Uncategorized',
+        isSystem: true,
+        children: [],
+      },
+      { id: 'cat-news', name: 'Thời sự', isSystem: false, children: [] },
+    ]),
+  ),
+  http.get(`${base}/groups`, () =>
+    HttpResponse.json([
+      { id: '11111111-1111-1111-1111-111111111111', name: 'Default', memberIds: ['u1'] },
+    ]),
+  ),
+  http.get(`${base}/statuses`, () =>
+    HttpResponse.json([
+      { id: 'status-archived', code: 'Archived', isInitial: false, isProtected: false },
+      { id: 'status-new', code: 'New', isInitial: true, isProtected: false },
+      { id: 'status-onair', code: 'OnAir', isInitial: false, isProtected: true },
+      { id: 'status-ready', code: 'Ready', isInitial: false, isProtected: false },
+    ]),
+  ),
+
+  // --- Sprint 12 (feature 019): MP3 download & watch-folder export. Tests override per scenario. ---
+  http.get(`${base}/files/:id/download`, () =>
+    // Original bytes, served unaltered (BWF/PCM → audio/wav; MPEG-1 Layer II → audio/mpeg).
+    new HttpResponse(new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/wav' }), {
+      status: 200,
+      headers: {
+        'Content-Type': 'audio/wav',
+        'Content-Disposition': "attachment; filename*=UTF-8''download.wav",
+      },
+    }),
+  ),
+  http.post(`${base}/files/:id/export`, () =>
+    HttpResponse.json({ exportedAs: 'ban-tin-20260708T031530123Z', format: 'bwf' }),
   ),
 
   // --- Catalog folder tree (Sprint 3). A tiny in-memory tree; tests override per scenario. ---
@@ -161,7 +288,12 @@ export const handlers = [
       params.id === 'root-1'
         ? [{ id: 'child-1', name: 'Sports', parentId: 'root-1', ownerId: 'u1', isPersonal: false }]
         : [];
-    return HttpResponse.json({ folders: children, files: [] });
+    // Sprint 9: 'child-1' serves file entries with and without media, in server-sorted
+    // (Vietnamese-aware) order — the client renders them exactly as received.
+    return HttpResponse.json({
+      folders: children,
+      files: params.id === 'child-1' ? browserFileFixtures(params.id) : [],
+    });
   }),
   http.post(`${base}/folders`, async ({ request }) => {
     const body = (await request.json()) as { name: string; parentId?: string | null };

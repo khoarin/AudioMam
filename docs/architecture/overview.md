@@ -316,11 +316,176 @@ including the SC-004 allow/deny matrix probed via seeded foreign ownership), per
 (`CatalogPerformanceTests`: 100-item browse < 2 s @ ~10k files; 10 concurrent users), and
 `CatalogFlagOffTests` (whole surface hidden when the `Catalog` flag is off).
 
+## File browser, import, preview & format reading (Sprint 9 / `015`)
+
+Makes content visible and gets real audio into the system: the **Browser panel** (three display
+modes), **drag-drop import** with content-based format reading (PCM WAV / BWF / MPEG-1 Layer II),
+**preview streaming/playback** of the stored originals, and **named empty files** (the S19
+recording destinations). Schema ships as `V5__file_media.sql` (`catalog.file_media` + the
+`catalog.vietnamese` ICU collation + `shell.workspace_ui_state.browser_display_mode`). New
+`Media` feature flag gates the import/streaming surface and its UI affordances; read-only
+browsing and empty-file creation ride the accepted `Catalog` flag.
+
+| Concern | Implementation |
+| --- | --- |
+| Media model | `FileEntry` gains an immutable optional `MediaInfo` (`MediaFormat` closed set `pcm_wav`/`bwf`/`mpeg1_layer2`; duration/rate/channels; bit depth XOR bit rate by format; ≤ 2 GiB; source name verbatim), set only by `FileEntry.CreateImported`. `catalog.file_media` is 1:0..1 with `catalog.files` — no row = "empty" entry. |
+| Media storage | `IMediaStore` port → `Infrastructure/Media/FileSystemMediaStore`: uploads stream to `{root}/tmp` with the byte limit enforced while copying, then an **atomic move** to `{root}/{2-hex}/{id}.bin`; original bytes only (no transcode/proxy — Principle IV); startup sweep clears staging older than 24 h; blob promotes **before** the DB commit with a compensating delete if the commit fails, so committed rows always have a blob. Root/limits from `Media:*` configuration (resolved at DI time so test/host overrides apply). |
+| Format reading | `IAudioFormatReader` → hand-written `RiffWaveFormatReader` (fmt/data/bext walk; extensible-PCM accepted, other codecs unsupported; truncated data ⇒ corrupt; `bext` presence ⇒ BWF, its Description becomes the default title) and `Mpeg1Layer2FormatReader` (frame-sync scan + header tables + second-frame verification; CBR duration; MPEG family but wrong flavor ⇒ unsupported). Content decides — extensions are never consulted. |
+| Import | `POST /api/folders/{id}/files/import` (multipart, ONE file per request, streamed via `MultipartReader` — no buffering; per-endpoint body limit 2 GiB + slack). `ImportFileHandler`: write-right check → stage → parse → Sprint 8 defaults + bext title → **auto-uniquified name** ("x (2)" — pre-check + retry on the unique index; savepoint-protected `AddAsync` keeps the transaction alive; bounded at 100) → file row + media row + blob, atomically. Errors: `catalog.media.unsupported_format` / `.corrupt_content` (400), `.too_large` (413), `.name_exhausted` (400); no partial state on any path. The ≤ 20-files-per-drop limit is client-enforced (the server sees one file per request). |
+| Preview streaming | `GET /api/files/{id}/media` — Range-capable (`Results.Stream`, 200/206/416), `audio/wav` or `audio/mpeg`; read right required, denials answer **not-found** (no existence leak); empty entries → 404 `catalog.media.no_media`. |
+| Browse ordering & media fields | Folder contents (and `GET /files/{id}`) LEFT JOIN `file_media` into a nullable `media` DTO; files order by `name COLLATE catalog.vietnamese, id` — one authoritative Vietnamese-aware order for every client (đ sorts after d, unlike en_US). |
+| Web client | `features/catalog/browser/`: `BrowserPanel` (dockview panel `browser`, center) with a radiogroup mode switcher (detail/mosaic/snippet — text-and-icon only, no waveforms), explicit refresh, empty states; selection flows from the folder tree via `selectedFolderStore` (Zustand); display mode persists per user through the workspaces ui-state (`browserDisplayMode`, read-modify-write PUT). Import: `ImportDropZone` (sole drop target; folder items rejected per-item; picker fallback) + `uploadQueueStore` (≤20/drop, ≤2 GiB/file pre-checks, 3 parallel XHR uploads with progress, per-file outcomes incl. applied names, retry, survives navigation) + `UploadList`. Preview: `previewStore` (single active, play/pause/resume/stop + position, no seek) over `previewEngine` — native `<audio>` for WAV/BWF, `mpg123-decoder` (WASM) → Web Audio chunk scheduling for MP2. `CreateEmptyFileDialog` (RHF + Zod) reuses the Sprint 8 create endpoint (explicit names still reject duplicates). |
+| Standard samples | Committed fixture set `tests/AudioMam.Tests/TestData/samples/` (deterministic generator script): PCM/BWF (Vietnamese bext) WAVs, a bitstream-legal silent MP2, corrupt/truncated/fake variants — the canonical inputs per constitution Principle II. Swap in the real broadcast MP2 for listening checks. |
+
+Tested by domain/handler units (MediaInfo invariants, uniquify incl. race retry and bound,
+compensation), parser + media-store suites over the standard samples, Testcontainers contract
+suites (`ImportEndpointTests`, `MediaStreamingTests`, `BrowseMediaFieldsTests`,
+`MediaPermissionMatrixTests`, `VietnameseMediaRoundTripTests` — SC-007 end to end), and
+RTL/Vitest suites (`apps/web/tests/catalog/browser/*` — modes, mode persistence, upload queue,
+preview state machine, empty-file dialog).
+
+**Feature `016` addendum — Folder panel refinement.** The dockable Folder panel is tree-only
+(`FolderTreeDockPanel`; the contents pane was removed from the dock — the File browser panel owns
+content viewing) and, via the shared tree's `showFiles` option, expanded folders list their files
+inline as display-only leaf treeitems (`FileTreeLeaf`: no actions, focus-only click, empty-file
+badge) — sourced from the contents query the tree already runs, so the tree and browser share one
+cache. The standalone Folders management page keeps the original tree + contents `FolderTreePanel`
+(clarified scope). Folder listings (roots + children) now order with the same
+`catalog.vietnamese` collation as files — one alphabet on every catalog surface (documented in
+`docs/api/`). Tested by `FolderOrderingTests` (đ/d discriminator) and
+`apps/web/tests/catalog/folderTreeDock.test.tsx` (tree-only dock, standalone guard, leaf
+semantics, cache-driven freshness).
+
+## File operations — rename, move, copy, link & trash (Sprint 10 / `017`)
+
+Completes day-to-day file management on the Sprint 8/9 catalog. All endpoints and UI actions sit
+behind the **`FileOps`** feature flag (404 while off, like the Sprint 9 `Media` flag). Schema adds
+`V6__file_links.sql` (`catalog.file_links`: a hard row `(file_id, folder_id)` unique — a link
+carries no data of its own and resolves the root at read time). No change to `catalog.files` —
+trash rides the existing `is_deleted` / `deleted_at` columns.
+
+| Area | Design |
+| --- | --- |
+| Domain | `FileEntry` gains `Rename` / `MoveTo` / `Restore` mutators and a `CopyFrom` factory (title/group/category carried, **initial** status, copier as owner, media per mode); new `FileLink` entity + `LinkId` value object. |
+| Rights (clarified) | `IFolderAccessEvaluator` per operation: **rename** = write on the folder; **move** = write on source + write on destination; **copy** & **link-create** = read on source + write on destination; **remove-link** = write on the link's folder; **trash** & **restore** = delete on the original folder. Owner always allowed; denied *reads* answer not-found, denied *writes* on visible folders answer 403. |
+| Name reservation | One uniqueness domain per folder over **live file names ∪ link shown-names** (`ExistsShownNameAsync`), enforced in each use case's transaction; the `ux_files_folder_namekey` index still backstops file↔file. Copy derives `name (n).ext` (first free n≥2). Move onto the file's **own** link auto-replaces it (`replacedLink: true`); a clash with a link to a *different* root is refused. |
+| Trash | Soft-delete to a **Trash node** in the folder tree; `GET /api/trash` (delete-right visibility, owner bypass), `POST /files/{id}/restore` (refused if the original folder is deleted → `catalog.file.restore_folder_deleted`, or the name is retaken). Trashing a root with live links is refused (`catalog.file.linked`). No purge. |
+| Links | `POST /files/{id}/links` / `DELETE /links/{id}`; browse response UNIONs a folder's live files with the link appearances it holds (root values + `linkId`), one Vietnamese-aware order. Folder delete is refused when subtree files are linked outside it (`catalog.folder.contains_linked_files`); links wholly inside a deleted subtree are removed in the same transaction. |
+| Web client | `features/catalog/browser/`: `selectionStore` (multi-select), `FileActionsMenu` (rename/move/copy/link/delete on a root row; **Remove link only** on a link row), `RenameFileDialog`, `DestinationPickerDialog` (folders-only picker, reused for move/copy/link with a copy-mode radiogroup), `OutcomeReportDialog` (per-file results), `TrashView` (list + restore), `LinkBadge` (shared across modes and tree leaves). Multi-file move/delete are client-orchestrated sequential calls; both source and destination folder caches invalidate on success. |
+
+Tested by domain/handler units, Testcontainers contract suites (`FileOperationsEndpointTests`,
+`FileLinkRulesTests`, `TrashRestoreTests`, `CopyFidelityTests` — full copy of the PCM/BWF/MP2
+samples streams back byte-identically, SC-002) extending `MediaPermissionMatrixTests`' pattern,
+and RTL/Vitest suites (`fileActions`, `selection`, `trash` under `apps/web/tests/catalog/browser/`).
+
+## AM form metadata, file status & history (Sprint 11 / `018`)
+
+Makes the catalog record fully descriptive and auditable. All endpoints and UI sit behind the
+**`Metadata`** feature flag. Schema adds `V7__file_metadata_history.sql`: AM columns on
+`catalog.files` (description/author/editor/source/`language_id`/`air_at`),
+`catalog.file_keywords` (discrete tags, per-file uniqueness on the normalized `keyword_key`),
+`catalog.languages` (fixed seed vi/en — the statuses regime), `catalog.file_history`
+(append-only, JSONB kind-specific `detail`), and `statuses.is_protected` (OnAir seeded true).
+
+| Area | Design |
+| --- | --- |
+| AM form (US1) | `FileEntry` gains the optional AM fields (`MetadataText`/`Keyword`/`AirTime` value objects; air time stored UTC, rendered local) and `UpdateMetadata` — the whole-form save. `PATCH /api/files/{id}/metadata` (write right): the handler loads the row in-transaction, **diffs server-side**, persists fields + keyword set atomically, and appends ONE `metadataEdited` history entry with previous → new per changed field; identical saves are silent no-ops. Last write wins, both saves audited (no optimistic-lock token, clarified). `GET /api/languages` feeds the pick-list. The title finally becomes editable (deferred from 017); the *name* stays with Rename. |
+| Status workflow (US2) | `POST /api/files/{id}/status` — free-form transitions over the fixed seeded set (clarified: audit over rules); same-status is a no-op; each effective change appends `statusChanged` (previous/new). **Protected status**: trashing a file whose status `is_protected` (OnAir) is refused (`catalog.file.status_protected`, 409) — the constraint 017 deferred. Statuses listing exposes `isProtected`. |
+| History (US3) | `catalog.file_history` written **inside each mutating use case's transaction** (`IFileHistoryRepository.AppendAsync` — no change without its entry): metadata saves, status changes, and the retrofitted 017 operations (`renamed` prev/new, `moved` with **folder-name snapshots**, `trashed`, `restored`, `created` — copies record `copiedFromFileId` and inherit nothing). `GET /api/files/{id}/history` (read right; trashed files follow the delete-right trash-visibility rule) returns entries newest first with the actor's username resolved (`IFileHistoryReader` read model). History survives trash→restore; hard purges cascade it. |
+| Trashed immutability | Metadata and status of a trashed file are refused (`catalog.file.trashed`, 409) until restore. |
+| Web client | `features/catalog/info/`: `InfoDockPanel` fills the registered `info` placeholder (AM form for the selected file; link rows resolve the root naturally — a link row's `id` IS the root id), `AmForm` (RHF + Zod, read-only name/owner/technical block, keyword tag input with normalized duplicate refusal), `StatusSelect` (posts immediately — status is workflow, not form data). `features/catalog/browser/`: `ChangeStatusDialog` and `FileHistoryDialog` (kind-specific i18n lines, newest first, local-time stamps) from the actions menu. |
+| Recorded deviations | Language references reject via the established `catalog.reference.unknown` (422), not a dedicated code; AM field validation surfaces as `catalog.file.invalid_metadata` (400) with the field named in the message. The AM field set + length bounds are the broadcast-standard interpretation of item 12 pending the requirements-document check (spec assumption / T040). Move-triggered status **migration is Sprint 12** (clarified) — a move never changes status. |
+
+Tested by domain/handler units (`FileEntryMetadataTests`, `UpdateFileMetadataTests`,
+`ChangeFileStatusTests`), persistence suites (`FileHistoryRepositoryTests`,
+`FileMetadataPersistenceTests`), Testcontainers contract suites (`MetadataEndpointTests`,
+`ProtectedStatusTrashTests`, `HistoryRecordingTests` — the full recording matrix incl. the
+two-writer audit case), extended `MediaPermissionMatrixTests` rows and the Vietnamese AM/history
+round-trip, and RTL/Vitest suites (`info/amForm`, `info/keywordsInput`, `browser/statusChange`,
+`browser/historyDialog`).
+
+## Multi-mode open, watch-folder export & MP3 download (Sprint 12 / `019`)
+
+The "get files out" sprint completes phase **R2a**. Behind a new `Delivery` feature flag, three
+capabilities land, all single-file (clarified) with **no database migration** (the new `exported`
+history kind is a new value for the existing free-text `catalog.file_history.kind` column):
+
+| Capability | Where |
+| --- | --- |
+| **Download** (US1) | `GET /api/files/{id}/download` → `DownloadFileHandler` reuses the Sprint 9 preview resolution (live + read right, `NoMedia` for empty) and streams the stored **original bytes unaltered** (no transcode) as a Range-capable attachment with an RFC 5987 filename — `audio/wav` (PCM/BWF) or `audio/mpeg` (MPEG-1 Layer II). **Not audited.** |
+| **Watch-folder export** (US2) | `POST /api/files/{id}/export` → `ExportFileHandler` verifies the drop-folder is writable, transcodes to canonical BWF, builds a Dalet-style XML sidecar (`DaletSidecarWriter`, resolved display values), writes the pair atomically under a unique timestamped base name, and appends one `exported` history entry in the same transaction. **Status untouched.** |
+| **Multi-mode open** (US3) | Front-end only — an "Open ▸" chooser routes metadata → the Info-panel AM form, preview → the Sprint 9 player, and production / on-air → labelled placeholders (`ProductionPlaceholder`, `OnAirPlaceholder`) until the editor (S15) / playout arrive. Status-neutral, non-exclusive; no backend surface. |
+
+Transcoding and the drop-folder are the two outside-world touch points, so both sit behind Domain
+ports (`IAudioTranscoder`, `IWatchFolderExportStore`) with adapters in Infrastructure:
+`FfmpegAudioTranscoder` shells out to **FFmpeg** (bundled into `api.Dockerfile`), and
+`FileSystemWatchFolderExportStore` stages `.part` files in a temp subdir then promotes with atomic
+renames — **media first, XML last** — so a downstream watcher never sees a lone or truncated
+artifact. New errors: `catalog.media.transcode_failed` (422), `catalog.export.sink_unavailable`
+(503). Verified by `DownloadFileTests`, `ExportFileTests`, `DaletSidecarTests`,
+`FileHistoryExportedTests`, the `FfmpegTranscoderTests` integration test (requires ffmpeg),
+`DeliveryEndpointTests` (contract), extended `MediaPermissionMatrixTests`, and the RTL/Vitest
+`browser/deliveryActions` + `browser/openModes` suites. Download serves the original bytes
+unaltered (no transcode); the transcoder is used only by export (its MP3 target is retained and
+tested for future use). Documented defaults to validate against the requirements document at
+review: the Dalet XML schema and the canonical export format (BWF).
+
+## File actions from the Folder tree (`020`)
+
+A **front-end-only** convenience feature (no server, API, data model, migration, or new
+dependency/flag): the Folder tree's inline file leaf (016) gains the File browser's per-file
+**⋯ actions menu**, revealed on hover / row-focus / menu-open, so every file operation is reachable
+from the tree. The reused `FileActionsMenu` was made surface-agnostic with three optional,
+backward-compatible props — `singleFileOnly` (act on this one file, ignoring the browser
+multi-select store; the tree is single-focus), `containerFolderId` (the folder whose listing shows
+the row, for remove-link/refresh invalidation), and `triggerTabIndex` (mirrors the leaf's
+roving-tabindex so the ⋯ is a tab stop only on the focused row). `FileTreeLeaf` reveals it via CSS
+state and `stopPropagation`s the trigger so opening it never disturbs the 016 row-click semantics
+(row-body click still only moves tree focus). Preview stays inside the menu (Open ▸ Preview) — no
+standalone preview button (clarification). Operations, flags, rights, and link/empty handling stay
+in lockstep with the browser by construction (one component). Verified by `fileTreeLeafActions`
+(reveal, single-file, link/empty/flag parity, 016 preserved, roving-tabindex) and the updated
+`folderTreeDock` + `folder-tree.a11y` suites.
+
+## Full-text search — Vietnamese (Sprint 13 / `021`)
+
+Phase **R3** begins: the folder panel gains a **search box** (styled to the mockup) that opens a
+centered **modal popup** for **quick full-text search** over a file entry's descriptive metadata
+(name/title/description/author/editor/source/keywords). Matching is **diacritic- and
+case-insensitive** (`thu am` finds `Thu Âm`) and **substring** (anywhere within a word), ranked with
+name/title above the other fields, capped at the **top 25** with a "more" hint, run **as-you-type**
+(debounced ~300 ms) above a **3-character minimum**, and permission-scoped to what the actor may see.
+
+**Engine — PostgreSQL now, Elasticsearch-swappable later.** Served by `pg_trgm` (trigram GIN) +
+`unaccent`, not a separate engine — right for the ~10k-entry tier and, crucially, keeping permission
+filtering and freshness consistent with the catalog in one store. Migration `V8` adds an IMMUTABLE
+`catalog.f_unaccent` wrapper and **STORED generated normalized columns** (on `catalog.files` and
+`catalog.file_keywords`) with GIN trigram indexes; because the columns recompute inside each write
+transaction, search is current on commit — **near-real-time freshness with no async pipeline** (the
+3-character minimum aligns with trigram indexing). The whole capability sits behind a
+**technology-neutral `IFileSearchReader` port** (the swap seam) implemented by
+`PostgresFileSearchReader`; a future `ElasticFileSearchReader` implements the same port (one DI line),
+and an optional no-op `IFileSearchIndexer` preserves the freshness contract for a push-indexed
+engine. An architecture test keeps Application/Domain free of the Postgres adapter. Permission scope
+is composed in the `SearchFiles` query use case from the existing `IFolderAccessEvaluator` (the sole
+visibility authority — search adds no new access): a file appears only in a **browsable** folder, and
+detail fields (and the returned title) match only in a **readable** one. `GET /api/search` sits behind
+a new `Search` feature flag; the obsolete `search` dock-panel placeholder was removed (the mockup has
+no search panel). Verified by `SearchQueryTextTests`, `SearchPortIsolationTests`, `SearchFilesTests`,
+and the RTL/Vitest `searchDialog`/`searchResults` suites; the DB-backed reader/contract/permission/
+freshness and the Principle V Vietnamese-folding spike run against Testcontainers PostgreSQL.
+
 ## Deferred (by design)
 
-Audio media inside file entries (Sprint 9 import/decode; catalog records exist since Sprint 8),
-file display modes (Sprint 9), file metadata updates (Sprint 10 rename/move; Sprint 11 AM form),
-the multi-file trash/restore workflow (Sprint 10 — soft-deleted rows are retained but no restore
-endpoint exists yet), the status state machine (Sprint 11), group deletion and administrator
-roles (multi-user/SSO work), availability/uptime targets and load testing (Hardening H1), full
-metrics/distributed tracing, and the formal CI host choice.
+Move-triggered automatic status migration (Sprint 12 — clarified **out** of scope again; status
+stays manual until a confirmed state machine exists), batch/multi-select download & export, a real
+Dalet/Netia MAM connector (this sprint writes a local drop-folder + XML sidecar), a status transition
+state machine (free-form transitions shipped by clarification; tightening is a later sprint),
+history paging (tens of events/file at the supported tier), permanent deletion / emptying the
+trash and a folder-level trash-restore UI (post-Sprint 10), recording into named empty files
+(Sprint 19), waveform rendering in the browser (arrives with the Sprint 15 editor), preview
+seeking/scrub (Sprint 16 transport), live cross-user folder updates (refresh is on re-selection
+or the explicit action), tree-node drop targets and drag-out-of-app, codecs beyond
+PCM/BWF/MPEG-1 Layer II and any transcoding (Sprint 12 owns MP3 download), group deletion and
+administrator roles (multi-user/SSO work), availability/uptime targets and load testing
+(Hardening H1), full metrics/distributed tracing, and the formal CI host choice.

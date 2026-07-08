@@ -8,7 +8,7 @@ namespace AudioMam.Application.Catalog.Categories;
 /// <summary>Category taxonomy node with nested children (contract `CategoryNode`).</summary>
 public sealed record CategoryNodeDto(Guid Id, string Name, bool IsSystem, IReadOnlyList<CategoryNodeDto> Children);
 
-public sealed record StatusDto(Guid Id, string Code, bool IsInitial);
+public sealed record StatusDto(Guid Id, string Code, bool IsInitial, bool IsProtected);
 
 public sealed record CreateCategoryCommand(string Name, Guid? ParentId);
 
@@ -108,6 +108,6 @@ public sealed class ListStatusesHandler(IReferenceDataReader references)
     public async Task<IReadOnlyList<StatusDto>> ExecuteAsync(CancellationToken ct)
     {
         var statuses = await references.ListStatusesAsync(ct);
-        return statuses.Select(s => new StatusDto(s.Id.Value, s.Code, s.IsInitial)).ToList();
+        return statuses.Select(s => new StatusDto(s.Id.Value, s.Code, s.IsInitial, s.IsProtected)).ToList();
     }
 }
