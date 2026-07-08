@@ -1,0 +1,212 @@
+# Contract fragment — File Operations (017).
+# Merged into docs/api/audiomam-api.openapi.yaml in the same change set as the implementation
+# (constitution Principle VI). Conventions follow the consolidated document (tags: files, trash;
+# Problem = RFC 7807 with stable `code`). All endpoints below are gated by the FileOps feature
+# flag and require the authenticated session used across the catalog API.
+openapi: 3.0.3
+info:
+  title: AudioMam API — file operations fragment
+  version: 0.5.0-fragment
+paths:
+  /files/{fileId}:
+    patch:
+      tags: [files]
+      summary: Rename a file (unique name only; title is not editable here)
+      operationId: renameFile
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 255}
+      responses:
+        '200': {description: Renamed, content: {application/json: {schema: {$ref: '#/components/schemas/FileEntry'}}}}
+        '400': {$ref: '#/components/responses/Problem'}   # invalid name
+        '403': {$ref: '#/components/responses/Problem'}   # catalog.access.denied (needs write on folder)
+        '404': {$ref: '#/components/responses/Problem'}   # catalog.file.not_found
+        '409': {$ref: '#/components/responses/Problem'}   # catalog.file.duplicate_name (live file OR link shown-name; incl. folders holding links to this root)
+    delete:
+      tags: [files]
+      summary: Trash a file (soft delete; recoverable)
+      operationId: trashFile
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Trashed}
+        '403': {$ref: '#/components/responses/Problem'}   # needs delete right on the file's folder
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}   # catalog.file.linked — root has live links; remove them first
+  /files/{fileId}/move:
+    post:
+      tags: [files]
+      summary: Move a file to another folder (identity, metadata, media preserved)
+      operationId: moveFile
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetFolderId]
+              properties:
+                targetFolderId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: >
+            Moved. `replacedLink` is true when the destination held a link to this same file,
+            which was atomically removed (auto-replace rule).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/FileEntry'}
+                  - type: object
+                    properties:
+                      replacedLink: {type: boolean}
+        '403': {$ref: '#/components/responses/Problem'}   # needs write on source AND destination
+        '404': {$ref: '#/components/responses/Problem'}   # file or target folder not found
+        '409': {$ref: '#/components/responses/Problem'}   # catalog.file.duplicate_name (live file or link to a DIFFERENT root)
+  /files/{fileId}/copy:
+    post:
+      tags: [files]
+      summary: Copy a file (full or metadata-only) into a folder
+      description: >
+        Copy keeps the source's title, group, and category; status resets to the designated
+        initial status; the caller becomes owner. Name collisions are resolved automatically by
+        the documented rule — insert " (n)" before the final extension, first free n ≥ 2
+        ("News.wav" → "News (2).wav"); exhaustion (n > 99) yields 409
+        catalog.file.name_exhausted. mode=full duplicates the audio; mode=metadataOnly creates
+        an empty entry.
+      operationId: copyFile
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetFolderId, mode]
+              properties:
+                targetFolderId: {type: string, format: uuid}
+                mode: {type: string, enum: [full, metadataOnly]}
+      responses:
+        '201': {description: 'Copy created (name used is in the body)', content: {application/json: {schema: {$ref: '#/components/schemas/FileEntry'}}}}
+        '403': {$ref: '#/components/responses/Problem'}   # needs read on source folder + write on destination
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}   # catalog.file.name_exhausted
+  /files/{fileId}/links:
+    post:
+      tags: [files]
+      summary: Link a file into another folder (appearance only; resolves the root)
+      operationId: createFileLink
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [folderId]
+              properties:
+                folderId: {type: string, format: uuid}
+      responses:
+        '201': {description: Link created, content: {application/json: {schema: {$ref: '#/components/schemas/FileLink'}}}}
+        '403': {$ref: '#/components/responses/Problem'}   # needs read on source folder + write on destination
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}   # catalog.file.duplicate_name | catalog.link.duplicate | catalog.link.same_folder
+  /links/{linkId}:
+    delete:
+      tags: [files]
+      summary: Remove a link (the appearance only; root and other links untouched)
+      operationId: removeFileLink
+      parameters:
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed}
+        '403': {$ref: '#/components/responses/Problem'}   # needs write on the link's folder
+        '404': {$ref: '#/components/responses/Problem'}   # catalog.link.not_found
+  /files/{fileId}/restore:
+    post:
+      tags: [trash]
+      summary: Restore a trashed file to its original folder
+      operationId: restoreFile
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Restored, content: {application/json: {schema: {$ref: '#/components/schemas/FileEntry'}}}}
+        '403': {$ref: '#/components/responses/Problem'}   # needs delete right on the original folder
+        '404': {$ref: '#/components/responses/Problem'}   # not found or not trashed
+        '409': {$ref: '#/components/responses/Problem'}   # catalog.file.restore_folder_deleted | catalog.file.duplicate_name
+  /trash:
+    get:
+      tags: [trash]
+      summary: List trashed files the caller may see (delete right on original folder)
+      operationId: listTrash
+      responses:
+        '200':
+          description: Trashed entries, most recently deleted first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/TrashEntry'}
+components:
+  schemas:
+    FileEntry:
+      description: >
+        CHANGED (additive): gains `linkId`. In folder listings a non-null `linkId` marks the row
+        as a link appearance — field values are the ROOT file's current values and `folderId`
+        remains the root's home folder. Folder listings (GET /folders/{id}/contents) now include
+        link rows merged with files in one Vietnamese-aware alphabetical order.
+      allOf:
+        - {$ref: 'audiomam-api.openapi.yaml#/components/schemas/FileEntry'}
+        - type: object
+          properties:
+            linkId: {type: string, format: uuid, nullable: true}
+    FileLink:
+      type: object
+      required: [id, fileId, folderId]
+      properties:
+        id: {type: string, format: uuid}
+        fileId: {type: string, format: uuid}
+        folderId: {type: string, format: uuid}
+    TrashEntry:
+      type: object
+      required: [fileId, name, originalFolderId, originalFolderName, deletedAt, hasMedia]
+      properties:
+        fileId: {type: string, format: uuid}
+        name: {type: string, maxLength: 255}
+        title: {type: string, maxLength: 255, nullable: true}
+        originalFolderId: {type: string, format: uuid}
+        originalFolderName: {type: string, maxLength: 255}
+        deletedAt: {type: string, format: date-time}
+        hasMedia: {type: boolean}
+  responses:
+    Problem:
+      description: RFC 7807 problem with stable `code`
+      content:
+        application/problem+json:
+          schema: {$ref: 'audiomam-api.openapi.yaml#/components/schemas/Problem'}
+# Error-code registry additions (documented in the consolidated file's code table):
+#   catalog.file.linked                  409  trash refused — root has live links
+#   catalog.file.restore_folder_deleted  409  restore refused — original folder is deleted
+#   catalog.file.name_exhausted          409  copy-name derivation exhausted (n > 99) — reuse the
+#                                             stable code import already emits for
+#                                             MediaNameExhaustedException if one exists (one
+#                                             condition, one code); adjust this line when merging
+#   catalog.link.not_found               404
+#   catalog.link.duplicate               409  file already linked into that folder
+#   catalog.link.same_folder             409  cannot link into the root's own folder
+#   catalog.folder.contains_linked_files 409  folder delete refused — subtree files linked outside
+# CHANGED endpoint (documented in consolidated file): DELETE /folders/{folderId} gains the 409
+# above; POST /folders/{id}/files and .../files/import name checks now also refuse link
+# shown-name collisions (existing 409 catalog.file.duplicate_name).
