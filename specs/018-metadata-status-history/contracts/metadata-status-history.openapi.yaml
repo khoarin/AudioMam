@@ -1,0 +1,198 @@
+# New/changed paths and schemas for feature 018 (Sprint 11). Merged into
+# docs/api/audiomam-api.openapi.yaml in the same change set (Principle VI).
+# All new endpoints are registered only when the `Metadata` feature flag is on.
+openapi: 3.0.3
+info:
+  title: AudioMam API — AM form metadata, file status & history (delta)
+  version: 0.18.0
+paths:
+  /api/files/{fileId}/metadata:
+    patch:
+      summary: Save the AM form (full editable field set; server computes the history diff)
+      description: >
+        Requires the write right on the file's folder. Applies the whole editable set in one
+        transaction and appends one `metadataEdited` history entry containing only fields that
+        changed (previous → new). Saving identical values is a no-op (200, no entry).
+        Trashed files are refused (409 file_trashed). Link ids are not addressable here —
+        callers pass the root file id.
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateFileMetadataRequest' }
+      responses:
+        '200':
+          description: Saved (or no-op) — returns the updated file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileEntry' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >
+            file_trashed | group_not_found | category_not_found | language_not_found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /api/files/{fileId}/status:
+    post:
+      summary: Change the file's status (manual, free-form transition)
+      description: >
+        Requires the write right. Any defined status may be set from any status; setting the
+        current status is a no-op (200, no history entry). Appends a `statusChanged` history
+        entry otherwise. Trashed files are refused (409 file_trashed).
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statusId]
+              properties:
+                statusId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Status applied (or no-op) — returns the updated file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileEntry' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: status_not_found | file_trashed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /api/files/{fileId}/history:
+    get:
+      summary: The file's history, newest first
+      description: Requires the read right on the file's folder (trashed files — delete right, same visibility rule as the trash listing).
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Chronological (newest-first) immutable history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FileHistoryEntry' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/languages:
+    get:
+      summary: The fixed language reference set (pick-list for the AM form)
+      responses:
+        '200':
+          description: Seeded languages (vi, en)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Language' }
+  /api/files/{fileId}:
+    delete:
+      summary: 'CHANGED (017): trash now also refused for protected statuses'
+      description: >
+        Adds error code `file_status_protected` (409) when the file's current status is
+        protected (seed: OnAir). Existing codes (file_linked, forbidden, …) unchanged.
+      responses:
+        '409':
+          description: file_linked | file_status_protected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+components:
+  schemas:
+    UpdateFileMetadataRequest:
+      type: object
+      description: The full editable AM field set; omitted/null optional fields clear the value.
+      required: [groupId, categoryId]
+      properties:
+        title: { type: string, maxLength: 500, nullable: true }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        description: { type: string, maxLength: 2000, nullable: true }
+        author: { type: string, maxLength: 200, nullable: true }
+        editor: { type: string, maxLength: 200, nullable: true }
+        source: { type: string, maxLength: 200, nullable: true }
+        languageId: { type: string, format: uuid, nullable: true }
+        airAt: { type: string, format: date-time, nullable: true }
+        keywords:
+          type: array
+          description: Discrete tags; duplicates (case-insensitive, Unicode-normalized) rejected.
+          items: { type: string, minLength: 1, maxLength: 100 }
+    FileEntry:
+      type: object
+      description: >
+        CHANGED — existing schema gains the AM fields (returned by browse single-entry
+        responses and this feature's endpoints).
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: string, format: uuid }
+        name: { type: string }
+        title: { type: string, nullable: true }
+        ownerId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        statusId: { type: string, format: uuid }
+        description: { type: string, nullable: true }
+        author: { type: string, nullable: true }
+        editor: { type: string, nullable: true }
+        source: { type: string, nullable: true }
+        languageId: { type: string, format: uuid, nullable: true }
+        airAt: { type: string, format: date-time, nullable: true }
+        keywords:
+          type: array
+          items: { type: string }
+        media: { nullable: true, description: unchanged (017) }
+        linkId: { type: string, format: uuid, nullable: true, description: unchanged (017) }
+    FileHistoryEntry:
+      type: object
+      required: [id, kind, actorId, actorName, occurredAt, detail]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [created, metadataEdited, statusChanged, renamed, moved, trashed, restored]
+        actorId: { type: string, format: uuid }
+        actorName: { type: string }
+        occurredAt: { type: string, format: date-time }
+        detail:
+          type: object
+          description: >
+            Kind-specific. metadataEdited: { changes: [{ field, previous, new }] } (keywords
+            diff as string arrays). statusChanged: { previousStatusId, newStatusId }.
+            renamed: { previous, new }. moved: { fromFolderId, toFolderId, fromFolderName,
+            toFolderName } (names are snapshots at move time). created: {} or
+            { copiedFromFileId }. trashed/restored: {}.
+    Language:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: vi }
+        name: { type: string, example: Tiếng Việt }
+    Status:
+      type: object
+      description: CHANGED — existing schema gains isProtected.
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        isInitial: { type: boolean }
+        isProtected: { type: boolean }
+    ApiError:
+      type: object
+      description: Existing stable-code error envelope (unchanged shape).
+      properties:
+        code: { type: string }
+        message: { type: string }
+  responses:
+    ValidationError: { description: Field-level validation failure (stable codes) }
+    Forbidden: { description: Actor lacks the required right; nothing changed or exposed }
+    NotFound: { description: File not found or not visible to the actor }
