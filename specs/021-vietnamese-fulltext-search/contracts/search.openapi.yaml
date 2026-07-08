@@ -1,0 +1,83 @@
+# Contract fragment for Sprint 13 — Full-text Search (Vietnamese).
+# New path + schemas to be MERGED into docs/api/audiomam-api.openapi.yaml in the same change set
+# (constitution Principle VI). Paths are relative to the API's /api base, matching the existing doc
+# (e.g. this becomes GET /api/search). Behind the `Search` feature flag: 404 when the flag is off,
+# consistent with the other flagged groups.
+
+paths:
+  /search:
+    get:
+      tags: [search]
+      summary: Quick full-text search across file metadata (Sprint 13)
+      description: >
+        Single-box quick search over the descriptive metadata of file entries — name, title,
+        description, author, editor, source, keywords — across the whole catalog the caller may see.
+        Matching is diacritic- and case-insensitive (`thu am` matches `Thu Âm`) and substring (a term
+        matches anywhere within a word). Multiple whitespace-separated terms all narrow the results
+        (implicit AND; boolean operators are Sprint 14 and treated as literal text). Results are
+        ranked with name/title matches weighted above the other fields, capped at the top 25 with a
+        `hasMore` flag when more exist. A trimmed query shorter than 3 characters is rejected
+        (`search_query_too_short`) — the Web client gates this before calling. Permission-scoped by the
+        folder-inherited grant model: a file appears only if the caller may browse its folder;
+        detail-field matches and the returned `title` require the read right; trashed files and files
+        in deleted folders never appear; access is re-checked when the result is opened. Requires the
+        `Search` feature flag (404 when off).
+      operationId: searchFiles
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The raw query text (trimmed, NFC-normalized, split into terms server-side).
+          schema: { type: string, minLength: 3, maxLength: 200 }
+      responses:
+        '200':
+          description: Up to 25 ranked results (strongest first) plus whether more matches exist.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponse' }
+        '400': { $ref: '#/components/responses/Problem' }   # search_query_too_short
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # Search feature flag off
+
+components:
+  schemas:
+    SearchResponse:
+      type: object
+      required: [results, hasMore]
+      properties:
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/SearchResult' }
+          description: The top 25 ranked matches, strongest first.
+        hasMore:
+          type: boolean
+          description: True when more than 25 files matched; the client shows a "refine your search" hint.
+    SearchResult:
+      type: object
+      required: [fileId, folderId, name, folderPath]
+      properties:
+        fileId: { type: string, format: uuid }
+        folderId:
+          type: string
+          format: uuid
+          description: Containing folder — activating the result selects it and reveals the file.
+        name:
+          type: string
+          description: The file's name (always present; visible at browse level).
+        title:
+          type: string
+          nullable: true
+          description: >
+            The file's title, present only when the caller has the read right on the folder;
+            withheld (null) for browse-only folders so search leaks no read-protected detail.
+        folderPath:
+          type: string
+          description: Human-readable containing-folder label for the result row (FR-005).
+
+  # For reference — merged doc already defines this response; shown so the fragment is self-describing.
+  responses:
+    Problem:
+      description: RFC 7807 problem with a stable, locale-independent `code` the client localizes.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
