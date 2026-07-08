@@ -112,4 +112,44 @@ public sealed class SearchPermissionMatrixTests(CatalogApiFactory factory) : IAs
 
         (await SearchAsync("weather")).GetArrayLength().Should().Be(0);
     }
+
+    // --- Sprint 14 (feature 022): the new result columns and read-level filters never leak (SC-007) ---
+
+    private async Task SeedMediaAsync(Guid fileId, long durationMs)
+    {
+        await using var conn = new NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(
+            "INSERT INTO catalog.file_media (file_id, format, duration_ms, sample_rate_hz, channels, bit_depth, size_bytes, source_file_name, imported_at, imported_by) " +
+            $"VALUES ('{fileId}', 'pcm_wav', {durationMs}, 48000, 2, 16, 1000000, 'src.wav', now(), '{SeedIds.AdminUser.Value}');", conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
+    public async Task Read_level_columns_are_withheld_for_a_browse_only_result()
+    {
+        var file = await SeedForeignFileAsync(browse: true, read: false, name: "weathermedia.wav", title: "Bản tin");
+        await SeedMediaAsync(file, durationMs: 900_000);
+
+        var row = (await SearchAsync("weathermedia")).EnumerateArray().Single();
+
+        row.GetProperty("statusCode").ValueKind.Should().NotBe(JsonValueKind.Null); // browse-level present
+        row.GetProperty("title").ValueKind.Should().Be(JsonValueKind.Null);         // read-level withheld
+        row.GetProperty("durationMs").ValueKind.Should().Be(JsonValueKind.Null);    // read-level withheld
+    }
+
+    [Fact]
+    public async Task A_read_level_filter_does_not_surface_a_browse_only_file()
+    {
+        var file = await SeedForeignFileAsync(browse: true, read: false, name: "weatherlong.wav", title: "Bản tin");
+        await SeedMediaAsync(file, durationMs: 900_000);
+
+        // A duration filter is read-gated, so a browse-only file must not surface even though it matches
+        // the query and the range — filtering by a hidden attribute cannot reveal the file's existence.
+        var client = await factory.CreateAuthenticatedClientAsync();
+        var response = await client.GetAsync("/api/search?q=weatherlong&durationFromSec=1");
+        response.EnsureSuccessStatusCode();
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("results").GetArrayLength().Should().Be(0);
+    }
 }

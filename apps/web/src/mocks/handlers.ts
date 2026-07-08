@@ -229,6 +229,41 @@ export const handlers = [
   // --- Sprint 13 (feature 021): quick full-text search. Default empty; tests override per scenario. ---
   http.get(`${base}/search`, () => HttpResponse.json({ results: [], hasMore: false })),
 
+  // --- Sprint 14 (feature 022): result-view preference (columns + sort). Default view; echo on save. ---
+  http.get(`${base}/search/preferences`, () =>
+    HttpResponse.json({ columns: ['name', 'title', 'folder'], sort: { field: 'relevance', direction: 'asc' } }),
+  ),
+  http.put(`${base}/search/preferences`, async ({ request }) => HttpResponse.json(await request.json())),
+
+  // --- Sprint 14 (feature 022): saved search profiles. Default empty; tests override per scenario. ---
+  http.get(`${base}/search/profiles`, () => HttpResponse.json([])),
+  http.post(`${base}/search/profiles`, async ({ request }) => {
+    const body = (await request.json()) as { name: string; definition: unknown };
+    return HttpResponse.json({
+      id: 'profile-new',
+      name: body.name,
+      definition: body.definition,
+      createdAt: '2026-07-08T00:00:00Z',
+      updatedAt: '2026-07-08T00:00:00Z',
+    });
+  }),
+  http.put(`${base}/search/profiles/:id`, async ({ request, params }) => {
+    const body = (await request.json()) as { name: string };
+    return HttpResponse.json({
+      id: params.id,
+      name: body.name,
+      definition: { version: 1, query: '' },
+      createdAt: '2026-07-08T00:00:00Z',
+      updatedAt: '2026-07-08T00:00:00Z',
+    });
+  }),
+  http.delete(`${base}/search/profiles/:id`, () => new HttpResponse(null, { status: 204 })),
+
+  // --- Sprint 14 (feature 022): search history. Default empty buckets; tests override per scenario. ---
+  http.get(`${base}/search/history`, () => HttpResponse.json({ today: [], last7Days: [], last30Days: [] })),
+  http.post(`${base}/search/history`, () => new HttpResponse(null, { status: 204 })),
+  http.delete(`${base}/search/history`, () => new HttpResponse(null, { status: 204 })),
+
   // --- Sprint 11 (feature 018): AM form reference pick-lists. Tests override per scenario. ---
   http.get(`${base}/languages`, () =>
     HttpResponse.json([

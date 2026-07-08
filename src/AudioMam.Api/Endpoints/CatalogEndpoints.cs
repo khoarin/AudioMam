@@ -23,6 +23,7 @@ using AudioMam.Application.Catalog.RenameFileEntry;
 using AudioMam.Application.Catalog.RemoveFileLink;
 using AudioMam.Application.Catalog.RenameFolder;
 using AudioMam.Application.Catalog.RestoreFileEntry;
+using AudioMam.Application.Catalog.Search;
 using AudioMam.Application.Catalog.SearchFiles;
 using AudioMam.Application.Catalog.TrashFileEntry;
 using AudioMam.Domain;
@@ -81,12 +82,24 @@ public static class CatalogEndpoints
         var languages = WithCatalogFlag(app.MapGroup("/api/languages").RequireAuthorization());
         var search = WithCatalogFlag(app.MapGroup("/api/search").RequireAuthorization());
 
-        // GET /api/search?q= — Sprint 13 (feature 021): quick full-text search across file metadata,
-        // permission-scoped to what the actor may see. Gated by the Search flag (404 when off, FR-014).
+        // GET /api/search?q= — Sprint 13 (feature 021), extended by Sprint 14 (feature 022) with
+        // boolean operators in `q`, structured filters (name/title/date/duration), and a sort. Duration
+        // arrives as whole seconds on the wire and converts to milliseconds for the domain (T016 unit
+        // boundary). Permission-scoped; gated by the Search flag (404 when off, FR-014/FR-018).
         WithSearchFlag(search.MapGet("",
-            async (string? q, SearchFilesHandler handler, HttpContext ctx, IUserRepository users, CancellationToken ct) =>
+            async (string? q, string? nameContains, string? titleContains,
+                   string? dateField, DateTimeOffset? dateFrom, DateTimeOffset? dateTo,
+                   long? durationFromSec, long? durationToSec, string? sortField, string? sortDirection,
+                   SearchFilesHandler handler, HttpContext ctx, IUserRepository users, CancellationToken ct) =>
             await Guard(ctx, async () =>
-                Results.Ok(await handler.ExecuteAsync(new SearchFilesQuery(q, OwnerId(ctx, users)), ct)))));
+            {
+                var filters = SearchFilters.Create(
+                    nameContains, titleContains, ParseDateField(dateField), dateFrom, dateTo,
+                    ToMilliseconds(durationFromSec), ToMilliseconds(durationToSec));
+                var sort = new SearchSort(ParseSortField(sortField), ParseSortDirection(sortDirection));
+                return Results.Ok(await handler.ExecuteAsync(
+                    new SearchFilesQuery(q, OwnerId(ctx, users), filters, sort), ct));
+            })));
 
         // GET /api/languages — Sprint 11: the fixed language pick-list for the AM form.
         WithMetadataFlag(languages.MapGet("",
@@ -461,6 +474,34 @@ public static class CatalogEndpoints
         });
         return endpoint;
     }
+
+    // --- Sprint 14 (feature 022): advanced-search query-parameter parsing (non-fatal, FR-003/FR-006) ---
+
+    private static SearchDateField? ParseDateField(string? value) => value?.ToLowerInvariant() switch
+    {
+        "import" => SearchDateField.Import,
+        "air" => SearchDateField.Air,
+        _ => null,   // unknown/absent ⇒ no date field (any date bounds are then dropped by Create)
+    };
+
+    private static SearchSortField ParseSortField(string? value) => value?.ToLowerInvariant() switch
+    {
+        "name" => SearchSortField.Name,
+        "title" => SearchSortField.Title,
+        "importdate" => SearchSortField.ImportDate,
+        "airdate" => SearchSortField.AirDate,
+        "duration" => SearchSortField.Duration,
+        "format" => SearchSortField.Format,
+        "status" => SearchSortField.Status,
+        _ => SearchSortField.Relevance,   // unknown/absent ⇒ Sprint 13 relevance ordering
+    };
+
+    private static SearchSortDirection ParseSortDirection(string? value) =>
+        string.Equals(value, "desc", StringComparison.OrdinalIgnoreCase)
+            ? SearchSortDirection.Desc : SearchSortDirection.Asc;
+
+    /// <summary>Whole seconds on the wire → milliseconds for the domain (T016 unit boundary).</summary>
+    private static long? ToMilliseconds(long? seconds) => seconds is { } s ? s * 1000 : null;
 
     private static RouteGroupBuilder WithCatalogFlag(RouteGroupBuilder group)
     {

@@ -1,6 +1,7 @@
 using AudioMam.Application.Abstractions;
 using AudioMam.Domain.Catalog.Ports;
 using AudioMam.Domain.Identity.Ports;
+using AudioMam.Domain.Search.Ports;
 using AudioMam.Domain.Shell.Ports;
 using AudioMam.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,17 @@ public static class DependencyInjection
     public static IServiceCollection AddShellPersistence(this IServiceCollection services)
     {
         services.AddScoped<IWorkspaceRepository, WorkspaceRepository>();
+        return services;
+    }
+
+    /// <summary>Registers the Search context (feature 022) persistence adapters: the per-user
+    /// result-view preference (and, in later sprints, profiles and history). Ordinary PostgreSQL
+    /// persistence outside the search-engine swap seam — call after AddCatalogPersistence.</summary>
+    public static IServiceCollection AddSearchPersistence(this IServiceCollection services)
+    {
+        services.AddScoped<IResultViewPreferenceRepository, ResultViewPreferenceRepository>();
+        services.AddScoped<ISearchProfileRepository, SearchProfileRepository>();
+        services.AddScoped<ISearchHistoryRepository, SearchHistoryRepository>();
         return services;
     }
 }

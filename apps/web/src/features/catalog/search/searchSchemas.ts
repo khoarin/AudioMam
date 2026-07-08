@@ -11,6 +11,16 @@ export const searchResultSchema = z.object({
   name: z.string(),
   title: z.string().nullable(),
   folderPath: z.string(),
+  // Sprint 14 (feature 022) columns — permission-gated, all optional on the wire.
+  statusCode: z.string().nullish(),
+  importedAt: z.string().nullish(),
+  airAt: z.string().nullish(),
+  durationMs: z.number().nullish(),
+  format: z.string().nullish(),
+  author: z.string().nullish(),
+  editor: z.string().nullish(),
+  source: z.string().nullish(),
+  keywords: z.array(z.string()).nullish(),
 });
 
 export const searchResponseSchema = z.object({

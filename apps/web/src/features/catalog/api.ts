@@ -16,7 +16,20 @@ import {
   renameFolder,
   restoreFile,
   searchFiles,
+  searchFiltersActive,
+  getSearchPreferences,
+  setSearchPreferences,
+  listSearchProfiles,
+  saveSearchProfile,
+  renameSearchProfile,
+  deleteSearchProfile,
+  getSearchHistory,
+  recordSearch,
+  clearSearchHistory,
   updateFileMetadata,
+  type SearchFilters,
+  type ResultSort,
+  type SearchDefinitionPayload,
 } from '@lib/apiClient';
 import { searchResponseSchema } from './search/searchSchemas';
 
@@ -35,26 +48,123 @@ export const catalogKeys = {
   groups: () => [...catalogKeys.all, 'groups'] as const,
   statuses: () => [...catalogKeys.all, 'statuses'] as const,
   history: (fileId: string) => [...catalogKeys.all, 'files', fileId, 'history'] as const,
-  // Sprint 13 (feature 021): quick full-text search, keyed by the (debounced) query text.
-  search: (query: string) => [...catalogKeys.all, 'search', query] as const,
+  // Sprint 13 (feature 021), extended Sprint 14: full-text search keyed by the (debounced) query text,
+  // the active structured filters, and the sort, so changing any of them refetches.
+  search: (query: string, filters?: SearchFilters, sort?: ResultSort) =>
+    [...catalogKeys.all, 'search', query, filters ?? {}, sort ?? {}] as const,
+  // Sprint 14: the caller's standing result-view preference (columns + sort).
+  searchPreferences: () => [...catalogKeys.all, 'search', 'preferences'] as const,
+  // Sprint 14: the caller's saved search profiles.
+  searchProfiles: () => [...catalogKeys.all, 'search', 'profiles'] as const,
+  // Sprint 14: the caller's search history.
+  searchHistory: () => [...catalogKeys.all, 'search', 'history'] as const,
 };
 
 /** Minimum query length before a search runs (FR-013) — mirrors the back-end SearchQueryText rule. */
 export const SEARCH_MIN_LENGTH = 3;
 
 /**
- * Quick full-text search (Sprint 13). Pass the already-debounced query; the query only runs once it
- * reaches the {@link SEARCH_MIN_LENGTH} minimum (FR-001/FR-013), so no request fires on short input.
- * Results are not retried or kept stale-long — the box is ephemeral.
+ * Advanced full-text search (Sprint 13, extended Sprint 14). Pass the already-debounced query and the
+ * active filters. The query text only constrains once it reaches the {@link SEARCH_MIN_LENGTH} minimum
+ * (FR-013) — below that it is dropped — but a filters-only search is valid (FR-008), so the request
+ * runs when the query is long enough OR any filter is active. Not retried or kept stale-long.
  */
-export function useSearchFiles(query: string) {
+export function useSearchFiles(query: string, filters?: SearchFilters, sort?: ResultSort) {
   const trimmed = query.trim();
+  const effectiveQuery = trimmed.length >= SEARCH_MIN_LENGTH ? trimmed : '';
+  const active = searchFiltersActive(filters);
   return useQuery({
-    queryKey: catalogKeys.search(trimmed),
-    queryFn: async () => searchResponseSchema.parse(await searchFiles(trimmed)),
-    enabled: trimmed.length >= SEARCH_MIN_LENGTH,
+    queryKey: catalogKeys.search(effectiveQuery, filters, sort),
+    queryFn: async () => searchResponseSchema.parse(await searchFiles(effectiveQuery, filters, sort)),
+    enabled: effectiveQuery.length >= SEARCH_MIN_LENGTH || active,
     retry: false,
     staleTime: 30_000,
+  });
+}
+
+/** The caller's standing result-view preference (Sprint 14, feature 022 FR-012); loaded when the
+ * popup opens. Falls back to the server's fixed default when none is stored. */
+export function useSearchPreferences(enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.searchPreferences(),
+    queryFn: getSearchPreferences,
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** Persist the caller's standing result-view preference and prime the cache (Sprint 14, FR-012). */
+export function useSetSearchPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: setSearchPreferences,
+    onSuccess: (data) => queryClient.setQueryData(catalogKeys.searchPreferences(), data),
+  });
+}
+
+/** The caller's saved search profiles (Sprint 14, feature 022 FR-014); loaded when the popup opens. */
+export function useSearchProfiles(enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.searchProfiles(),
+    queryFn: listSearchProfiles,
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** Save (upsert) a search profile and refresh the list (Sprint 14, FR-013). */
+export function useSaveProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; definition: SearchDefinitionPayload }) =>
+      saveSearchProfile(input.name, input.definition),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.searchProfiles() }),
+  });
+}
+
+/** Rename a profile and refresh the list (Sprint 14, FR-014). */
+export function useRenameProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; name: string }) => renameSearchProfile(input.id, input.name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.searchProfiles() }),
+  });
+}
+
+/** Delete a profile and refresh the list (Sprint 14, FR-014). */
+export function useDeleteProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteSearchProfile,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.searchProfiles() }),
+  });
+}
+
+/** The caller's bucketed search history (Sprint 14, feature 022 FR-016); loaded when opened. */
+export function useSearchHistory(enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.searchHistory(),
+    queryFn: getSearchHistory,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** Record a committed search into history (Sprint 14, FR-017). Fire-and-forget; refreshes the list. */
+export function useRecordSearch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: recordSearch,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.searchHistory() }),
+  });
+}
+
+/** Clear the caller's search history (Sprint 14, FR-017). */
+export function useClearHistory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: clearSearchHistory,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.searchHistory() }),
   });
 }
 

@@ -573,35 +573,211 @@ paths:
   /search:
     get:
       tags: [files]
-      summary: Quick full-text search across file metadata (Sprint 13, feature 021)
+      summary: Advanced full-text search across file metadata (Sprint 13/14, features 021/022)
       description: >
-        Single-box quick search over a file entry's descriptive metadata (name, title, description,
-        author, editor, source, keywords) across the whole catalog the caller may see. Matching is
-        diacritic- and case-insensitive (`thu am` matches `Thu Âm`) and substring (a term matches
-        anywhere within a word); multiple whitespace-separated terms all narrow (implicit AND —
-        boolean operators are Sprint 14 and treated as literal text). Ranked with name/title
-        weighted above the other fields, capped at the top 25 with `hasMore` when more matched. A
-        trimmed query under 3 characters is rejected (`catalog.search.query_too_short`) — the Web
-        client gates this before calling. Permission-scoped by the folder-inherited grant model: a
-        file appears only if the caller may browse its folder; detail-field matches and the returned
-        `title` require the read right; trashed files and files in deleted folders never appear.
-        Gated by the `Search` feature flag (404 when off).
+        Full-text search over a file entry's descriptive metadata (name, title, description, author,
+        editor, source, keywords) across the whole catalog the caller may see. `q` accepts boolean
+        operators `AND`/`OR`/`NOT` (uppercase) and "quoted phrases" on top of implicit-AND bare terms
+        (flat grammar, precedence NOT > AND > OR, no parentheses; malformed operators repaired
+        non-fatally). Matching is diacritic- and case-insensitive (`thu am` matches `Thu Âm`) and
+        substring. Optional structured filters (`nameContains`, `titleContains`, a date range over a
+        selectable field, a duration range) intersect with the query; optional `sortField`/
+        `sortDirection` override relevance. Ranked with name/title weighted, capped at the top 25 with
+        `hasMore`. A query with real text under 3 characters is rejected
+        (`catalog.search.query_too_short`); a filters-only search (no `q`) is valid. Permission-scoped
+        by the folder-inherited grant model: a file appears only if the caller may browse its folder;
+        detail-field matches, the returned detail columns, and the read-level filters require the read
+        right; trashed files and files in deleted folders never appear. Gated by the `Search` flag.
       operationId: searchFiles
       parameters:
         - name: q
           in: query
-          required: true
-          description: The raw query text (trimmed, NFC-normalized, split into terms server-side).
-          schema: { type: string, minLength: 3, maxLength: 200 }
+          required: false
+          description: Raw query text with optional boolean operators/phrases. Required unless a filter is supplied.
+          schema: { type: string, maxLength: 400 }
+        - { name: nameContains, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: titleContains, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - name: dateField
+          in: query
+          required: false
+          description: Which date the range targets. Required when a date bound is supplied.
+          schema: { type: string, enum: [import, air] }
+        - { name: dateFrom, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: dateTo, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: durationFromSec, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - { name: durationToSec, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - name: sortField
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [relevance, name, title, importDate, airDate, duration, format, status]
+            default: relevance
+        - { name: sortDirection, in: query, required: false, schema: { type: string, enum: [asc, desc], default: asc } }
       responses:
         '200':
-          description: Up to 25 ranked results (strongest first) plus whether more matches exist.
+          description: Up to 25 results (sorted as requested, else by relevance) plus whether more exist.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SearchResponse' }
-        '400': { $ref: '#/components/responses/Problem' }   # catalog.search.query_too_short
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.search.query_too_short / search.invalid_request
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }   # Search feature flag off
+
+  /search/preferences:
+    get:
+      tags: [files]
+      summary: The caller's standing result-view preference (columns + sort) (Sprint 14, feature 022)
+      operationId: getSearchViewPreference
+      responses:
+        '200':
+          description: The stored preference, or the fixed default when none saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultViewPreference' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [files]
+      summary: Persist the caller's standing result-view preference (Sprint 14, feature 022)
+      description: NOT written when a profile is applied — a profile's layout is transient (FR-014).
+      operationId: setSearchViewPreference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResultViewPreference' }
+      responses:
+        '200':
+          description: The saved preference.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultViewPreference' }
+        '400': { $ref: '#/components/responses/Problem' }   # search.invalid_request
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /search/profiles:
+    get:
+      tags: [files]
+      summary: List the caller's saved search profiles (private, per-user) (Sprint 14, feature 022)
+      operationId: listSearchProfiles
+      responses:
+        '200':
+          description: The caller's profiles, most-recently-updated first.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SearchProfile' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [files]
+      summary: Save a search profile; re-using an existing name upserts it (Sprint 14, feature 022)
+      operationId: saveSearchProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveSearchProfileRequest' }
+      responses:
+        '200':
+          description: The saved (created or updated) profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchProfile' }
+        '400': { $ref: '#/components/responses/Problem' }   # search.invalid_request
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # search.profile.limit_reached
+
+  /search/profiles/{id}:
+    get:
+      tags: [files]
+      summary: Get one profile's full definition (Sprint 14, feature 022)
+      operationId: getSearchProfile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The profile with its full search definition.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # search.profile.not_found / flag off
+    put:
+      tags: [files]
+      summary: Rename a profile (definition unchanged) (Sprint 14, feature 022)
+      operationId: renameSearchProfile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, minLength: 1, maxLength: 60 } }
+      responses:
+        '200':
+          description: The renamed profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # search.profile.name_conflict
+    delete:
+      tags: [files]
+      summary: Delete a profile (Sprint 14, feature 022)
+      operationId: deleteSearchProfile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Deleted (idempotent). }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /search/history:
+    get:
+      tags: [files]
+      summary: The caller's recent searches, bucketed Today / Last 7 days / Last 30 days (Sprint 14)
+      operationId: getSearchHistory
+      responses:
+        '200':
+          description: History buckets, most-recent first within each.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchHistoryResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [files]
+      summary: Record a committed search into history (dedupes an identical consecutive one) (Sprint 14)
+      description: >
+        Called by the client when a search is committed (Enter, result activation, or filter/profile
+        apply) — not per keystroke. Entries older than 30 days are pruned. The body is the search definition.
+      operationId: recordSearchHistory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchDefinition' }
+      responses:
+        '204': { description: Recorded (or coalesced). }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [files]
+      summary: Clear the caller's search history (Sprint 14, feature 022)
+      operationId: clearSearchHistory
+      responses:
+        '204': { description: Cleared (idempotent). }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
 
   /files/{fileId}/move:
     post:
@@ -1361,23 +1537,101 @@ components:
         hasMedia: { type: boolean }
     SearchResult:
       type: object
-      description: One quick-search match (Sprint 13). `title` is withheld (null) for a folder the caller may browse but not read.
-      required: [fileId, folderId, name, folderPath]
+      description: >
+        One search match (Sprint 13, extended Sprint 14). Browse-level fields are always present;
+        read-level detail (title and the Sprint 14 columns) is null for a folder the caller may browse
+        but not read (FR-009). The client shows/hides columns locally from this permitted set.
+      required: [fileId, folderId, name, folderPath, statusCode]
       properties:
         fileId: { type: string, format: uuid }
         folderId: { type: string, format: uuid, description: Containing folder — activating the result selects it and reveals the file. }
         name: { type: string, description: Always present (visible at browse level). }
-        title: { type: string, nullable: true, description: Present only with the read right on the folder. }
         folderPath: { type: string, description: Human-readable containing-folder label for the result row. }
+        statusCode: { type: string, description: Workflow status code (browse-level). }
+        title: { type: string, nullable: true, description: Present only with the read right on the folder. }
+        importedAt: { type: string, format: date-time, nullable: true }
+        airAt: { type: string, format: date-time, nullable: true }
+        durationMs: { type: integer, format: int64, nullable: true }
+        format: { type: string, nullable: true, enum: [pcm_wav, bwf, mpeg1_layer2] }
+        author: { type: string, nullable: true }
+        editor: { type: string, nullable: true }
+        source: { type: string, nullable: true }
+        keywords: { type: array, items: { type: string }, nullable: true }
     SearchResponse:
       type: object
-      description: The quick-search response (Sprint 13) — up to 25 ranked results and whether more matched.
+      description: The search response (Sprint 13/14) — up to 25 ranked results and whether more matched.
       required: [results, hasMore]
       properties:
         results:
           type: array
           items: { $ref: '#/components/schemas/SearchResult' }
         hasMore: { type: boolean, description: True when more than 25 files matched; the client shows a "refine your search" hint. }
+    ResultSort:
+      type: object
+      description: A result sort (Sprint 14, feature 022 FR-011).
+      required: [field, direction]
+      properties:
+        field: { type: string, enum: [relevance, name, title, importDate, airDate, duration, format, status] }
+        direction: { type: string, enum: [asc, desc] }
+    ResultViewPreference:
+      type: object
+      description: The user's standing result-view preference — visible columns + sort (Sprint 14, FR-012).
+      required: [columns, sort]
+      properties:
+        columns: { type: array, items: { type: string }, description: Selected visible column keys, in display order. }
+        sort: { $ref: '#/components/schemas/ResultSort' }
+    SearchDefinition:
+      type: object
+      description: A re-runnable search definition — stored in a profile and in history (Sprint 14, FR-013).
+      required: [version, query]
+      properties:
+        version: { type: integer, default: 1 }
+        query: { type: string, maxLength: 400, description: Raw query text incl. operators/phrases. }
+        filters:
+          type: object
+          nullable: true
+          properties:
+            nameContains: { type: string, nullable: true }
+            titleContains: { type: string, nullable: true }
+            dateField: { type: string, nullable: true, enum: [import, air] }
+            dateFrom: { type: string, format: date-time, nullable: true }
+            dateTo: { type: string, format: date-time, nullable: true }
+            durationFromSec: { type: integer, nullable: true }
+            durationToSec: { type: integer, nullable: true }
+        sort: { $ref: '#/components/schemas/ResultSort' }
+        columns: { type: array, items: { type: string } }
+    SearchProfile:
+      type: object
+      description: A saved search profile (Sprint 14, feature 022 FR-013). Private per user.
+      required: [id, name, definition, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        definition: { $ref: '#/components/schemas/SearchDefinition' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SaveSearchProfileRequest:
+      type: object
+      required: [name, definition]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        definition: { $ref: '#/components/schemas/SearchDefinition' }
+    SearchHistoryEntry:
+      type: object
+      description: One search-history entry (Sprint 14, feature 022 FR-016).
+      required: [id, definition, executedAt]
+      properties:
+        id: { type: string, format: uuid }
+        definition: { $ref: '#/components/schemas/SearchDefinition' }
+        executedAt: { type: string, format: date-time }
+    SearchHistoryResponse:
+      type: object
+      description: The caller's history, bucketed into rolling windows (Sprint 14, FR-016).
+      required: [today, last7Days, last30Days]
+      properties:
+        today: { type: array, items: { $ref: '#/components/schemas/SearchHistoryEntry' } }
+        last7Days: { type: array, items: { $ref: '#/components/schemas/SearchHistoryEntry' } }
+        last30Days: { type: array, items: { $ref: '#/components/schemas/SearchHistoryEntry' } }
     MediaInfo:
       type: object
       description: >

@@ -1,6 +1,8 @@
 using System.Reflection;
 using AudioMam.Application.Abstractions;
 using AudioMam.Application.Auth;
+using AudioMam.Domain.Identity;
+using AudioMam.Domain.Search.Ports;
 using FluentAssertions;
 using Xunit;
 
@@ -34,6 +36,26 @@ public class SearchPortIsolationTests
         // reference that assembly at all (so it cannot name the adapter) — this is what makes the
         // reader swappable for an Elasticsearch adapter without touching Application/Domain/Api.
         ReferencedAudioMamAssemblies(typeof(IFileSearchReader).Assembly)
+            .Should().NotContain("AudioMam.Infrastructure");
+    }
+
+    [Fact]
+    public void Search_context_repository_ports_are_declared_in_the_Domain_layer()
+    {
+        // The Search context (profiles/history/preferences) is reached only through Domain ports whose
+        // Dapper adapters live in Infrastructure — so Application/Domain never name a persistence type.
+        var domain = typeof(UserId).Assembly;
+        typeof(ISearchProfileRepository).Assembly.Should().BeSameAs(domain);
+        typeof(ISearchHistoryRepository).Assembly.Should().BeSameAs(domain);
+        typeof(IResultViewPreferenceRepository).Assembly.Should().BeSameAs(domain);
+    }
+
+    [Fact]
+    public void Domain_does_not_reference_the_Infrastructure_layer()
+    {
+        // Persistence-ignorant Domain (§VII): the Search-context aggregates/ports must not depend on
+        // the Dapper adapters that implement them.
+        ReferencedAudioMamAssemblies(typeof(ISearchProfileRepository).Assembly)
             .Should().NotContain("AudioMam.Infrastructure");
     }
 }

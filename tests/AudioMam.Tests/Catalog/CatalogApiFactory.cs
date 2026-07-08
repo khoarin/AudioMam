@@ -55,6 +55,7 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await ApplyMigrationAsync(_db.GetConnectionString(), "V6__file_links.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V7__file_metadata_history.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V8__file_search.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V9__search_profiles_history.sql");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -118,6 +119,14 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         await using (var cmd = new NpgsqlCommand(
             "TRUNCATE catalog.files, catalog.folder_access_grants, catalog.folders CASCADE;", conn))
+        {
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Sprint 14 (feature 022): the per-user Search context tables — no FK to catalog, so a plain
+        // truncate keeps each test's profiles/history/view-preference isolated.
+        await using (var cmd = new NpgsqlCommand(
+            "TRUNCATE search.profiles, search.history, search.result_view_preference;", conn))
         {
             await cmd.ExecuteNonQueryAsync();
         }

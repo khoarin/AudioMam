@@ -1,3 +1,4 @@
+using AudioMam.Application.Catalog.Search;
 using AudioMam.Infrastructure.Persistence;
 using AudioMam.Tests.Catalog;
 using FluentAssertions;
@@ -63,7 +64,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["gram"], Set(folder), Set(folder), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("gram"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(folder), 25, CancellationToken.None);
 
         hits.Should().ContainSingle().Which.FileId.Should().Be(file);
     }
@@ -80,7 +81,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["morning", "news"], Set(folder), Set(folder), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("morning news"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(folder), 25, CancellationToken.None);
 
         hits.Should().ContainSingle().Which.FileId.Should().Be(both);
     }
@@ -97,7 +98,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["weather"], Set(folder), Set(folder), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("weather"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(folder), 25, CancellationToken.None);
 
         hits.Should().HaveCount(2);
         hits[0].FileId.Should().Be(titleHit, "a title match outranks a description-only match");
@@ -114,7 +115,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["weather"], Set(folder), Set(folder), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("weather"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(folder), 25, CancellationToken.None);
 
         hits.Should().ContainSingle(); // never duplicated across fields
     }
@@ -129,7 +130,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["news"], Set(folder), Set(folder), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("news"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(folder), 25, CancellationToken.None);
 
         hits.Should().HaveCount(26, "the reader fetches limit + 1 so the use case can report hasMore");
     }
@@ -143,7 +144,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["weather"], Set(folder), Set(folder), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("weather"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(folder), 25, CancellationToken.None);
 
         hits.Should().BeEmpty();
     }
@@ -161,7 +162,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
 
         await using var session = NewSession();
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["weather"], Set(visible), Set(visible), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("weather"), SearchFilters.None, SearchSort.Relevance, Set(visible), Set(visible), 25, CancellationToken.None);
 
         hits.Should().ContainSingle().Which.FileId.Should().Be(inVisible);
     }
@@ -179,7 +180,7 @@ public sealed class PostgresFileSearchReaderTests(CatalogApiFactory factory) : I
         await using var session = NewSession();
         // Browsable but NOT readable: only the name match surfaces, and its title is withheld.
         var hits = await new PostgresFileSearchReader(session)
-            .SearchAsync(["weather"], Set(folder), Set(), 25, CancellationToken.None);
+            .SearchAsync(SearchQuery.Parse("weather"), SearchFilters.None, SearchSort.Relevance, Set(folder), Set(), 25, CancellationToken.None);
 
         hits.Should().ContainSingle().Which.FileId.Should().Be(nameMatch);
         hits[0].Title.Should().BeNull();

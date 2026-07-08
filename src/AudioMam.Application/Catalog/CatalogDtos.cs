@@ -76,14 +76,25 @@ public sealed record TrashEntryDto(
     DateTimeOffset DeletedAt,
     bool HasMedia);
 
-/// <summary>One quick-search result row (feature 021, FR-005). <see cref="Title"/> is null when the
-/// actor may browse but not read the containing folder (detail withheld, FR-009).</summary>
+/// <summary>One search result row (feature 021, extended for 022, FR-005/FR-010). Browse-level fields
+/// are always present; read-level detail (<see cref="Title"/> and the Sprint 14 columns) is null when
+/// the actor may browse but not read the containing folder (detail withheld, FR-009). The client shows
+/// or hides columns locally from this full permitted set (research §6).</summary>
 public sealed record SearchResultDto(
     Guid FileId,
     Guid FolderId,
     string Name,
     string? Title,
-    string FolderPath);
+    string FolderPath,
+    string? StatusCode = null,
+    DateTimeOffset? ImportedAt = null,
+    DateTimeOffset? AirAt = null,
+    long? DurationMs = null,
+    string? Format = null,
+    string? Author = null,
+    string? Editor = null,
+    string? Source = null,
+    IReadOnlyList<string>? Keywords = null);
 
 /// <summary>The quick-search response (feature 021): the top results (FR-012) and whether more
 /// matched than were returned ("refine your search").</summary>

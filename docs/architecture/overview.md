@@ -475,6 +475,43 @@ no search panel). Verified by `SearchQueryTextTests`, `SearchPortIsolationTests`
 and the RTL/Vitest `searchDialog`/`searchResults` suites; the DB-backed reader/contract/permission/
 freshness and the Principle V Vietnamese-folding spike run against Testcontainers PostgreSQL.
 
+## Advanced search — profiles, history & result customization (Sprint 14 / `022`)
+
+Phase **R3** completes: the Sprint 13 search popup becomes a **capable search** along four lines,
+all behind the existing `Search` flag. **(1) Boolean query** — `q` now accepts `AND`/`OR`/`NOT` and
+"quoted phrases" on top of implicit-AND terms; a pure `SearchQuery` parser (Application) turns the
+text into **disjunctive normal form** (OR of AND-groups of required/excluded literals + phrases),
+flat grammar with precedence `NOT` > `AND` > `OR`, no parentheses, non-fatal repair. **(2) Filters** —
+name/title substrings, a date range over a **user-selectable field** (import `file_media.imported_at`
+or air `catalog.files.air_at`) and a duration range over `duration_ms`; read-level filters are
+folder-read-gated so a hidden attribute can never narrow — and thereby reveal — a browse-only file.
+**(3) Result customization** — the reader sorts server-side (pre-cap, NULLS LAST) and returns the full
+permitted column set; the client shows/hides columns and the standing selection+sort persist per user.
+**(4) Profiles & history** — private per-user saved searches and a rolling Today / Last 7 days /
+Last 30 days history.
+
+**Engine — same swap seam.** The `IFileSearchReader` port is **widened neutrally** (DNF query +
+`SearchFilters` + `SearchSort`) so the Elasticsearch swap stays a single-adapter change;
+`PostgresFileSearchReader` translates DNF → `(group) OR (group)` with folded `LIKE`/`NOT LIKE` over the
+V8 trigram columns, applies filters, and orders by the sort or the Sprint 13 relevance bucket. The
+`SearchPortIsolationTests` architecture test still guards Application/Domain from the adapter, and the
+Sprint 13 matching semantics are **frozen** (folding, substring, weighting, top-25 cap, 3-char
+minimum, freshness).
+
+**New per-user state — a `Search` bounded context.** Modelled on Workspaces: an owner-scoped
+`SearchProfile` aggregate (`ProfileName` value object, `name_key` uniqueness → save-upserts), a
+`SearchHistoryEntry` log (SHA-256 `query_key` coalesces an identical consecutive search; 30-day prune
+on write; buckets computed at read time from an injected clock), and a `ResultViewPreference` row —
+all in a new `search` schema (migration `V9`, plus btree indexes on `air_at`/`imported_at`/
+`duration_ms`). This persistence lives on PostgreSQL regardless of the search engine and is
+deliberately **outside** the swap seam. Endpoints: the extended `GET /api/search` plus
+`/api/search/{preferences,profiles,history}`, all behind the `Search` flag. Applying a profile is
+**transient** over the standing view (FR-014) — it never writes the preference. Verified by
+`SearchQueryTests`, `SearchFiltersTests`, `SaveProfileTests`, `SearchHistoryTests`, `ViewPreferenceTests`,
+the DB `SearchBooleanMatchingTests`/`SearchFilterMatchingTests`/`SearchSortMatchingTests` and the
+`SearchProfile`/`SearchHistory`/`SearchPreference` endpoint suites, and the RTL/Vitest
+`searchFilters`/`searchColumns`/`searchProfiles`/`searchHistory` suites.
+
 ## Deferred (by design)
 
 Move-triggered automatic status migration (Sprint 12 — clarified **out** of scope again; status

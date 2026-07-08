@@ -11,9 +11,12 @@ import { Input } from '@components/ui/input';
 export function SearchInput({
   value,
   onChange,
+  onSubmit,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** Called when the user commits the search (Enter) — used to record history (Sprint 14, FR-017). */
+  onSubmit?: () => void;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
@@ -23,27 +26,37 @@ export function SearchInput({
   }, []);
 
   return (
-    <div className="flex items-center gap-2">
-      <Search aria-hidden className="text-muted-foreground size-4 shrink-0" />
-      <Input
-        ref={ref}
-        type="search"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={t('catalog.search.placeholder')}
-        aria-label={t('catalog.search.inputLabel')}
-        className="border-0 shadow-none focus-visible:ring-0"
-      />
-      {value.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          aria-label={t('catalog.search.clear')}
-          className="text-muted-foreground hover:text-foreground shrink-0"
-        >
-          <X aria-hidden className="size-4" />
-        </button>
-      )}
+    <div>
+      <div className="flex items-center gap-2.5">
+        <Search aria-hidden className="text-muted-foreground size-5 shrink-0" />
+        <Input
+          ref={ref}
+          type="search"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onSubmit?.();
+          }}
+          placeholder={t('catalog.search.placeholder')}
+          aria-label={t('catalog.search.inputLabel')}
+          aria-describedby="search-operator-hint"
+          className="h-9 border-0 px-0 text-base! shadow-none focus-visible:ring-0"
+        />
+        {value.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            aria-label={t('catalog.search.clear')}
+            className="text-muted-foreground hover:text-foreground shrink-0 rounded-full p-0.5"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        )}
+      </div>
+      {/* Sprint 14 (feature 022): boolean operator hint — the operators are literal-text otherwise. */}
+      <p id="search-operator-hint" className="text-muted-foreground pl-7.5 text-xs">
+        {t('catalog.search.operatorHint')}
+      </p>
     </div>
   );
 }

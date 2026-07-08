@@ -139,6 +139,19 @@ builder.Services.AddScoped<SetActiveWorkspaceHandler>();
 builder.Services.AddScoped<DeleteWorkspaceHandler>();
 builder.Services.AddScoped<SetDefaultWorkspaceHandler>();
 
+// --- Search context (Sprint 14, feature 022): view preference + saved profiles (history to follow) ---
+builder.Services.AddSearchPersistence();
+builder.Services.AddScoped<AudioMam.Application.Search.GetViewPreference.GetViewPreferenceHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.SetViewPreference.SetViewPreferenceHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.SaveProfile.SaveProfileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.ListProfiles.ListProfilesHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.GetProfile.GetProfileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.RenameProfile.RenameProfileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.DeleteProfile.DeleteProfileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.RecordSearch.RecordSearchHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.GetHistory.GetHistoryHandler>();
+builder.Services.AddScoped<AudioMam.Application.Search.ClearHistory.ClearHistoryHandler>();
+
 // --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -179,6 +192,7 @@ app.MapSampleEndpoints();    // T028
 app.MapCatalogEndpoints();   // Sprint 3 — folder tree; Sprint 8 — files, categories, statuses
 app.MapGroupEndpoints();     // Sprint 8 — groups + membership
 app.MapWorkspaceEndpoints(); // Sprint 7 — workspaces
+app.MapSearchEndpoints();    // Sprint 14 — advanced-search per-user preferences (profiles/history to follow)
 app.MapHealthEndpoints();    // T013
 app.MapFeatureEndpoints();   // T014
 
