@@ -307,6 +307,73 @@ export async function deleteSearchProfile(id: string): Promise<void> {
   if (!res.ok) await throwProblem(res);
 }
 
+// --- Editor context (Sprint 15, feature 023): per-user saved edits (EDL documents) ---
+
+/** A saved edit in the list — id, name, last-updated only (FR-014). */
+export interface EditSummary {
+  id: string;
+  name: string;
+  updatedAt: string;
+}
+
+/** A saved edit incl. its client-owned EDL envelope, returned verbatim for reopen (FR-013). The
+ *  editor validates `document` with its own Zod schema on load. */
+export interface EditDetail {
+  id: string;
+  name: string;
+  document: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listEdits(): Promise<EditSummary[]> {
+  const res = await fetch(`${BASE}/editor/edits`, { credentials: 'include' });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as EditSummary[];
+}
+
+/** Save the current edit under a name; re-using a name upserts it (FR-012). */
+export async function saveEdit(name: string, document: unknown): Promise<EditDetail> {
+  const res = await fetch(`${BASE}/editor/edits`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, document }),
+  });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as EditDetail;
+}
+
+export async function getEdit(id: string): Promise<EditDetail> {
+  const res = await fetch(`${BASE}/editor/edits/${id}`, { credentials: 'include' });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as EditDetail;
+}
+
+export async function renameEdit(id: string, name: string): Promise<EditDetail> {
+  const res = await fetch(`${BASE}/editor/edits/${id}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as EditDetail;
+}
+
+export async function deleteEdit(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/editor/edits/${id}`, { method: 'DELETE', credentials: 'include' });
+  if (!res.ok) await throwProblem(res);
+}
+
+/** Fetch a single file entry (permission-scoped). Throws ApiError (404/403) when withheld/deleted —
+ *  used at editor open time to resolve segment sources and flag the unresolvable ones (FR-015). */
+export async function getFile(id: string): Promise<FileEntry> {
+  const res = await fetch(`${BASE}/files/${id}`, { credentials: 'include' });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as FileEntry;
+}
+
 /** One search-history entry (Sprint 14, feature 022 FR-016). */
 export interface SearchHistoryEntry {
   id: string;

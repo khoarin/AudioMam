@@ -1,5 +1,6 @@
 using AudioMam.Application.Abstractions;
 using AudioMam.Domain.Catalog.Ports;
+using AudioMam.Domain.Editor.Ports;
 using AudioMam.Domain.Identity.Ports;
 using AudioMam.Domain.Search.Ports;
 using AudioMam.Domain.Shell.Ports;
@@ -56,6 +57,15 @@ public static class DependencyInjection
         services.AddScoped<IResultViewPreferenceRepository, ResultViewPreferenceRepository>();
         services.AddScoped<ISearchProfileRepository, SearchProfileRepository>();
         services.AddScoped<ISearchHistoryRepository, SearchHistoryRepository>();
+        return services;
+    }
+
+    /// <summary>Registers the Editor context (feature 023) persistence adapter: per-user saved edits
+    /// (EDL documents). Rides the same scoped session and unit of work as the Catalog (one Postgres
+    /// database) — call after AddCatalogPersistence.</summary>
+    public static IServiceCollection AddEditorPersistence(this IServiceCollection services)
+    {
+        services.AddScoped<IEditRepository, EditRepository>();
         return services;
     }
 }

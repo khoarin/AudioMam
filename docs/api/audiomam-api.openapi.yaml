@@ -1312,6 +1312,87 @@ paths:
                 items:
                   $ref: '#/components/schemas/FeatureFlag'
 
+  # --- Editor context (Sprint 15, feature 023): per-user saved edits (EDL documents) ---
+  /api/editor/edits:
+    get:
+      tags: [editor]
+      summary: List the caller's saved edits (newest first, summaries only)
+      operationId: listEdits
+      responses:
+        '200':
+          description: The caller's saved edits.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/EditSummary' }
+        '401': { description: No authenticated session. }
+        '404': { description: The Editor feature flag is disabled (FR-017). }
+    post:
+      tags: [editor]
+      summary: Save an edit; re-using a name upserts it (FR-012)
+      operationId: saveEdit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveEditBody' }
+      responses:
+        '200':
+          description: The saved edit (created or upserted).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Edit' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '404': { description: The Editor feature flag is disabled (FR-017). }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/editor/edits/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [editor]
+      summary: Get one saved edit with its full EDL document (reopen — FR-013)
+      operationId: getEdit
+      responses:
+        '200':
+          description: The saved edit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Edit' }
+        '401': { description: No authenticated session. }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [editor]
+      summary: Rename a saved edit (document unchanged)
+      operationId: renameEdit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameEditBody' }
+      responses:
+        '200':
+          description: The renamed edit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Edit' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [editor]
+      summary: Delete a saved edit (idempotent)
+      operationId: deleteEdit
+      responses:
+        '204': { description: Deleted (or already absent). }
+        '401': { description: No authenticated session. }
+        '404': { description: The Editor feature flag is disabled (FR-017). }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1326,6 +1407,67 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    EditSummary:
+      type: object
+      description: A saved edit in the list — id, name, last-updated only (Sprint 15, feature 023).
+      required: [id, name, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        updatedAt: { type: string, format: date-time }
+    Edit:
+      type: object
+      description: A saved edit incl. its EDL envelope, returned verbatim for reopen (Sprint 15, FR-013).
+      required: [id, name, document, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        document: { $ref: '#/components/schemas/EdlDocument' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SaveEditBody:
+      type: object
+      required: [name, document]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        document: { $ref: '#/components/schemas/EdlDocument' }
+    RenameEditBody:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+    EdlDocument:
+      type: object
+      description: >-
+        Client-owned EDL envelope (Sprint 15, feature 023). Opaque to the server (validated only as
+        well-formed JSON within a 32 KB cap). All time values are integer sample frames.
+      required: [version, timeline, tracks]
+      properties:
+        version: { type: integer, enum: [1] }
+        timeline:
+          type: object
+          required: [sampleRate]
+          properties:
+            sampleRate: { type: integer, minimum: 1, description: Project timeline rate (frames/sec). }
+        tracks:
+          type: array
+          items:
+            type: object
+            required: [id, index, segments]
+            properties:
+              id: { type: string }
+              index: { type: integer, minimum: 0 }
+              segments:
+                type: array
+                items:
+                  type: object
+                  required: [id, sourceFileId, sourceInFrames, sourceOutFrames, positionFrames]
+                  properties:
+                    id: { type: string }
+                    sourceFileId: { type: string, format: uuid, description: catalog.files id. }
+                    sourceInFrames: { type: integer, minimum: 0 }
+                    sourceOutFrames: { type: integer, minimum: 1 }
+                    positionFrames: { type: integer, minimum: 0 }
     ExportResult:
       type: object
       description: Result of a watch-folder export (Sprint 12, feature 019 US2).

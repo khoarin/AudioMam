@@ -152,6 +152,14 @@ builder.Services.AddScoped<AudioMam.Application.Search.RecordSearch.RecordSearch
 builder.Services.AddScoped<AudioMam.Application.Search.GetHistory.GetHistoryHandler>();
 builder.Services.AddScoped<AudioMam.Application.Search.ClearHistory.ClearHistoryHandler>();
 
+// --- Editor context (Sprint 15, feature 023): per-user saved edits (EDL documents) ---
+builder.Services.AddEditorPersistence();
+builder.Services.AddScoped<AudioMam.Application.Editor.SaveEdit.SaveEditHandler>();
+builder.Services.AddScoped<AudioMam.Application.Editor.ListEdits.ListEditsHandler>();
+builder.Services.AddScoped<AudioMam.Application.Editor.GetEdit.GetEditHandler>();
+builder.Services.AddScoped<AudioMam.Application.Editor.RenameEdit.RenameEditHandler>();
+builder.Services.AddScoped<AudioMam.Application.Editor.DeleteEdit.DeleteEditHandler>();
+
 // --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -193,6 +201,7 @@ app.MapCatalogEndpoints();   // Sprint 3 — folder tree; Sprint 8 — files, ca
 app.MapGroupEndpoints();     // Sprint 8 — groups + membership
 app.MapWorkspaceEndpoints(); // Sprint 7 — workspaces
 app.MapSearchEndpoints();    // Sprint 14 — advanced-search per-user preferences (profiles/history to follow)
+app.MapEditorEndpoints();    // Sprint 15 — per-user saved edits (EDL documents)
 app.MapHealthEndpoints();    // T013
 app.MapFeatureEndpoints();   // T014
 

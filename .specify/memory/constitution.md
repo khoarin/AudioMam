@@ -1,17 +1,22 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.6.1 → 1.6.2
-Rationale: PATCH — added a pointer from the DDD Platform constraint to the new authoritative
-back-end standard (.specify/memory/constitution-csharp-backend.md), mirroring the front-end
-pointer. Substance unchanged (DDD already mandated); single source of truth for the detailed
-standard. (v1.6.1 relocated the front-end standards to constitution-frontend.md.)
+Version change: 1.6.2 → 1.7.0
+Rationale: MINOR — Principle IV (Non-Destructive Editing by Default) gains explicit
+capability-based PHASING for two of its clauses: undo/redo binds from Sprint 16 and
+auto-save/crash-recovery from Sprint 24 (the sprints that ship those capabilities), and neither
+applies to earlier editor sprints that deliver only the framework/model (e.g. Sprint 15 / feature
+023). The core mandate — non-destructive EDL/segment model, media recoverable, edit state
+saveable/reopenable/continuable — is now stated as UNCONDITIONAL and unchanged. Materially
+expanded normative guidance, not a removal/redefinition. Prompted by the /speckit-analyze finding
+C1 on feature 023. (Prior: v1.6.2 PATCH added the DDD back-end-standard pointer; v1.6.1 relocated
+the front-end standards to constitution-frontend.md.)
 
 Principles:
   I.    Independently Testable Increments (NON-NEGOTIABLE)   — unchanged
   II.   Verified Against Standard Sample Media               — unchanged
   III.  Feature Flags & Zero Regression                      — unchanged
-  IV.   Non-Destructive Editing by Default                   — unchanged
+  IV.   Non-Destructive Editing by Default                   — AMENDED (capability-based phasing)
   V.    Performance Budgets as Acceptance Gates              — unchanged
   VI.   Repository Architecture & API-First Contracts        — unchanged
   VII.  Living Documentation & Constitution Upkeep           — unchanged
@@ -40,6 +45,12 @@ Propagated to feature artifacts:
     sign-in/sample views; recommended follow-up, not mandated retroactively on Sprint 0.
   ⚠ specs/001-project-infrastructure/research.md §3 / plan.md should record Tailwind v4 as the
     styling choice when the front-end is next touched (Principle VII).
+
+Migration note (v1.7.0):
+  - MANDATORY for planned work: the Sprint 16 spec MUST carry explicit acceptance criteria proving
+    the undo/redo clause of Principle IV is satisfied, and the Sprint 24 spec MUST do the same for
+    auto-save/crash-recovery. Sprint 15 (feature 023) is confirmed compliant under the phased
+    reading (framework/model only; no destructive ops, no undo, no auto-save).
 
 Deferred / follow-up TODOs:
   - Acceptance thresholds referenced by Principle V remain open in plan.md (latency S2,
@@ -113,8 +124,25 @@ MUST remain recoverable until the user explicitly commits a destructive export o
 - Undo/redo MUST restore exact prior state for supported operations.
 - Auto-save and crash recovery MUST be able to restore an in-progress editing session.
 
+**Core mandate is unconditional.** The non-destructive EDL/segment model — original media stays
+recoverable, and edit state is saveable, reopenable, and continuable — applies from the first
+editor sprint (Sprint 15 / feature 023) onward and admits no exception.
+
+**Phased applicability of the undo/redo and session-recovery clauses.** The undo/redo clause and
+the auto-save/crash-recovery clause bind from the sprint that ships the corresponding capability —
+undo/redo from Sprint 16, auto-save/crash-recovery from Sprint 24 — and do NOT apply to earlier
+editor sprints that deliver only the framework/model (e.g. Sprint 15, which has no destructive
+operations, no undo, and no auto-save). The sprint that introduces undo-eligible operations, or an
+in-progress editing session that could be lost, MUST carry explicit acceptance criteria proving the
+matching clause is satisfied; introducing such capability without its clause is a violation. This
+phasing narrows *when* the two clauses take effect — it never weakens them once in effect, and never
+relaxes the unconditional core mandate above.
+
 **Rationale**: Non-destructive EDL editing is the architectural foundation of the editor
-(S21 onward); it is what makes undo/redo, virtual EDL files, and safe iteration possible.
+(S21 onward); it is what makes undo/redo, virtual EDL files, and safe iteration possible. Tying the
+undo and session-recovery clauses to the sprint that delivers each capability keeps the principle
+honest — the guarantee against data loss holds from day one, while undo and recovery are demanded
+exactly when the operations that need them exist, matching the layered build order (Principle III).
 
 ### V. Performance Budgets as Acceptance Gates
 
@@ -293,4 +321,4 @@ against which plans, specs, tasks, and reviews are judged.
 - **Runtime guidance.** Use the current `plan.md` and the agent context file (`CLAUDE.md`) for
   day-to-day technology and process guidance; neither may contradict this constitution.
 
-**Version**: 1.6.2 | **Ratified**: 2026-06-16 | **Last Amended**: 2026-06-18
+**Version**: 1.7.0 | **Ratified**: 2026-06-16 | **Last Amended**: 2026-07-09

@@ -243,6 +243,8 @@
       },
       "actions": {
         "menuFor": "Actions for {{name}}",
+        "openInEditor": "Open in editor",
+        "openedInEditor": "Opened {{name}} in the editor",
         "rename": "Rename…",
         "move": "Move to…",
         "copy": "Copy to…",
@@ -366,6 +368,44 @@
     }
   },
   "editor": {
+    "edl": {
+      "newEdit": "New edit",
+      "empty": "No audio in this edit",
+      "emptyHint": "Open a file in the editor to add it as a segment.",
+      "segment": "Segment {{name}}",
+      "unnamed": "Untitled edit",
+      "openInEditor": "Open in editor",
+      "unsupported": "This entry has no audio the editor can open.",
+      "decodeFailed": "Could not read this file's audio.",
+      "dropHint": "Drop to add to the edit",
+      "overlapRejected": "Segments can't overlap on a track."
+    },
+    "edits": {
+      "save": "Save",
+      "saveTitle": "Save edit",
+      "open": "Open",
+      "empty": "No saved edits yet",
+      "nameLabel": "Edit name",
+      "namePlaceholder": "Name this edit",
+      "cancel": "Cancel",
+      "saved": "Saved \"{{name}}\"",
+      "rename": "Rename {{name}}",
+      "renameTitle": "Rename edit",
+      "renameConfirm": "Rename",
+      "delete": "Delete {{name}}",
+      "unresolved": "Some sources are missing and are shown as unavailable.",
+      "errors": {
+        "not_found": "That edit no longer exists.",
+        "name_conflict": "A different edit already uses this name.",
+        "limit_reached": "You've reached the maximum number of saved edits.",
+        "invalid_request": "That edit could not be saved."
+      }
+    },
+    "error": {
+      "title": "The editor hit a problem",
+      "detail": "This is contained to the editor — the rest of the app keeps working.",
+      "retry": "Reload the editor"
+    },
     "appLabel": "AudioMam editor",
     "previewNotice": "Preview only — no audio is loaded. The editor engine arrives in a later sprint.",
     "menubar": {
@@ -397,6 +437,7 @@
       "tracks": "Track lanes"
     },
     "track": {
+      "name": "Track {{n}}",
       "header": "Track {{name}}",
       "arm": "Arm track {{name}} for recording",
       "solo": "Solo track {{name}}",

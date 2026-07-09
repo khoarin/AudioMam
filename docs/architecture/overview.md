@@ -512,6 +512,44 @@ the DB `SearchBooleanMatchingTests`/`SearchFilterMatchingTests`/`SearchSortMatch
 `SearchProfile`/`SearchHistory`/`SearchPreference` endpoint suites, and the RTL/Vitest
 `searchFilters`/`searchColumns`/`searchProfiles`/`searchHistory` suites.
 
+## Editor framework & EDL model (Sprint 15 / `023`)
+
+Sprint 15 fills the **Editor panel** with the first working editing surface and establishes the
+**non-destructive EDL/segment model** every later editor sprint builds on. Two clean seams.
+
+**The engine is client-side (pure TypeScript).** `features/editor/engine/edlModel.ts` is the EDL:
+`Edl → Track[] → Segment[]`, **sample-accurate** (positions and source in/out are integer sample
+frames), single track this sprint but multitrack-ready. Every operation is a pure
+`(edl, action) => edl` transition that owns the invariants — append-at-time-0 with snap-forward, no
+same-track overlap, degenerate-segment rejection, `serialize`/`parse` round-trip — and is unit-tested
+without a DOM (`edlModel.test.ts`). Waveforms are decoded and reduced to **min/max peak buckets** in
+the browser, reusing the Sprint-9 path (native `decodeAudioData` for PCM WAV/BWF, `mpg123-decoder`
+for MPEG-1 Layer II); the decode + peak compute run in a **Web Worker** (`waveformWorker.ts`, off the
+main thread — SC-006) with a main-thread fallback (`waveformClient.ts`). `WaveformView` renders the
+mockup look — a mirrored waveform driven by the `--color-waveform` token, DPR-aware, correct in dark
+and light (FR-022). Bring-in **always appends** (from the folder tree / file browser / search "Open
+in editor" action, and by **drag-and-drop** onto the panel); "New edit" is the only clear. Working
+state lives in a small Zustand store; a fault is contained to the panel by `EditorErrorBoundary`
+(FR-018). The dock `EditorPanel` was rewired to the live editor; the immersive `EditorApp` keeps its
+Sprint-3A mock shell.
+
+**Persistence is a new `Editor` bounded context** modelled on Workspaces (V3) / Search (V9): an
+owner-scoped `Edit` aggregate whose EDL is a **client-owned, validated opaque JSON envelope**
+(`EditDocument`, well-formed JSON within a 32 KB cap — the server never parses segments), an
+`EditName` value object (`name_key` uniqueness → save-upserts, FR-012), a Domain `IEditRepository`
+port with a Dapper adapter, and CRUD use cases. Migration `V10` adds the single `editor.edits` table
+(no catalog columns — segments reference `catalog.files` ids inside the envelope). Endpoints
+`/api/editor/edits(+/{id})` sit behind the `Editor` flag (404 off). **Source resolution is at open
+time**: reopening resolves each segment's source through the permission-scoped `GET /api/files/{id}`,
+so a deleted or withheld source is flagged unresolved while the rest of the edit loads (FR-015). The
+`EditorPortIsolationTests` architecture test keeps the context behind its Domain port. Verified by the
+`EditName`/`EditDocument`/`Edit` and `SaveEdit`/`ListGet`/`RenameDelete` unit suites, the
+`EditorEndpointTests` Testcontainers contract suite, and the RTL/Vitest `edlModel`, `waveform`,
+`waveformView`, `editTimeline`, `editorArrange`, `editorSaveReopen`, `editorBringIn` and
+`editorFaultContainment` suites. Playback/transport (S16), undo/redo (S16), tracks (S17), segment
+editing (S18) and auto-save (S24) are out of scope; per constitution **v1.7.0**, Principle IV's
+undo/redo and auto-save clauses are capability-phased to those sprints.
+
 ## Deferred (by design)
 
 Move-triggered automatic status migration (Sprint 12 — clarified **out** of scope again; status

@@ -6,6 +6,7 @@ import { FileActionsMenu } from '../FileActionsMenu';
 import { LinkBadge } from '../../LinkBadge';
 import { PreviewButton } from '../PreviewButton';
 import { handleRowSelection, useFileSelectionStore } from '../selectionStore';
+import { setFileDragData } from '@features/editor/dnd';
 import { EmptyFileBadge, EmptyFolderMessage } from './shared';
 
 const COLUMNS = ['name', 'title', 'duration', 'format', 'status', 'category', 'owner'] as const;
@@ -48,6 +49,10 @@ export function DetailList({ files }: DetailListProps) {
             key={file.id}
             data-selected={selectedIds.includes(file.id) ? 'true' : undefined}
             onClick={(event) => handleRowSelection(event, file.id, orderedIds)}
+            draggable={file.media ? true : undefined}
+            onDragStart={
+              file.media ? (event) => setFileDragData(event.dataTransfer, file) : undefined
+            }
             className={cn(
               'border-border border-b',
               selectedIds.includes(file.id) && 'bg-accent/50',

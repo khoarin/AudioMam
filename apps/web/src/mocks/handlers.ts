@@ -188,6 +188,84 @@ function browserFileFixtures(folderId: string): FileEntry[] {
   ];
 }
 
+// --- Editor saved edits (Sprint 15, feature 023): in-memory per-run store. ---
+
+interface EditRow {
+  id: string;
+  name: string;
+  document: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+let editRows: EditRow[] = [];
+let editSeq = 0;
+
+/** Reset the in-memory editor mock between tests. */
+export function resetEditorMocks() {
+  editRows = [];
+  editSeq = 0;
+}
+
+const editorHandlers = [
+  http.get(`${base}/editor/edits`, () =>
+    HttpResponse.json(
+      [...editRows]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map((e) => ({ id: e.id, name: e.name, updatedAt: e.updatedAt })),
+    ),
+  ),
+  http.post(`${base}/editor/edits`, async ({ request }) => {
+    const body = (await request.json()) as { name?: string; document?: unknown };
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 80) {
+      return HttpResponse.json(
+        { title: 'Invalid edit.', status: 400, code: 'editor.invalid_request' },
+        { status: 400 },
+      );
+    }
+    const now = new Date(2026, 6, 9, 12, editSeq++).toISOString();
+    const existing = editRows.find((e) => e.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      existing.document = body.document;
+      existing.updatedAt = now;
+      return HttpResponse.json({ ...existing, name });
+    }
+    const row: EditRow = {
+      id: `edit-${editSeq}`,
+      name,
+      document: body.document,
+      createdAt: now,
+      updatedAt: now,
+    };
+    editRows.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${base}/editor/edits/:id`, ({ params }) => {
+    const row = editRows.find((e) => e.id === params.id);
+    return row
+      ? HttpResponse.json(row)
+      : HttpResponse.json({ title: 'Not found.', status: 404, code: 'editor.edit.not_found' }, { status: 404 });
+  }),
+  http.put(`${base}/editor/edits/:id`, async ({ params, request }) => {
+    const row = editRows.find((e) => e.id === params.id);
+    if (!row)
+      return HttpResponse.json({ title: 'Not found.', status: 404, code: 'editor.edit.not_found' }, { status: 404 });
+    const body = (await request.json()) as { name?: string };
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 80)
+      return HttpResponse.json({ title: 'Invalid.', status: 400, code: 'editor.invalid_request' }, { status: 400 });
+    if (editRows.some((e) => e.id !== row.id && e.name.toLowerCase() === name.toLowerCase()))
+      return HttpResponse.json({ title: 'Conflict.', status: 409, code: 'editor.edit.name_conflict' }, { status: 409 });
+    row.name = name;
+    return HttpResponse.json(row);
+  }),
+  http.delete(`${base}/editor/edits/:id`, ({ params }) => {
+    editRows = editRows.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
+
 /** Network-boundary mocks mirroring the OpenAPI contract (docs/api). */
 export const handlers = [
   http.post(`${base}/auth/login`, async ({ request }) => {
@@ -357,4 +435,6 @@ export const handlers = [
 
   // --- Workspaces (Sprint 7) ---
   ...workspaceHandlers,
+  // --- Editor saved edits (Sprint 15) ---
+  ...editorHandlers,
 ];

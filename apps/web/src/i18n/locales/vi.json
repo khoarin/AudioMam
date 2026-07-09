@@ -243,6 +243,8 @@
       },
       "actions": {
         "menuFor": "Thao tác với {{name}}",
+        "openInEditor": "Mở trong trình biên tập",
+        "openedInEditor": "Đã mở {{name}} trong trình biên tập",
         "rename": "Đổi tên…",
         "move": "Chuyển tới…",
         "copy": "Sao chép tới…",
@@ -366,6 +368,44 @@
     }
   },
   "editor": {
+    "edl": {
+      "newEdit": "Bản dựng mới",
+      "empty": "Chưa có âm thanh trong bản dựng này",
+      "emptyHint": "Mở một tệp trong trình biên tập để thêm thành một đoạn.",
+      "segment": "Đoạn {{name}}",
+      "unnamed": "Bản dựng chưa đặt tên",
+      "openInEditor": "Mở trong trình biên tập",
+      "unsupported": "Mục này không có âm thanh mà trình biên tập có thể mở.",
+      "decodeFailed": "Không thể đọc âm thanh của tệp này.",
+      "dropHint": "Thả vào đây để thêm vào bản dựng",
+      "overlapRejected": "Các đoạn trên cùng một rãnh không được chồng lên nhau."
+    },
+    "edits": {
+      "save": "Lưu",
+      "saveTitle": "Lưu bản dựng",
+      "open": "Mở",
+      "empty": "Chưa có bản dựng nào được lưu",
+      "nameLabel": "Tên bản dựng",
+      "namePlaceholder": "Đặt tên cho bản dựng này",
+      "cancel": "Hủy",
+      "saved": "Đã lưu \"{{name}}\"",
+      "rename": "Đổi tên {{name}}",
+      "renameTitle": "Đổi tên bản dựng",
+      "renameConfirm": "Đổi tên",
+      "delete": "Xóa {{name}}",
+      "unresolved": "Một số nguồn bị thiếu và được hiển thị là không khả dụng.",
+      "errors": {
+        "not_found": "Bản dựng đó không còn tồn tại.",
+        "name_conflict": "Một bản dựng khác đã dùng tên này.",
+        "limit_reached": "Bạn đã đạt số lượng bản dựng lưu tối đa.",
+        "invalid_request": "Không thể lưu bản dựng đó."
+      }
+    },
+    "error": {
+      "title": "Trình biên tập gặp sự cố",
+      "detail": "Sự cố chỉ giới hạn ở trình biên tập — phần còn lại của ứng dụng vẫn hoạt động.",
+      "retry": "Tải lại trình biên tập"
+    },
     "appLabel": "Trình biên tập AudioMam",
     "previewNotice": "Chỉ xem trước — chưa tải âm thanh. Bộ máy biên tập sẽ có ở giai đoạn sau.",
     "menubar": {
@@ -397,6 +437,7 @@
       "tracks": "Các rãnh âm thanh"
     },
     "track": {
+      "name": "Rãnh {{n}}",
       "header": "Rãnh {{name}}",
       "arm": "Bật ghi âm cho rãnh {{name}}",
       "solo": "Chỉ phát rãnh {{name}}",

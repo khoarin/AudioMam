@@ -56,6 +56,7 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await ApplyMigrationAsync(_db.GetConnectionString(), "V7__file_metadata_history.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V8__file_search.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V9__search_profiles_history.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V10__editor_edits.sql");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -79,6 +80,7 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
                 ["FeatureManagement:Metadata"] = "true",
                 ["FeatureManagement:Delivery"] = "true",
                 ["FeatureManagement:Search"] = "true",
+                ["FeatureManagement:Editor"] = "true",
                 ["Media:StorageRoot"] = MediaRoot,
                 ["Export:DropFolder"] = ExportRoot,
                 ["Export:CanonicalFormat"] = "bwf",
@@ -127,6 +129,12 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
         // truncate keeps each test's profiles/history/view-preference isolated.
         await using (var cmd = new NpgsqlCommand(
             "TRUNCATE search.profiles, search.history, search.result_view_preference;", conn))
+        {
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Sprint 15 (feature 023): per-user saved edits — no FK to catalog, plain truncate isolates tests.
+        await using (var cmd = new NpgsqlCommand("TRUNCATE editor.edits;", conn))
         {
             await cmd.ExecuteNonQueryAsync();
         }
