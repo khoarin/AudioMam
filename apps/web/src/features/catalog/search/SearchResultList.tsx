@@ -87,17 +87,20 @@ export function SearchResultList({
           <thead className="bg-muted/60 text-muted-foreground sticky top-0 z-10 backdrop-blur">
             <tr>
               {cols.map((column) => {
-                const isSorted = sort && column.sortField && sort.field === column.sortField;
+                // Hoist so the narrowing (string, not string | undefined) holds inside the onClick
+                // closure — otherwise `tsc -b` fails to build the app (pre-existing, unrelated to S16).
+                const sortField = column.sortField;
+                const isSorted = sort && sortField && sort.field === sortField;
                 return (
                   <th
                     key={column.key}
                     scope="col"
                     className="px-4 py-2 text-left text-[11px] font-semibold tracking-wide uppercase"
                   >
-                    {column.sortField && onSort ? (
+                    {sortField && onSort ? (
                       <button
                         type="button"
-                        onClick={() => onSort(column.sortField)}
+                        onClick={() => onSort(sortField)}
                         className="hover:text-foreground flex items-center gap-1 uppercase"
                       >
                         {t(`catalog.search.columns.${column.key}`)}

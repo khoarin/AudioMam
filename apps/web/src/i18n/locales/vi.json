@@ -426,10 +426,47 @@
     "transport": {
       "label": "Điều khiển phát",
       "play": "Phát",
+      "pause": "Tạm dừng",
       "stop": "Dừng",
       "record": "Ghi âm",
       "rewind": "Tua về đầu",
-      "forward": "Tua đến cuối"
+      "forward": "Tua đến cuối",
+      "seekStart": "Nhảy về đầu",
+      "seekEnd": "Nhảy đến cuối",
+      "speed": "Tốc độ phát",
+      "speed1x": "Tốc độ 1×",
+      "speed2x": "Tốc độ 2×",
+      "blocked": "Không thể phát — thiếu nguồn âm thanh. Hãy khôi phục hoặc xóa đoạn để phát."
+    },
+    "zoom": {
+      "label": "Thu phóng",
+      "in": "Phóng to",
+      "out": "Thu nhỏ",
+      "fit": "Vừa khung"
+    },
+    "scrub": {
+      "label": "Rê để nghe thử"
+    },
+    "selection": {
+      "label": "Vùng chọn",
+      "playBefore": "Phát trước vùng chọn",
+      "playAfter": "Phát sau vùng chọn",
+      "playStart": "Phát từ đầu vùng chọn",
+      "playEnd": "Phát đến cuối vùng chọn",
+      "clear": "Xóa vùng chọn"
+    },
+    "history": {
+      "undo": "Hoàn tác",
+      "redo": "Làm lại"
+    },
+    "trackFocus": {
+      "expand": "Mở rộng track",
+      "reset": "Đặt lại chiều cao track"
+    },
+    "phase": {
+      "detected": "Phát hiện đảo pha (trái/phải lệch pha)",
+      "fix": "Sửa pha",
+      "fixed": "Đã sửa pha"
     },
     "timeline": {
       "label": "Dòng thời gian",
@@ -444,7 +481,18 @@
       "mute": "Tắt tiếng rãnh {{name}}",
       "record": "Bật ghi cho rãnh {{name}}",
       "clips": "Đoạn trên rãnh {{name}}",
-      "clip": "Đoạn {{name}}"
+      "clip": "Đoạn {{name}}",
+      "add": "Thêm rãnh",
+      "delete": "Xóa rãnh {{name}}",
+      "outputLevel": "Mức đầu ra rãnh {{name}} (dB)",
+      "inputLevel": "Mức đầu vào rãnh {{name}} (dB)"
+    },
+    "select": {
+      "all": "Chọn tất cả đoạn",
+      "clear": "Bỏ chọn",
+      "nudgeLeft": "Dịch lựa chọn sang trái",
+      "nudgeRight": "Dịch lựa chọn sang phải",
+      "lasso": "Chọn theo vùng"
     },
     "waveform": {
       "label": "Dạng sóng",

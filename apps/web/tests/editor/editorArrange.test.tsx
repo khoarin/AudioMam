@@ -87,17 +87,16 @@ describe('segment arrange (keyboard, no overlap)', () => {
     expect(moved.sourceOutFrames).toBe(48_000);
   });
 
-  it('rejects a move that would overlap another segment and announces it', () => {
+  it('snaps a move that would overlap another segment to the nearest legal position (Sprint 17)', () => {
     const store = useEditorStore.getState();
     store.addSource({ id: 'a', name: 'a.wav', durationMs: 1_000, sampleRateHz: 48_000 }); // [0, 48000)
     store.addSource({ id: 'b', name: 'b.wav', durationMs: 1_000, sampleRateHz: 48_000 }); // [48000, 96000)
     renderWithProviders(<EditTimeline />);
 
     const segmentB = screen.getByLabelText('Segment b.wav');
-    fireEvent.keyDown(segmentB, { key: 'ArrowLeft' }); // 48000 → 43200 would overlap A
+    fireEvent.keyDown(segmentB, { key: 'ArrowLeft' }); // 48000 → would overlap A → snaps back to butt A
 
     const b = useEditorStore.getState().edl.tracks[0].segments.find((s) => s.sourceFileId === 'b')!;
-    expect(b.positionFrames).toBe(48_000); // unchanged — overlap prevented (FR-009)
-    expect(screen.getByRole('status')).toHaveTextContent(/can't overlap/i);
+    expect(b.positionFrames).toBe(48_000); // snapped to the nearest legal position (FR-007), no overlap
   });
 });

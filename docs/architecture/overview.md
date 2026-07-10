@@ -550,6 +550,77 @@ so a deleted or withheld source is flagged unresolved while the rest of the edit
 editing (S18) and auto-save (S24) are out of scope; per constitution **v1.7.0**, Principle IV's
 undo/redo and auto-save clauses are capability-phased to those sprints.
 
+## Editor transport & audition (Sprint 16 / `024`)
+
+Sprint 16 makes the editor **audible and navigable** — and is **front-end-only** (no migration, no
+new/changed endpoint, no Domain/back-end change; the EDL envelope gains one client-owned flag the
+server keeps storing opaquely). The risky logic is isolated as **pure, unit-tested engine modules**;
+one thin Web-Audio glue module is the only side-effecting piece (verified by the perf spike + manual
+quickstart).
+
+**Playback (US1).** `engine/playbackSchedule.ts` (pure) maps `(Edl, startFrames, rate) →
+ScheduleEntry[]` — seek trims/drops segments, gaps become silence, `2×` scales timing, and an
+unresolved segment marks a hard-stop (FR-025). `engine/playbackEngine.ts` (glue) decodes + caches an
+`AudioBuffer` per source (reusing `decodeToChannels`), schedules `AudioBufferSourceNode`s, and drives
+the **playhead** clock from `AudioContext.currentTime` via `requestAnimationFrame`. Runtime view state
+(status, playhead, `playStartFrames`, rate, selection, `pxPerSecond`, expanded track) lives in a new
+`transportStore` — **never** persisted and never on the undo stack (FR-013). `TransportBar` is now
+live (Play/Pause/Stop, seek-to-start/end, a 1×/2× toggle, Space = play/pause; Record stays inert until
+S19); **Stop returns the playhead to the play-start point** (clarification Q2); Play is disabled with a
+localized message while a source is unresolved (FR-025).
+
+**Zoom, undo, track focus, phase.** `engine/zoom.ts` (pure — in/out/fit-all + anchor preservation)
+drives `pxPerSecond`, replacing the fixed `EDITOR_PX_PER_SECOND` across the timeline (US2). Undo/redo
+is a pure `engine/history.ts` past/present/future stack wired into `editorStore` — unlimited within the
+session, resets on New edit / load, restores exact prior EDL state (US3, satisfying Principle IV's
+now-binding undo clause). `TrackFocusControls` expand/shrink/reset lane heights (view-only, US5). The
+EDL is bumped to **envelope v2** (optional per-segment `polarityInverted`; `parse` upgrades v1
+transparently, `serialize`/`parse` stays identity for v2); `engine/phaseAnalysis.ts` (pure) detects
+stereo L/R inversion via channel correlation and the engine inverts one channel on playback for a
+flagged segment (US5). Verified by the pure `playbackSchedule`, `zoom`, `history`, `phaseAnalysis`, and
+`edlModelV2` suites plus the RTL `transport` suite (Web-Audio engine mocked); the Sprint-15 `edlModel`
+suite stays green under the v2 bump. Audible scrub, the selection/play-around UI, and the phase-fix
+affordance + detection pipeline build on these tested cores.
+
+## Editor tracks & segment selection (Sprint 17 / `025`)
+
+Sprint 17 turns the editor **multitrack** and adds direct segment manipulation — and is again
+**front-end-only** (no migration, no new/changed endpoint, no Domain/back-end change; the EDL envelope
+grows two client-owned per-track fields the server keeps storing opaquely). The `tracks` array was
+multitrack-ready from Sprint 15 and `buildSchedule` already iterates every lane, so the work is mostly
+additive over the Sprint-16 engine.
+
+**Multitrack model (US1) & levels (US5).** `engine/edlModel.ts` bumps to **envelope v3**: each `Track`
+gains optional `outputLevelDb`/`inputLevelDb` (dB, 0 = unity, clamped −60…+6; `dbToGain` / `clampDb`
+helpers), and `parse` chains v1→v2→v3 upgrades (identity round-trip for v3). New pure ops: `addTrack`,
+`removeTrack` (re-index remaining lanes; seed a fresh empty lane so the edit is never zero-track),
+`setTrackOutputLevel`/`setTrackInputLevel`. Playback mixes lanes through one **`GainNode` per track**
+from `trackOutputGains(edl)` (output level applies now; input level is a stored default for recording,
+S19). `TrackControls` (delete + `TrackLevels` faders) and `AddTrackControl` render per lane; the
+**active (focused) track** — target for keyboard add/delete and non-drag "Open in editor" bring-in
+(FR-025) — is runtime `transportStore.activeTrackIndex`, set on lane/segment click.
+
+**Selection, move & lasso (US2/US3).** Segment selection is runtime view state in a new
+`selectionStore` (segments + in-progress lasso rect) — **never** persisted, never on the undo stack
+(FR-009/FR-012), reset on New edit / load and pruned after edit mutations. `engine/selection.ts` (pure)
+owns the set algebra (single / multi / select-all) and lasso hit-testing (`segmentsInLasso` — rect ∩
+segment geometry across every spanned lane). Moves snap to the nearest legal position
+(`nearestFreePosition`, `moveSegmentSnapped`, `moveSegmentToTrack`), and a multi-selection moves as a
+**rigid group** (`moveSelection` — uniform delta, whole-group snap clamp). `SegmentBlock` shows the
+selected color and drives selection on pointer-down; `LassoOverlay` draws the rubber-band; every
+EDL-mutating op routes through `editorStore.commit()` → Sprint-16 history (undoable).
+
+**Keyboard (US4).** `useEditorShortcuts` is an `onKeyDown` bound to the editor section, so shortcuts
+fire only within the (flag-gated) editor: add track (Shift+T), delete active track (Shift+Delete),
+select all (Ctrl/Cmd+A), clear (Escape), and nudge the selection (Arrow keys; fine ≈10 ms / coarse
+≈1 s with Shift) — each identical to its pointer equivalent, sample-accurate, snapping, undoable.
+
+Verified by the pure `edlModelV3` (tracks, snapping/cross-track/rigid moves, level clamp, dbToGain,
+v2→v3 upgrade, round-trip) and `selection` (set algebra + lasso) suites plus the RTL `tracks`,
+`segmentSelection`, `lasso`, `shortcuts`, and `trackLevels` suites (Web-Audio engine mocked). The
+performance gate (SC-010) targets **≥8 populated tracks**; the quantitative latency threshold is set by
+a spike before done (Principle V). Track reordering is deferred to a later sprint.
+
 ## Deferred (by design)
 
 Move-triggered automatic status migration (Sprint 12 — clarified **out** of scope again; status

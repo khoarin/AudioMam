@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EDL_VERSION } from './engine/edlModel';
+import { EDL_VERSION, LEVEL_MAX_DB, LEVEL_MIN_DB } from './engine/edlModel';
 
 /**
  * Zod schemas for the Editor feature (Sprint 15, feature 023). Two roles:
@@ -17,6 +17,8 @@ export const segmentSchema = z
     sourceInFrames: z.number().int().min(0),
     sourceOutFrames: z.number().int().min(1),
     positionFrames: z.number().int().min(0),
+    // Envelope v2 (Sprint 16): reversible stereo phase fix; optional for v1 back-compat.
+    polarityInverted: z.boolean().optional(),
   })
   .refine((s) => s.sourceOutFrames > s.sourceInFrames, {
     message: 'sourceOutFrames must exceed sourceInFrames',
@@ -27,10 +29,14 @@ export const trackSchema = z.object({
   id: z.string().min(1),
   index: z.number().int().min(0),
   segments: z.array(segmentSchema),
+  // Envelope v3 (Sprint 17): per-track default output/input levels in dB; optional for v1/v2 back-compat.
+  outputLevelDb: z.number().min(LEVEL_MIN_DB).max(LEVEL_MAX_DB).optional(),
+  inputLevelDb: z.number().min(LEVEL_MIN_DB).max(LEVEL_MAX_DB).optional(),
 });
 
 export const edlDocumentSchema = z.object({
-  version: z.literal(EDL_VERSION),
+  // Accept v1 (Sprint 15), v2 (Sprint 16) and v3 (Sprint 17); the engine upgrades v1/v2 on load.
+  version: z.union([z.literal(1), z.literal(2), z.literal(EDL_VERSION)]),
   timeline: z.object({ sampleRate: z.number().int().positive() }),
   tracks: z.array(trackSchema),
 });

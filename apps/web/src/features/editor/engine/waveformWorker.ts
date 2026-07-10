@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import type { MediaFormat } from '@lib/apiClient';
 import { type Peaks, computePeaks } from './waveform';
+import { isPhaseInverted } from './phaseAnalysis';
 
 /**
  * Web Worker (Sprint 15, feature 023, T015 / SC-006): decodes a source's bytes and reduces them to
@@ -20,6 +21,8 @@ interface WorkerResponse {
   id: number;
   ok: boolean;
   peaks?: Peaks;
+  /** Detected stereo L/R phase inversion (FR-018). */
+  phaseInverted?: boolean;
   error?: string;
 }
 
@@ -47,7 +50,8 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     const peaks = computePeaks(channels, buckets);
-    const message: WorkerResponse = { id, ok: true, peaks };
+    const phaseInverted = isPhaseInverted(channels);
+    const message: WorkerResponse = { id, ok: true, peaks, phaseInverted };
     scope.postMessage(message, [peaks.min.buffer, peaks.max.buffer, peaks.rms.buffer]);
   } catch (error) {
     const message: WorkerResponse = { id, ok: false, error: String(error) };

@@ -1,7 +1,7 @@
 import type { FileEntry, MediaFormat } from '@lib/apiClient';
 import { useEditorStore } from './editorStore';
 import type { DecodedAudio } from './engine/waveform';
-import { computeSourcePeaks } from './engine/waveformClient';
+import { computeSourceAnalysis } from './engine/waveformClient';
 
 /**
  * Bring-in orchestration (Sprint 15, feature 023, FR-001/FR-008): add a catalog file to the current
@@ -42,7 +42,7 @@ export async function bringInFile(file: BringInFile, deps: BringInDeps = {}): Pr
   if (!file.media) throw new UnsupportedSourceError('empty');
   if (!SUPPORTED.has(file.media.format)) throw new UnsupportedSourceError('format');
 
-  const { addSource, setSourcePeaks } = useEditorStore.getState();
+  const { addSource, setSourcePeaks, setSourcePhase } = useEditorStore.getState();
   addSource({
     id: file.id,
     durationMs: file.media.durationMs,
@@ -55,6 +55,7 @@ export async function bringInFile(file: BringInFile, deps: BringInDeps = {}): Pr
   const url = `${base}/files/${file.id}/media`;
   const buckets = deps.bucketCount ?? DEFAULT_PEAK_BUCKETS;
   // Off the main thread by default (SC-006); tests inject `decode` for a deterministic main-thread run.
-  const peaks = await computeSourcePeaks(url, file.media.format, buckets, deps.decode);
+  const { peaks, phaseInverted } = await computeSourceAnalysis(url, file.media.format, buckets, deps.decode);
   setSourcePeaks(file.id, peaks);
+  setSourcePhase(file.id, phaseInverted);
 }

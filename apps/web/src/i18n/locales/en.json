@@ -426,10 +426,47 @@
     "transport": {
       "label": "Transport controls",
       "play": "Play",
+      "pause": "Pause",
       "stop": "Stop",
       "record": "Record",
       "rewind": "Rewind to start",
-      "forward": "Forward to end"
+      "forward": "Forward to end",
+      "seekStart": "Skip to start",
+      "seekEnd": "Skip to end",
+      "speed": "Playback speed",
+      "speed1x": "1× speed",
+      "speed2x": "2× speed",
+      "blocked": "Playback is blocked — a source is missing. Resolve or remove it to play."
+    },
+    "zoom": {
+      "label": "Zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit all"
+    },
+    "scrub": {
+      "label": "Scrub to audition"
+    },
+    "selection": {
+      "label": "Selection",
+      "playBefore": "Play before",
+      "playAfter": "Play after",
+      "playStart": "Play from start",
+      "playEnd": "Play to end",
+      "clear": "Clear selection"
+    },
+    "history": {
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "trackFocus": {
+      "expand": "Expand track",
+      "reset": "Reset track heights"
+    },
+    "phase": {
+      "detected": "Phase inversion detected (left/right out of phase)",
+      "fix": "Fix phase",
+      "fixed": "Phase corrected"
     },
     "timeline": {
       "label": "Timeline",
@@ -444,7 +481,18 @@
       "mute": "Mute track {{name}}",
       "record": "Record-enable track {{name}}",
       "clips": "Clips on track {{name}}",
-      "clip": "Clip {{name}}"
+      "clip": "Clip {{name}}",
+      "add": "Add track",
+      "delete": "Delete track {{name}}",
+      "outputLevel": "Output level for track {{name}} (dB)",
+      "inputLevel": "Input level for track {{name}} (dB)"
+    },
+    "select": {
+      "all": "Select all segments",
+      "clear": "Clear selection",
+      "nudgeLeft": "Nudge selection left",
+      "nudgeRight": "Nudge selection right",
+      "lasso": "Lasso selection"
     },
     "waveform": {
       "label": "Waveform",

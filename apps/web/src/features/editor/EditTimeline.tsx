@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AudioWaveform } from 'lucide-react';
 import { TrackHeader } from '@components/editor/TrackHeader';
@@ -6,12 +6,28 @@ import { TrackLane } from '@components/editor/TrackLane';
 import type { EditorTrack } from './mockEditorContent';
 import { type Edl, type Track, segmentLength } from './engine/edlModel';
 import { useEditorStore } from './editorStore';
+import { useTransportStore } from './transportStore';
+import { useSelectionStore } from './selectionStore';
+import { useTransport } from './useTransport';
 import { EditorRuler } from './EditorRuler';
-import { EDITOR_PX_PER_SECOND, SegmentBlock } from './SegmentBlock';
+import { SegmentBlock } from './SegmentBlock';
+import { Playhead } from './Playhead';
+import { SelectionOverlay } from './SelectionOverlay';
+import { SelectionControls } from './SelectionControls';
+import { ZoomControls } from './ZoomControls';
+import { UndoRedoControls } from './UndoRedoControls';
+import { TrackFocusControls } from './TrackFocusControls';
+import { AddTrackControl } from './AddTrackControl';
+import { TrackControls } from './TrackControls';
+import { LassoOverlay } from './LassoOverlay';
+import { useEditorShortcuts } from './useEditorShortcuts';
+import type { LaneGeometry } from './engine/selection';
 
 /** Minimum visible timeline, and padding after the last segment (seconds). */
 const MIN_TIMELINE_SECONDS = 15;
 const TIMELINE_PAD_SECONDS = 4;
+/** Track-header column width in px (matches the `w-44` header column). */
+const HEADER_PX = 176;
 
 /** Total timeline length in seconds — the last segment's end (+ padding), floored at a minimum. */
 function timelineSeconds(edl: Edl): number {
@@ -26,13 +42,11 @@ function timelineSeconds(edl: Edl): number {
   return Math.max(MIN_TIMELINE_SECONDS, Math.ceil(contentSeconds) + TIMELINE_PAD_SECONDS);
 }
 
-/**
- * The live editor timeline (Sprint 15, feature 023) — renders the current edit in the mockup's
- * multi-track layout: a time ruler over track rows, each a **track header** (name + inert state chips)
- * beside a **lane** holding the segments as `SegmentBlock`s. The ruler and all lanes live in ONE scroll
- * region so they scroll together under a single horizontal scrollbar at the bottom of the editor; the
- * track-header column stays pinned left (sticky) and the ruler pinned top while scrolling.
- */
+/** Lane height (px) given which track (if any) is expanded (FR-017). */
+function laneHeight(index: number, expanded: number | null): number {
+  if (expanded === null) return 96;
+  return expanded === index ? 176 : 64;
+}
 
 /** Adapt a live EDL track to the shared TrackHeader view-model (states inert until S17). */
 function toHeaderModel(track: Track, name: string): EditorTrack {
@@ -50,57 +64,206 @@ export function EditTimeline() {
   const peaksBySource = useEditorStore((s) => s.peaksBySource);
   const sourceNames = useEditorStore((s) => s.sourceNames);
   const sourceInfo = useEditorStore((s) => s.sourceInfo);
-  const moveSegment = useEditorStore((s) => s.moveSegment);
-  const [rejectedAt, setRejectedAt] = useState(0);
+  const sourcePhase = useEditorStore((s) => s.sourcePhase);
+  const moveSegmentToTrack = useEditorStore((s) => s.moveSegmentToTrack);
+  const setSegmentPolarity = useEditorStore((s) => s.setSegmentPolarity);
+  const pxPerSecond = useTransportStore((s) => s.pxPerSecond);
+  const expandedTrackIndex = useTransportStore((s) => s.expandedTrackIndex);
+  const activeTrackIndex = useTransportStore((s) => s.activeTrackIndex);
+  const setActiveTrack = useTransportStore((s) => s.setActiveTrack);
+  const seek = useTransportStore((s) => s.seek);
+  const setSelection = useTransportStore((s) => s.setSelection);
+  const selected = useSelectionStore((s) => s.selected);
+  const selectOnly = useSelectionStore((s) => s.selectOnly);
+  const toggleSelect = useSelectionStore((s) => s.toggle);
+  const setLasso = useSelectionStore((s) => s.setLasso);
+  const commitLasso = useSelectionStore((s) => s.commitLasso);
+  const onShortcutKeyDown = useEditorShortcuts();
+  const { scrub } = useTransport();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const lanesRef = useRef<HTMLUListElement>(null);
+  const lassoActiveRef = useRef(false);
+  /** Ruler drag: the frame where the pointer went down (null when not dragging). */
+  const selectDragRef = useRef<number | null>(null);
 
-  const requestMove = (trackIndex: number, segmentId: string, positionFrames: number): boolean => {
-    const ok = moveSegment(trackIndex, segmentId, positionFrames);
-    if (!ok) setRejectedAt((n) => n + 1);
-    return ok;
+  /** Lane top/bottom rectangles in the lanes' y-space (for lasso hit-testing across tracks, FR-011). */
+  const laneGeometry = (): LaneGeometry[] => {
+    const ul = lanesRef.current;
+    if (!ul) return [];
+    const ulTop = ul.getBoundingClientRect().top;
+    return Array.from(ul.querySelectorAll<HTMLElement>('[data-slot="track-lane-area"]')).map((el, i) => {
+      const r = el.getBoundingClientRect();
+      return { trackIndex: edl.tracks[i].index, top: r.top - ulTop, bottom: r.bottom - ulTop };
+    });
   };
 
+  /** Begin a lasso on empty lane space (not a segment, not the header column). */
+  const onLassoDown = (event: ReactPointerEvent<HTMLUListElement>): void => {
+    const target = event.target as HTMLElement;
+    if (!target.closest('[data-slot="track-lane-area"]') || target.closest('[data-slot="segment-block"]')) return;
+    const ul = lanesRef.current;
+    if (!ul) return;
+    const rect = ul.getBoundingClientRect();
+    const x = event.clientX - rect.left - HEADER_PX;
+    const y = event.clientY - rect.top;
+    lassoActiveRef.current = true;
+    setLasso({ x0: x, y0: y, x1: x, y1: y });
+    ul.setPointerCapture?.(event.pointerId);
+  };
+
+  const onLassoMove = (event: ReactPointerEvent<HTMLUListElement>): void => {
+    if (!lassoActiveRef.current) return;
+    const ul = lanesRef.current;
+    const current = useSelectionStore.getState().lasso;
+    if (!ul || !current) return;
+    const rect = ul.getBoundingClientRect();
+    setLasso({ ...current, x1: event.clientX - rect.left - HEADER_PX, y1: event.clientY - rect.top });
+  };
+
+  const onLassoUp = (): void => {
+    if (!lassoActiveRef.current) return;
+    lassoActiveRef.current = false;
+    commitLasso(edl, pxPerSecond, laneGeometry()); // selects intersected segments, then clears the rect
+  };
+
+  /** Live within-track drag: snap to the nearest legal position (FR-007). */
+  const requestMove = (trackIndex: number, segmentId: string, positionFrames: number): boolean => {
+    moveSegmentToTrack(trackIndex, segmentId, trackIndex, positionFrames);
+    return true;
+  };
+
+  const isSegmentSelected = (trackIndex: number, segmentId: string): boolean =>
+    selected.some((r) => r.trackIndex === trackIndex && r.segmentId === segmentId);
+
+  const sampleRate = edl.timeline.sampleRate;
   const totalSeconds = timelineSeconds(edl);
-  const timelineWidth = totalSeconds * EDITOR_PX_PER_SECOND;
+  const timelineWidth = totalSeconds * pxPerSecond;
+
+  /** Frame at a pointer x within the ruler element. */
+  const frameAt = (event: ReactPointerEvent<HTMLDivElement>): number => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, event.clientX - rect.left);
+    return Math.round((x / pxPerSecond) * sampleRate);
+  };
+
+  /** Ruler pointer-down: seek here and arm a possible selection drag (FR-004/FR-014). */
+  const onRulerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const frame = frameAt(event);
+    selectDragRef.current = frame;
+    seek(frame);
+    setSelection(null);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  /**
+   * Ruler drag → audition the audio under the pointer (scrub, FR-009) with the playhead following,
+   * and once past a small threshold set a sample-accurate selection (FR-014).
+   */
+  const onRulerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const start = selectDragRef.current;
+    if (start === null) return;
+    const current = frameAt(event);
+    scrub(current); // playhead + audio follow the pointer
+    if (Math.abs(current - start) * (pxPerSecond / sampleRate) < 3) return; // ignore < 3px jitter
+    setSelection({ inFrames: Math.min(start, current), outFrames: Math.max(start, current) });
+  };
+
+  const onRulerUp = (): void => {
+    selectDragRef.current = null;
+  };
 
   return (
+    // The editor section hosts keyboard shortcuts (FR-013/FR-014) — a deliberate container listener.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section
       aria-label={t('editor.timeline.label')}
       className="bg-editor-surface-1 ring-border flex min-h-0 flex-1 flex-col overflow-hidden rounded-md ring-1 ring-inset"
+      onKeyDown={onShortcutKeyDown}
     >
-      <p role="status" aria-live="polite" className="sr-only">
-        {rejectedAt > 0 ? t('editor.edl.overlapRejected') : ''}
-      </p>
+      {/* Timeline controls: undo/redo, zoom, track focus. */}
+      <div className="border-border flex items-center gap-3 border-b px-2 py-1">
+        <UndoRedoControls />
+        <ZoomControls getViewportWidth={() => scrollRef.current?.clientWidth ?? 0} />
+        <TrackFocusControls trackIndex={activeTrackIndex} />
+        <AddTrackControl />
+        <SelectionControls />
+      </div>
 
       {/* One scroll region: ruler + every lane scroll together (single bottom scrollbar). */}
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-        <div className="w-max min-w-full">
+      <div ref={scrollRef} className="scrollbar-thin min-h-0 flex-1 overflow-auto">
+        <div className="relative w-max min-w-full">
           {/* Ruler row — sticky top; the corner spacer is sticky both ways. */}
           <div className="sticky top-0 z-20 flex">
             <div
               aria-hidden
               className="border-border bg-editor-surface-2 sticky left-0 z-30 w-44 shrink-0 border-r border-b"
             />
-            <EditorRuler seconds={totalSeconds} pxPerSecond={EDITOR_PX_PER_SECOND} />
+            <div
+              onPointerDown={onRulerDown}
+              onPointerMove={onRulerMove}
+              onPointerUp={onRulerUp}
+              onPointerCancel={onRulerUp}
+              className="cursor-text"
+            >
+              <EditorRuler seconds={totalSeconds} pxPerSecond={pxPerSecond} />
+            </div>
           </div>
 
-          {/* Track rows. */}
-          <ul aria-label={t('editor.timeline.tracks')} className="divide-border divide-y">
+          {/* Selection highlight + playhead overlays — offset past the header column (FR-002/FR-014). */}
+          <SelectionOverlay sampleRate={sampleRate} pxPerSecond={pxPerSecond} offsetPx={HEADER_PX} />
+          <Playhead sampleRate={sampleRate} pxPerSecond={pxPerSecond} offsetPx={HEADER_PX} />
+          <LassoOverlay offsetPx={HEADER_PX} />
+
+          {/* Track rows. The lanes host the lasso gesture (FR-011) — a deliberate container listener. */}
+          <ul
+            ref={lanesRef}
+            aria-label={t('editor.timeline.tracks')}
+            className="divide-border divide-y"
+            onPointerDown={onLassoDown}
+            onPointerMove={onLassoMove}
+            onPointerUp={onLassoUp}
+            onPointerCancel={onLassoUp}
+          >
             {edl.tracks.map((track, index) => (
               <li key={track.id} className="flex">
-                <div className="bg-editor-surface-2 sticky left-0 z-10 shrink-0">
+                <div
+                  className="bg-editor-surface-2 sticky left-0 z-10 flex shrink-0 flex-col data-[active=true]:ring-primary/60 data-[active=true]:ring-1 data-[active=true]:ring-inset"
+                  data-active={index === activeTrackIndex}
+                  onPointerDownCapture={() => setActiveTrack(track.index)}
+                >
                   <TrackHeader track={toHeaderModel(track, t('editor.track.name', { n: index + 1 }))} />
+                  <div className="border-border border-t px-2 py-1">
+                    <TrackControls trackIndex={track.index} trackName={t('editor.track.name', { n: index + 1 })} />
+                  </div>
                 </div>
-                <div className="shrink-0 py-1" style={{ width: `${timelineWidth}px` }}>
-                  <TrackLane className="w-full min-w-0">
+                <div
+                  data-slot="track-lane-area"
+                  className="shrink-0 py-1"
+                  style={{ width: `${timelineWidth}px`, height: `${laneHeight(index, expandedTrackIndex)}px` }}
+                >
+                  <TrackLane className="h-full w-full min-w-0">
                     {track.segments.length > 0 ? (
                       track.segments.map((segment) => (
                         <SegmentBlock
                           key={segment.id}
                           segment={segment}
-                          sampleRate={edl.timeline.sampleRate}
+                          sampleRate={sampleRate}
+                          pxPerSecond={pxPerSecond}
                           peaks={peaksBySource[segment.sourceFileId]}
                           label={sourceNames[segment.sourceFileId] ?? segment.sourceFileId}
                           info={sourceInfo[segment.sourceFileId]}
+                          phaseDetected={sourcePhase[segment.sourceFileId] === true}
+                          polarityApplied={segment.polarityInverted === true}
+                          selected={isSegmentSelected(track.index, segment.id)}
+                          onSelect={(additive) => {
+                            setActiveTrack(track.index);
+                            const ref = { trackIndex: track.index, segmentId: segment.id };
+                            if (additive) toggleSelect(ref);
+                            else selectOnly(ref);
+                          }}
+                          onTogglePolarity={() =>
+                            setSegmentPolarity(track.index, segment.id, !segment.polarityInverted)
+                          }
                           onRequestMove={(positionFrames) =>
                             requestMove(track.index, segment.id, positionFrames)
                           }

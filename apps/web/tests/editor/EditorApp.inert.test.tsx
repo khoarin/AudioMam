@@ -4,15 +4,18 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
 import { EditorApp } from '@features/editor/EditorApp';
 
-// SC-003 / FR-005: placeholders are visibly non-functional — activating them does nothing and
-// throws no error (no audio/record/edit/import/persistence exists this sprint).
-describe('Editor placeholders are inert', () => {
-  it('transport controls are marked non-functional and do nothing when activated', async () => {
+// Sprint 16 (feature 024): transport is now LIVE (Play is a real, enabled control). Record remains
+// inert until Sprint 19. Activating the controls on an empty edit surfaces no error/alert.
+describe('Editor transport & inert placeholders', () => {
+  it('transport play is functional in S16 while Record stays inert', async () => {
     const user = userEvent.setup();
     renderWithProviders(<EditorApp />);
 
     const play = screen.getByRole('button', { name: 'Play' });
-    expect(play).toHaveAttribute('aria-disabled', 'true');
+    expect(play).not.toHaveAttribute('aria-disabled', 'true');
+
+    // Record is still a non-functional placeholder (recording arrives S19).
+    expect(screen.getByRole('button', { name: 'Record' })).toHaveAttribute('aria-disabled', 'true');
 
     await user.click(play);
     await user.click(screen.getByRole('button', { name: 'Record' }));

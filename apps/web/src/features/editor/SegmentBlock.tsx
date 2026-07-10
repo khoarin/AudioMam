@@ -2,6 +2,7 @@ import { type PointerEvent as ReactPointerEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Segment, framesToSeconds, secondsToFrames, segmentLength } from './engine/edlModel';
 import { WaveformView } from './WaveformView';
+import { PhaseFixAction } from './PhaseFixAction';
 import type { Peaks } from './engine/waveform';
 import type { SourceInfo } from './editorStore';
 import type { MediaFormat } from '@lib/apiClient';
@@ -49,8 +50,20 @@ export interface SegmentBlockProps {
   label: string;
   /** Technical facts about the source, shown as an EDL-style readout. */
   info?: SourceInfo;
+  /** Horizontal scale (CSS px per second); defaults to the base scale. Zoom drives this (S16). */
+  pxPerSecond?: number;
+  /** Stereo phase inversion detected on the source (FR-018) — shows the fix marker. */
+  phaseDetected?: boolean;
+  /** The reversible phase fix is applied to this segment (FR-019). */
+  polarityApplied?: boolean;
+  /** Toggle the non-destructive phase fix (undoable). Omit → no phase affordance. */
+  onTogglePolarity?: () => void;
   /** Request a new start position (frames). Returns false if rejected (overlap). Omit → read-only. */
   onRequestMove?: (positionFrames: number) => boolean;
+  /** This segment is part of the current selection — rendered in the selected color (FR-005). */
+  selected?: boolean;
+  /** Select this segment; `additive` (modifier-click) toggles it in the multi-selection (FR-006). */
+  onSelect?: (additive: boolean) => void;
 }
 
 export function SegmentBlock({
@@ -59,15 +72,18 @@ export function SegmentBlock({
   peaks,
   label,
   info,
+  pxPerSecond = EDITOR_PX_PER_SECOND,
+  phaseDetected = false,
+  polarityApplied = false,
+  onTogglePolarity,
   onRequestMove,
+  selected = false,
+  onSelect,
 }: Readonly<SegmentBlockProps>) {
   const { t } = useTranslation();
   const dragRef = useRef<{ startX: number; startPos: number } | null>(null);
-  const left = framesToSeconds(segment.positionFrames, sampleRate) * EDITOR_PX_PER_SECOND;
-  const width = Math.max(
-    8,
-    framesToSeconds(segmentLength(segment), sampleRate) * EDITOR_PX_PER_SECOND,
-  );
+  const left = framesToSeconds(segment.positionFrames, sampleRate) * pxPerSecond;
+  const width = Math.max(8, framesToSeconds(segmentLength(segment), sampleRate) * pxPerSecond);
   const nudge = Math.max(1, Math.round(sampleRate * 0.1)); // 100 ms per arrow key press
   const interactive = Boolean(onRequestMove);
 
@@ -83,6 +99,7 @@ export function SegmentBlock({
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    onSelect?.(event.ctrlKey || event.metaKey);
     if (!onRequestMove) return;
     dragRef.current = { startX: event.clientX, startPos: segment.positionFrames };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -91,7 +108,7 @@ export function SegmentBlock({
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || !onRequestMove) return;
-    const deltaSeconds = (event.clientX - drag.startX) / EDITOR_PX_PER_SECOND;
+    const deltaSeconds = (event.clientX - drag.startX) / pxPerSecond;
     const target = Math.max(0, drag.startPos + secondsToFrames(deltaSeconds, sampleRate));
     onRequestMove(target);
   };
@@ -143,12 +160,15 @@ export function SegmentBlock({
       aria-label={t('editor.edl.segment', { name: label })}
       title={title}
       {...interactiveProps}
-      className="focus-visible:ring-ring absolute top-1 bottom-1 overflow-hidden rounded-md border-l-[3px] shadow-[0_1px_3px_rgba(0,0,0,0.35)] focus-visible:ring-2 focus-visible:outline-none"
+      data-selected={selected}
+      className="focus-visible:ring-ring absolute top-1 bottom-1 overflow-hidden rounded-md border-l-[3px] shadow-[0_1px_3px_rgba(0,0,0,0.35)] focus-visible:ring-2 focus-visible:outline-none data-[selected=true]:ring-primary data-[selected=true]:ring-2 data-[selected=true]:ring-inset"
       style={{
         left: `${left}px`,
         width: `${width}px`,
-        borderLeftColor: 'var(--color-clip)',
-        backgroundColor: 'color-mix(in oklch, var(--color-clip) 14%, transparent)',
+        borderLeftColor: selected ? 'var(--color-primary)' : 'var(--color-clip)',
+        backgroundColor: selected
+          ? 'color-mix(in oklch, var(--color-primary) 22%, transparent)'
+          : 'color-mix(in oklch, var(--color-clip) 14%, transparent)',
         cursor: interactive ? 'grab' : undefined,
       }}
     >
@@ -170,6 +190,9 @@ export function SegmentBlock({
       <span className="text-muted-foreground absolute bottom-0.5 left-1 z-1 font-mono text-[9px]">
         {timecode(srcInSec)}–{timecode(srcOutSec)}
       </span>
+      {(phaseDetected || polarityApplied) && onTogglePolarity && (
+        <PhaseFixAction applied={polarityApplied} onToggle={onTogglePolarity} />
+      )}
     </div>
   );
 }
