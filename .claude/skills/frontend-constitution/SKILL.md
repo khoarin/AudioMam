@@ -37,7 +37,10 @@ front-end engineering standards directly (no Spec Kit workflow required).
   data); static cross-cutting → Context.
 - **§IV Hooks/Effects**: Rules of Hooks; effects for synchronization not derivation; cleanup.
 - **§V Performance**: measured memoization; stable keys; route code-splitting.
-- **§VI Accessibility**: semantic HTML, keyboard, labels; `eslint-plugin-jsx-a11y` clean.
+- **§VI Accessibility**: semantic HTML, keyboard, labels; `eslint-plugin-jsx-a11y` clean. **Every
+  button shows a hover/focus tooltip with its action label — and its keyboard shortcut when it has one**
+  (platform-aware ⌘/Ctrl, matching the real handler). Use the shared shadcn `Tooltip` (+ app-level
+  `TooltipProvider`) via a reusable wrapper like `TooltipButton`; never the native `title` attribute.
 - **§VII i18n**: no hardcoded strings — react-i18next (en + vi), UTF-8.
 - **§VIII Tailwind v4**: CSS-first `@theme` semantic tokens (`bg-background`, `text-foreground`,
   `bg-primary`, `text-destructive`…), `[data-theme]` dark mode; variants via `cva` + `cn`

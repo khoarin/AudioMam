@@ -1,5 +1,7 @@
 {
-  "app": { "title": "AudioMam" },
+  "app": {
+    "title": "AudioMam"
+  },
   "theme": {
     "toggle": "Chuyển giao diện",
     "light": "Sáng",
@@ -42,8 +44,15 @@
     "username_required": "Vui lòng nhập tên đăng nhập.",
     "password_required": "Vui lòng nhập mật khẩu."
   },
-  "sample": { "run": "Chạy thao tác mẫu", "result": "Kết quả" },
-  "language": { "label": "Ngôn ngữ", "en": "Tiếng Anh", "vi": "Tiếng Việt" },
+  "sample": {
+    "run": "Chạy thao tác mẫu",
+    "result": "Kết quả"
+  },
+  "language": {
+    "label": "Ngôn ngữ",
+    "en": "Tiếng Anh",
+    "vi": "Tiếng Việt"
+  },
   "catalog": {
     "title": "Thư mục",
     "search": {
@@ -187,7 +196,11 @@
     "browser": {
       "toolbar": "Thanh công cụ trình duyệt tệp",
       "modes": "Chế độ hiển thị",
-      "mode": { "detail": "Chi tiết", "mosaic": "Lưới", "snippet": "Tóm tắt" },
+      "mode": {
+        "detail": "Chi tiết",
+        "mosaic": "Lưới",
+        "snippet": "Tóm tắt"
+      },
       "refresh": "Làm mới",
       "files": "Tệp",
       "noFolderSelected": "Chưa chọn thư mục.",
@@ -380,6 +393,48 @@
       "dropHint": "Thả vào đây để thêm vào bản dựng",
       "overlapRejected": "Các đoạn trên cùng một rãnh không được chồng lên nhau."
     },
+    "segment": {
+      "cut": "Cắt",
+      "copy": "Sao chép",
+      "paste": "Dán",
+      "delete": "Xóa",
+      "split": "Tách tại đầu đọc",
+      "trimSilence": "Cắt khoảng lặng",
+      "lock": "Khóa",
+      "unlock": "Mở khóa",
+      "rename": "Đổi tên",
+      "recolor": "Màu",
+      "nameLabel": "Tên đoạn",
+      "namePlaceholder": "Đặt tên cho đoạn",
+      "lockedTitle": "Đã khóa — mở khóa để chỉnh sửa",
+      "lockedFeedback": "Đoạn này đã bị khóa.",
+      "allSilent": "Đoạn hoàn toàn im lặng — không có gì để cắt.",
+      "deleteTrackConfirm": "Rãnh này có đoạn đã khóa. Xóa rãnh cùng các đoạn của nó?",
+      "colorName": {
+        "clip-default": "Mặc định",
+        "clip-amber": "Hổ phách",
+        "clip-blue": "Xanh dương",
+        "clip-green": "Xanh lá",
+        "clip-rose": "Hồng",
+        "clip-violet": "Tím",
+        "clip-cyan": "Xanh lơ"
+      },
+      "processing": "Xử lý mức & thời gian",
+      "gain": "Khuếch đại (dB)",
+      "gainUp": "Tăng 1 dB",
+      "gainDown": "Giảm 1 dB",
+      "volume": "Âm lượng",
+      "pan": "Pan",
+      "panCenter": "Giữa",
+      "panLeft": "Trái {{pct}}%",
+      "panRight": "Phải {{pct}}%",
+      "normalize": "Chuẩn hóa",
+      "fadeIn": "Fade vào (giây)",
+      "fadeOut": "Fade ra (giây)",
+      "stretch": "Kéo giãn (×)",
+      "stretchPending": "Đang tính kéo giãn thời gian…",
+      "stretchRefused": "Không thể kéo giãn — sẽ chồng lên đoạn kế tiếp. Hãy dọn chỗ trước."
+    },
     "edits": {
       "save": "Lưu",
       "saveTitle": "Lưu bản dựng",
@@ -438,6 +493,108 @@
       "speed2x": "Tốc độ 2×",
       "blocked": "Không thể phát — thiếu nguồn âm thanh. Hãy khôi phục hoặc xóa đoạn để phát."
     },
+    "recording": {
+      "arm": "Bật ghi âm cho rãnh",
+      "armed": "Đã bật ghi âm",
+      "recording": "Đang ghi âm…",
+      "monitoring": "Đang nghe các rãnh hiện có",
+      "stop": "Dừng ghi âm",
+      "destination": "Đích ghi âm",
+      "destinationReserved": "Tệp trống đã đặt trước",
+      "destinationNew": "Tệp mới",
+      "chooseFile": "Chọn một tệp trống",
+      "chooseFolder": "Chọn thư mục",
+      "selectFolder": "Hãy chọn một thư mục trong trình duyệt trước",
+      "noEmptyFiles": "Không có tệp trống trong thư mục này",
+      "noDestination": "Hãy chỉ định đích ghi âm trước",
+      "review": "Xem lại đoạn ghi",
+      "keep": "Giữ",
+      "discard": "Bỏ",
+      "marker": "Đánh dấu",
+      "markerGlyph": "Điểm đánh dấu",
+      "previewHead": "Nghe thử đầu",
+      "previewTail": "Nghe thử cuối",
+      "device": "Thiết bị đầu vào",
+      "deviceDefault": "Đầu vào mặc định",
+      "title": "Ghi âm",
+      "destinationEmpty": "Tệp trống",
+      "meter": "Mức đầu vào",
+      "waveform": "Dạng sóng ghi âm trực tiếp",
+      "setupTitle": "Thiết lập ghi âm",
+      "recordingTitle": "Đang ghi âm — {{name}}",
+      "requestingInput": "Đang xin quyền truy cập micrô…",
+      "chooseFolderFirst": "Hãy chọn thư mục trước",
+      "fileName": "Tên tệp",
+      "fileNamePlaceholder": "ghi-am",
+      "continue": "Tiếp tục",
+      "cancel": "Hủy",
+      "record": "Ghi âm",
+      "pause": "Tạm dừng ghi",
+      "resume": "Tiếp tục ghi",
+      "play": "Phát bản ghi",
+      "stopPlay": "Dừng phát",
+      "save": "Lưu bản ghi",
+      "meterLeft": "Mức đầu vào, kênh trái",
+      "meterRight": "Mức đầu vào, kênh phải",
+      "inputLevel": "Mức đầu vào micrô",
+      "elapsed": "Thời gian đã ghi",
+      "errorDenied": "Quyền truy cập micrô bị từ chối. Hãy cho phép để ghi âm.",
+      "errorNoDevice": "Không tìm thấy thiết bị đầu vào âm thanh.",
+      "errorInsecure": "Ghi âm cần kết nối an toàn (HTTPS).",
+      "errorUnavailable": "Trình duyệt này không hỗ trợ ghi âm.",
+      "errorSaveFailed": "Không thể lưu đoạn ghi. Hãy thử lại.",
+      "errorConflict": "Tệp đó đã có âm thanh — hãy chọn tệp trống khác hoặc ghi vào tệp mới."
+    },
+    "punch": {
+      "setIn": "Đặt điểm vào punch",
+      "setOut": "Đặt điểm ra punch",
+      "arm": "Kích hoạt punch",
+      "record": "Bắt đầu ghi punch",
+      "stop": "Dừng punch",
+      "keep": "Giữ bản ghi",
+      "discard": "Bỏ bản ghi",
+      "status": {
+        "armed": "Punch đã sẵn sàng — nhấn Bắt đầu ghi punch",
+        "preroll": "Chạy trước…",
+        "recording": "Đang ghi punch…",
+        "postroll": "Chạy sau…",
+        "review": "Giữ hoặc bỏ bản ghi"
+      },
+      "lockedRefusal": "Vùng punch chồng lên đoạn bị khóa — hãy mở khóa trước",
+      "saveFailed": "Lưu bản ghi punch thất bại — thử Giữ bản ghi lại hoặc bỏ",
+      "failed": "Ghi punch thất bại",
+      "regionLabel": "Vùng punch",
+      "inMarker": "Điểm vào punch",
+      "outMarker": "Điểm ra punch",
+      "rerecord": "Ghi lại câu",
+      "armedBusy": "Rãnh này đang ghi punch — chỉnh sửa trên nó phải chờ đến khi bản ghi kết thúc",
+      "liveWaveform": "Sóng âm punch đang ghi trực tiếp"
+    },
+    "export": {
+      "action": "Xuất",
+      "title": "Xuất bản chỉnh sửa",
+      "format": "Định dạng",
+      "format_mp3": "MP3",
+      "format_bwf": "Broadcast WAV",
+      "download": "Tải xuống",
+      "exporting": "Đang xuất…",
+      "cancel": "Hủy",
+      "close": "Đóng",
+      "stage_rendering": "Đang kết xuất bản trộn…",
+      "stage_uploading": "Đang tải lên & mã hóa…",
+      "emptyHint": "Thêm âm thanh vào dòng thời gian trước khi xuất.",
+      "errorEmpty": "Chưa có gì để xuất.",
+      "errorUnresolved": "Một số âm thanh trong bản chỉnh sửa này không truy cập được. Đã hủy xuất.",
+      "errorTooLarge": "Bản chỉnh sửa này quá lớn để xuất (trên 2 GiB).",
+      "errorTranscode": "Không thể mã hóa bản xuất. Hãy thử lại.",
+      "errorFailed": "Xuất thất bại. Hãy thử lại.",
+      "errorSink": "Thư mục theo dõi không khả dụng. Hãy kiểm tra cấu hình và quyền ghi.",
+      "destination": "Đích đến",
+      "destination_download": "Tải về thiết bị này",
+      "destination_watch-folder": "Thư mục theo dõi",
+      "exportAction": "Xuất",
+      "watchDone": "Đã xuất vào thư mục theo dõi với tên \"{{name}}\"."
+    },
     "zoom": {
       "label": "Thu phóng",
       "in": "Phóng to",
@@ -485,7 +642,9 @@
       "add": "Thêm rãnh",
       "delete": "Xóa rãnh {{name}}",
       "outputLevel": "Mức đầu ra rãnh {{name}} (dB)",
-      "inputLevel": "Mức đầu vào rãnh {{name}} (dB)"
+      "inputLevel": "Mức đầu vào rãnh {{name}} (dB)",
+      "fadeIn": "Fade vào rãnh {{name}}",
+      "fadeOut": "Fade ra rãnh {{name}}"
     },
     "select": {
       "all": "Chọn tất cả đoạn",
@@ -512,7 +671,10 @@
   "shell": {
     "appLabel": "Không gian làm việc AudioMam",
     "brand": "AudioMam",
-    "documentTitle": { "sample": "Thời sự 19h", "sampleMeta": "thoisu_19h.edl · đã lưu" },
+    "documentTitle": {
+      "sample": "Thời sự 19h",
+      "sampleMeta": "thoisu_19h.edl · đã lưu"
+    },
     "menu": {
       "label": "Trình đơn ứng dụng",
       "file": "Tệp",
@@ -631,8 +793,13 @@
       "notAvailable": "Chưa khả dụng",
       "hint": "Bảng này sẽ có ở giai đoạn sau."
     },
-    "inspector": { "label": "Các bảng thông tin" },
-    "workspaceSelector": { "label": "Không gian làm việc", "default": "Biên tập tin" },
+    "inspector": {
+      "label": "Các bảng thông tin"
+    },
+    "workspaceSelector": {
+      "label": "Không gian làm việc",
+      "default": "Biên tập tin"
+    },
     "workspaces": {
       "builtin": "Mặc định",
       "unsavedDot": "Bố cục có thay đổi chưa lưu",
@@ -692,14 +859,31 @@
         "unexpected": "Đã xảy ra lỗi."
       }
     },
-    "notifications": { "label": "Thông báo" },
-    "sideNav": { "label": "Điều hướng bên", "search": "Tìm file…" },
+    "notifications": {
+      "label": "Thông báo"
+    },
+    "sideNav": {
+      "label": "Điều hướng bên",
+      "search": "Tìm file…"
+    },
     "status": {
       "label": "Thanh trạng thái",
-      "save": { "label": "Trạng thái lưu", "value": "Đã lưu" },
-      "selection": { "label": "Vùng chọn", "value": "Chưa chọn" },
-      "dock": { "label": "Bố cục", "value": "Mặc định" },
-      "format": { "label": "Định dạng", "value": "48 kHz" }
+      "save": {
+        "label": "Trạng thái lưu",
+        "value": "Đã lưu"
+      },
+      "selection": {
+        "label": "Vùng chọn",
+        "value": "Chưa chọn"
+      },
+      "dock": {
+        "label": "Bố cục",
+        "value": "Mặc định"
+      },
+      "format": {
+        "label": "Định dạng",
+        "value": "48 kHz"
+      }
     }
   },
   "errors": {
@@ -709,7 +893,10 @@
       "body": "Trang bạn tìm không tồn tại.",
       "home": "Về trang chủ"
     },
-    "route": { "title": "Đã xảy ra lỗi", "home": "Về trang chủ" },
+    "route": {
+      "title": "Đã xảy ra lỗi",
+      "home": "Về trang chủ"
+    },
     "auth": {
       "invalid_credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
       "invalid_request": "Vui lòng nhập tên đăng nhập và mật khẩu."
@@ -751,6 +938,8 @@
       "transcode_failed": "Không thể chuyển đổi âm thanh để xuất/tải xuống.",
       "sink_unavailable": "Không truy cập được đích xuất. Kiểm tra thư mục theo dõi rồi thử lại."
     },
-    "server": { "unexpected_error": "Đã xảy ra lỗi không mong muốn." }
+    "server": {
+      "unexpected_error": "Đã xảy ra lỗi không mong muốn."
+    }
   }
 }

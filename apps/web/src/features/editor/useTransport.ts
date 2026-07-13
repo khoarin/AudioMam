@@ -12,6 +12,22 @@ import type { MediaFormat } from '@lib/apiClient';
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
 /**
+ * The editor's source resolver: source id → media URL + format from the store's `sourceInfo`
+ * (Sprint 16; extracted in spec 030 so the punch session shares the exact playback resolution).
+ */
+export function useSourceResolver(): SourceResolver {
+  const sourceInfo = useEditorStore((s) => s.sourceInfo);
+  return useCallback(
+    (id) => {
+      const format = sourceInfo[id]?.format as MediaFormat | undefined;
+      if (!format) return null;
+      return { url: `${API_BASE}/files/${id}/media`, format };
+    },
+    [sourceInfo],
+  );
+}
+
+/**
  * Wires the transport UI to the transport store, the editor store, and the Web-Audio engine
  * (Sprint 16, feature 024). Play/Pause/Stop/seek/speed live here so `TransportBar` stays a thin,
  * keyboard-operable view. Playback is blocked while the edit references an unresolved source
@@ -21,7 +37,6 @@ export function useTransport() {
   const engine = getPlaybackEngine();
   const edl = useEditorStore((s) => s.edl);
   const unresolvedSourceIds = useEditorStore((s) => s.unresolvedSourceIds);
-  const sourceInfo = useEditorStore((s) => s.sourceInfo);
 
   const status = useTransportStore((s) => s.status);
   const rate = useTransportStore((s) => s.rate);
@@ -33,14 +48,13 @@ export function useTransport() {
 
   const blocked = hasUnresolved(edl, unresolvedSourceIds);
 
-  const resolveSource: SourceResolver = useCallback(
-    (id) => {
-      const format = sourceInfo[id]?.format as MediaFormat | undefined;
-      if (!format) return null;
-      return { url: `${API_BASE}/files/${id}/media`, format };
-    },
-    [sourceInfo],
-  );
+  /** Where the playhead returns to when playback finishes: the selection start, or 0 if none. */
+  const homeFrames = useCallback((): number => {
+    const sel = useTransportStore.getState().selection;
+    return sel ? Math.min(sel.inFrames, sel.outFrames) : 0;
+  }, []);
+
+  const resolveSource = useSourceResolver();
 
   const play = useCallback(() => {
     if (blocked) return;
@@ -57,7 +71,10 @@ export function useTransport() {
       { startFrames: playheadFrames, rate, stopAtFrames: stops[0] ?? null },
       {
         onPositionFrames: (frames) => setPlayhead(frames),
-        onEnded: () => setStatus('stopped'),
+        onEnded: () => {
+          setStatus('stopped');
+          setPlayhead(homeFrames()); // return to the selection start (or 0)
+        },
         onError: () => setStatus('stopped'),
       },
     );
@@ -72,6 +89,7 @@ export function useTransport() {
     rate,
     setStatus,
     setPlayhead,
+    homeFrames,
   ]);
 
   /** Play a bounded timeline range [startFrames, endFrames) — used by play-around (FR-015). */
@@ -86,12 +104,15 @@ export function useTransport() {
         { startFrames, rate, stopAtFrames: endFrames },
         {
           onPositionFrames: (frames) => setPlayhead(frames),
-          onEnded: () => setStatus('stopped'),
+          onEnded: () => {
+            setStatus('stopped');
+            setPlayhead(homeFrames()); // return to the selection start (or 0)
+          },
           onError: () => setStatus('stopped'),
         },
       );
     },
-    [blocked, engine, edl, resolveSource, rate, seekStore, setStatus, setPlayhead],
+    [blocked, engine, edl, resolveSource, rate, seekStore, setStatus, setPlayhead, homeFrames],
   );
 
   const pause = useCallback(() => {

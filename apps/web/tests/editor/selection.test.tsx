@@ -67,11 +67,11 @@ describe('SelectionControls (US4)', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /play after/i }));
-    // ~2 s after end: 240000 → 336000
+    // From the selection end to the end of the track: 240000 → 480000 (10 s edit).
     expect(engineMock.play).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.anything(),
-      expect.objectContaining({ startFrames: 240_000, stopAtFrames: 336_000 }),
+      expect.objectContaining({ startFrames: 240_000, stopAtFrames: 480_000 }),
       expect.anything(),
     );
 

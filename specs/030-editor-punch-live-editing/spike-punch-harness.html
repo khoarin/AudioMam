@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Punch alignment spike harness (030 T001)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.2rem; } h2 { font-size: 1rem; margin-top: 1.5rem; }
+  .banner { background: #fff3cd; border: 1px solid #ffe08a; padding: .75rem 1rem; border-radius: 6px; }
+  button { font: inherit; padding: .4rem .8rem; margin: .25rem .25rem 0 0; cursor: pointer; }
+  table { border-collapse: collapse; margin-top: .5rem; } td, th { border: 1px solid #ddd; padding: .3rem .6rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  #log { white-space: pre-wrap; background: #f6f8fa; border: 1px solid #eaecef; border-radius: 6px; padding: .75rem; margin-top: .75rem; min-height: 3rem; }
+  code { background: #f0f0f0; padding: 0 .25rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Punch alignment spike harness — 030 T001 (Principle V gate, SC-012)</h1>
+
+<p class="banner"><strong>Spike artifact — operator-run, not shipped code.</strong> Extends the
+Sprint-19 harness (<code>specs/027-editor-recording/spike-latency-harness.html</code>, whose spike was
+never executed) to the <em>shared-context punch round-trip</em>. Serve over <code>https</code> or
+<code>localhost</code>; prefer a wired loopback (headphone-out → line-in). It answers, with measured
+numbers: (1) the capture-latency offset the punch trim must apply, (2) the residual splice
+misalignment after trimming with that offset, and (3) whether capture drifts against reference
+playback over a long take on one shared <code>AudioContext</code>. Record results in
+<code>research.md §1</code> and set <code>PUNCH_SPLICE_BUDGET_MS</code>.</p>
+
+<h2>E1 — exposed latency (offset candidates)</h2>
+<button id="e1">Read latencies</button>
+<table><tbody>
+  <tr><th>sampleRate</th><td id="sr">—</td></tr>
+  <tr><th>baseLatency (s)</th><td id="base">—</td></tr>
+  <tr><th>outputLatency (s)</th><td id="out">—</td></tr>
+  <tr><th>track.getSettings().latency (s)</th><td id="trk">—</td></tr>
+  <tr><th>E1 offset candidate = base + output (ms)</th><td id="lb">—</td></tr>
+</tbody></table>
+
+<h2>E2 — punch round-trip: reference clicks captured on the SAME context</h2>
+<p>Plays <span id="n">24</span> clicks at 500 ms spacing on the shared context (the "reference
+playback"), captures the loopback through a same-context ScriptProcessor graph (the punch capture),
+notes <code>tIn</code> from <code>context.currentTime</code>, then detects each returned click and
+reports: <strong>median offset</strong> (→ the trim compensation), <strong>residual misalignment</strong>
+after applying it (→ compare to the splice budget), and <strong>drift</strong> (linear fit of offset
+over the take — must be ~0 on one clock).</p>
+<button id="e2" disabled>Run E2 (needs mic permission + loopback)</button>
+<table><tbody>
+  <tr><th>median offset (ms) → trim compensation</th><td id="rt">—</td></tr>
+  <tr><th>residual after compensation, p95 (ms)</th><td id="resid">—</td></tr>
+  <tr><th>drift over take (ms / minute)</th><td id="drift">—</td></tr>
+  <tr><th>dropped blocks (ScriptProcessor)</th><td id="drop">—</td></tr>
+</tbody></table>
+
+<h2>Pass criteria (record the final numbers in research.md §1)</h2>
+<ul>
+  <li>Residual splice misalignment p95 ≤ <strong>PUNCH_SPLICE_BUDGET_MS</strong> (start from the 027
+      target of ~20 ms; tighten if measurements allow — a splice gap/overlap above ~20 ms is audible on voice).</li>
+  <li>Drift ≈ 0 ms/min (shared clock — any real drift fails the shared-context premise).</li>
+  <li>0 dropped blocks while ≥8 reference lanes play (add lanes with the button below).</li>
+</ul>
+<button id="load" disabled>Add 8 silent reference lanes (load test)</button>
+
+<div id="log"></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $('log').textContent += m + '\n'; };
+let ctx = null, stream = null, lanes = 0;
+
+$('e1').onclick = async () => {
+  ctx ??= new AudioContext();
+  await ctx.resume();
+  $('sr').textContent = ctx.sampleRate;
+  $('base').textContent = ctx.baseLatency?.toFixed(4) ?? 'n/a';
+  $('out').textContent = ctx.outputLatency?.toFixed(4) ?? 'n/a';
+  const lb = ((ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0)) * 1000;
+  $('lb').textContent = lb.toFixed(1);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const s = stream.getAudioTracks()[0]?.getSettings() ?? {};
+    $('trk').textContent = 'latency' in s ? Number(s.latency).toFixed(4) : 'n/a';
+    $('e2').disabled = false; $('load').disabled = false;
+    log('E1 done. Offset candidates read; mic acquired on the SAME context flow.');
+  } catch (e) { log('mic denied/unavailable: ' + e); }
+};
+
+$('load').onclick = () => {
+  // 8 near-silent looping lanes ≈ the Sprint-17 load target playing during the punch.
+  for (let i = 0; i < 8; i++) {
+    const buf = ctx.createBuffer(2, ctx.sampleRate, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let j = 0; j < d.length; j++) d[j] = (Math.random() - 0.5) * 1e-4; }
+    const n = ctx.createBufferSource(); n.buffer = buf; n.loop = true;
+    const g = ctx.createGain(); g.gain.value = 1; n.connect(g); g.connect(ctx.destination); n.start();
+    lanes++;
+  }
+  log(`load lanes now: ${lanes}`);
+};
+
+$('e2').onclick = async () => {
+  const N = 24, SPACING = 0.5, sr = ctx.sampleRate;
+  // Capture graph — same context as the reference playback (the punchSession premise).
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const sink = ctx.createGain(); sink.gain.value = 0;
+  src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+  const chunks = []; let dropped = 0; let lastT = null;
+  proc.onaudioprocess = (ev) => {
+    const t = ev.playbackTime ?? ctx.currentTime;
+    if (lastT !== null && t - lastT > (4096 / sr) * 1.5) dropped++;
+    lastT = t;
+    chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  };
+  // Reference clicks (the "playback the performer follows"), scheduled from tIn on the shared clock.
+  const tIn = ctx.currentTime + 0.3;
+  const click = ctx.createBuffer(1, Math.round(sr * 0.005), sr);
+  { const d = click.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = (1 - j / d.length); }
+  for (let i = 0; i < N; i++) { const n = ctx.createBufferSource(); n.buffer = click; n.connect(ctx.destination); n.start(tIn + i * SPACING); }
+  log(`E2 running: ${N} clicks over ${(N * SPACING).toFixed(0)} s… (tIn=${tIn.toFixed(3)})`);
+  const captureStart = ctx.currentTime; // capture engaged "at tIn" would drop pre-tIn frames; we keep all and offset below
+  await new Promise((r) => setTimeout(r, (0.3 + N * SPACING + 1) * 1000));
+  proc.onaudioprocess = null; proc.disconnect(); src.disconnect(); sink.disconnect();
+
+  // Assemble + detect click peaks (naive threshold on a 30 ms refractory).
+  const total = chunks.reduce((a, c) => a + c.length, 0);
+  const buf = new Float32Array(total); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+  const thresh = 0.2 * Math.max(...buf.map(Math.abs)); const peaks = []; let guard = 0;
+  for (let i = 0; i < buf.length; i++) {
+    if (i > guard && Math.abs(buf[i]) > thresh) { peaks.push(i); guard = i + Math.round(sr * 0.03); }
+  }
+  // Expected click k position in CAPTURE frames if latency were zero:
+  // (tIn + k*SPACING − captureStart) * sr.  Offset_k = detected − expected.
+  const offsets = [];
+  for (let k = 0; k < Math.min(N, peaks.length); k++) {
+    const expected = (tIn + k * SPACING - captureStart) * sr;
+    offsets.push(((peaks[k] - expected) / sr) * 1000);
+  }
+  offsets.sort((a, b) => a - b);
+  const median = offsets[Math.floor(offsets.length / 2)] ?? NaN;
+  const resid = offsets.map((x) => Math.abs(x - median)).sort((a, b) => a - b);
+  const p95 = resid[Math.floor(resid.length * 0.95)] ?? NaN;
+  // Drift: slope of offset over click index (ms per minute).
+  let sx = 0, sy = 0, sxy = 0, sxx = 0; const n = offsets.length;
+  offsets.forEach((y, x) => { sx += x; sy += y; sxy += x * y; sxx += x * x; });
+  const slopePerClick = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1);
+  const driftPerMin = slopePerClick * (60 / SPACING);
+  $('rt').textContent = median.toFixed(1);
+  $('resid').textContent = p95.toFixed(1);
+  $('drift').textContent = driftPerMin.toFixed(2);
+  $('drop').textContent = String(dropped);
+  log(`E2 done: ${peaks.length}/${N} clicks detected. median=${median.toFixed(1)}ms p95resid=${p95.toFixed(1)}ms drift=${driftPerMin.toFixed(2)}ms/min dropped=${dropped}`);
+  log('→ Trim compensation = median offset. Compare p95 residual to PUNCH_SPLICE_BUDGET_MS; drift must be ~0.');
+};
+</script>
+</body>
+</html>

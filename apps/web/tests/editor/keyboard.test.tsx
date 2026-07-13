@@ -7,6 +7,7 @@ import { EditorApp } from '@features/editor/EditorApp';
 describe('Editor keyboard accessibility', () => {
   it('focuses the menu bar trigger, transport controls and the account menu', () => {
     renderWithProviders(<EditorApp />);
+    // Record is always enabled since spec 028 — it opens the record dialog (the sole entry point).
 
     const fileMenu = screen.getByRole('menuitem', { name: /^file$/i });
     fileMenu.focus();

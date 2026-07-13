@@ -29,7 +29,7 @@ export function TrackHeader({ track }: { track: EditorTrack }) {
   return (
     <div
       data-slot="track-header"
-      className="flex w-44 shrink-0 flex-col gap-2 border-r border-border bg-editor-surface-2 p-2"
+      className="flex w-52 shrink-0 flex-col gap-2 border-r border-border bg-editor-surface-2 p-2"
     >
       <span className="truncate text-sm font-medium" title={track.name}>
         {track.name}

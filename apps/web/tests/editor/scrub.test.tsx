@@ -50,4 +50,24 @@ describe('Scrub (US2 / FR-009)', () => {
 
     fireEvent.pointerUp(ruler, { pointerId: 1 });
   });
+
+  it('a plain click sets a point selection (cursor) and reveals the play-around controls', () => {
+    renderWithProviders(<EditTimeline />);
+    const ruler = screen.getByRole('img', { name: /timeline ruler/i });
+
+    // No play-around controls before any selection.
+    expect(screen.queryByRole('button', { name: /play from start/i })).toBeNull();
+
+    // Click at 100px = 2 s = 96000 frames, with no drag → a zero-length (point) selection there.
+    fireEvent.pointerDown(ruler, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerUp(ruler, { pointerId: 1 });
+
+    const selection = useTransportStore.getState().selection;
+    expect(selection).toEqual({ inFrames: 96_000, outFrames: 96_000 });
+    expect(useTransportStore.getState().playheadFrames).toBe(96_000);
+
+    // The play-around buttons now appear (they operate on the cursor point).
+    expect(screen.getByRole('button', { name: /play from start/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /play up to end|play to end/i })).toBeInTheDocument();
+  });
 });

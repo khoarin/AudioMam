@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Rows3, StretchVertical } from 'lucide-react';
 import { useTransportStore } from './transportStore';
+import { TooltipButton } from './TooltipButton';
 
 /**
  * Track-focus controls (Sprint 16, feature 024, FR-017): expand the active track (this sprint the
@@ -20,18 +21,17 @@ export function TrackFocusControls({ trackIndex = 0 }: Readonly<{ trackIndex?: n
 
   return (
     <div aria-label={t('editor.trackFocus.expand')} className="flex items-center gap-1">
-      <button
-        type="button"
-        aria-label={t('editor.trackFocus.expand')}
+      <TooltipButton
+        label={t('editor.trackFocus.expand')}
         className={btn}
         data-active={expanded}
         onClick={() => toggle(trackIndex)}
       >
         <StretchVertical className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.trackFocus.reset')} className={btn} onClick={reset}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.trackFocus.reset')} className={btn} onClick={reset}>
         <Rows3 className="size-3.5" aria-hidden />
-      </button>
+      </TooltipButton>
     </div>
   );
 }

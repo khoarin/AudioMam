@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Redo2, Undo2 } from 'lucide-react';
 import { useEditorStore } from './editorStore';
 import { canRedo, canUndo } from './engine/history';
+import { TooltipButton } from './TooltipButton';
 
 /**
  * Undo / redo controls (Sprint 16, feature 024, FR-010). Reads the editor store's history and drives
@@ -21,12 +22,12 @@ export function UndoRedoControls() {
 
   return (
     <div aria-label={t('editor.menubar.edit')} className="flex items-center gap-1">
-      <button type="button" aria-label={t('editor.history.undo')} className={btn} disabled={!canUndo(history)} onClick={undo}>
+      <TooltipButton label={t('editor.history.undo')} className={btn} disabled={!canUndo(history)} onClick={undo}>
         <Undo2 className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.history.redo')} className={btn} disabled={!canRedo(history)} onClick={redo}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.history.redo')} className={btn} disabled={!canRedo(history)} onClick={redo}>
         <Redo2 className="size-3.5" aria-hidden />
-      </button>
+      </TooltipButton>
     </div>
   );
 }

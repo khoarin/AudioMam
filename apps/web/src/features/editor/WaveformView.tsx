@@ -25,6 +25,11 @@ export interface DrawWaveformOptions {
   peakColor: string;
   /** Inner RMS body color (stronger). */
   rmsColor: string;
+  /**
+   * Linear amplitude multiplier from the segment's gain (Sprint 21, US1): a boosted clip draws
+   * taller, clamped per sample to full scale so it never overflows its lane. Default 1 (unity).
+   */
+  amplitudeScale?: number;
 }
 
 /** Fraction of the half-height a full-scale sample fills (leaves a little headroom). */
@@ -44,6 +49,7 @@ function drawPeakEnvelope(
   columns: number,
   mid: number,
   scale: number,
+  amp: number,
 ): void {
   for (let x = 0; x < columns; x++) {
     const [start, end] = columnRange(peaks.length, x, columns);
@@ -53,8 +59,8 @@ function drawPeakEnvelope(
       if (peaks.min[i] < lo) lo = peaks.min[i];
       if (peaks.max[i] > hi) hi = peaks.max[i];
     }
-    const top = mid - Math.min(1, hi) * scale;
-    const bottom = mid - Math.max(-1, lo) * scale;
+    const top = mid - Math.min(1, hi * amp) * scale;
+    const bottom = mid - Math.max(-1, lo * amp) * scale;
     ctx.fillRect(x, top, 1, Math.max(1, bottom - top));
   }
 }
@@ -66,12 +72,13 @@ function drawRmsBody(
   columns: number,
   mid: number,
   scale: number,
+  amp: number,
 ): void {
   for (let x = 0; x < columns; x++) {
     const [start, end] = columnRange(peaks.length, x, columns);
     let level = 0;
     for (let i = start; i < end; i++) if (peaks.rms[i] > level) level = peaks.rms[i];
-    const half = Math.min(1, level) * scale;
+    const half = Math.min(1, level * amp) * scale;
     if (half > 0) ctx.fillRect(x, mid - half, 1, Math.max(1, half * 2));
   }
 }
@@ -82,28 +89,32 @@ function drawRmsBody(
  * pixel width, so the shape is continuous at any clip size (a real waveform, not spaced bars).
  */
 export function drawWaveform(ctx: WaveformDrawContext, options: DrawWaveformOptions): void {
-  const { peaks, width, height, peakColor, rmsColor } = options;
+  const { peaks, width, height, peakColor, rmsColor, amplitudeScale = 1 } = options;
   ctx.clearRect(0, 0, width, height);
   if (peaks.length === 0 || width <= 0 || height <= 0) return;
 
   const mid = height / 2;
   const scale = mid * WAVEFORM_AMPLITUDE;
   const columns = Math.max(1, Math.floor(width));
+  const amp = Math.max(0, amplitudeScale);
 
   ctx.fillStyle = peakColor;
-  drawPeakEnvelope(ctx, peaks, columns, mid, scale);
+  drawPeakEnvelope(ctx, peaks, columns, mid, scale, amp);
   ctx.fillStyle = rmsColor;
-  drawRmsBody(ctx, peaks, columns, mid, scale);
+  drawRmsBody(ctx, peaks, columns, mid, scale, amp);
 }
 
 export function WaveformView({
   peaks,
   label,
   className,
+  amplitudeScale = 1,
 }: Readonly<{
   peaks: Peaks;
   label?: string;
   className?: string;
+  /** Linear amplitude multiplier from the segment gain (Sprint 21, US1); 1 = unity. */
+  amplitudeScale?: number;
 }>) {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
@@ -132,8 +143,8 @@ export function WaveformView({
       'oklch(0.6 0.14 258)';
     const peakColor = `color-mix(in oklch, ${base} 45%, transparent)`;
     const rmsColor = base;
-    drawWaveform(ctx, { peaks, width: cssWidth, height: cssHeight, peakColor, rmsColor });
-  }, [peaks]);
+    drawWaveform(ctx, { peaks, width: cssWidth, height: cssHeight, peakColor, rmsColor, amplitudeScale });
+  }, [peaks, amplitudeScale]);
 
   return (
     <canvas

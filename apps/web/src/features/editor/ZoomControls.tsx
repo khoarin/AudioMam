@@ -4,6 +4,7 @@ import { useTransportStore } from './transportStore';
 import { fitAll, zoomIn, zoomOut } from './engine/zoom';
 import { editEndFrames } from './engine/playbackSchedule';
 import { useEditorStore } from './editorStore';
+import { TooltipButton } from './TooltipButton';
 
 /**
  * Zoom in / out / fit-all for the timeline (Sprint 16, feature 024, FR-007). Anchor preservation
@@ -29,15 +30,15 @@ export function ZoomControls({
 
   return (
     <div aria-label={t('editor.zoom.label')} className="flex items-center gap-1">
-      <button type="button" aria-label={t('editor.zoom.out')} className={iconBtn} onClick={() => setPxPerSecond(zoomOut(pxPerSecond))}>
+      <TooltipButton label={t('editor.zoom.out')} className={iconBtn} onClick={() => setPxPerSecond(zoomOut(pxPerSecond))}>
         <ZoomOut className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.zoom.in')} className={iconBtn} onClick={() => setPxPerSecond(zoomIn(pxPerSecond))}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.zoom.in')} className={iconBtn} onClick={() => setPxPerSecond(zoomIn(pxPerSecond))}>
         <ZoomIn className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.zoom.fit')} className={iconBtn} onClick={onFit}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.zoom.fit')} className={iconBtn} onClick={onFit}>
         <Maximize2 className="size-3.5" aria-hidden />
-      </button>
+      </TooltipButton>
     </div>
   );
 }

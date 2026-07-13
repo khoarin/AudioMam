@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FilePlus2, Save } from 'lucide-react';
+import { FilePlus2, Save, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '@lib/apiClient';
 import { errorCodeToI18nKey } from '@lib/errors';
@@ -9,6 +9,7 @@ import { useEditorStore } from './editorStore';
 import { useSaveEdit } from './api';
 import { SaveEditDialog } from './SaveEditDialog';
 import { SavedEditsMenu } from './SavedEditsMenu';
+import { ExportDialog } from './ExportDialog';
 
 /**
  * Editor toolbar (Sprint 15, feature 023): New edit (FR-004), Save (name → upsert, FR-012), and the
@@ -23,6 +24,8 @@ export function EditToolbar() {
   const dirty = useEditorStore((s) => s.dirty);
   const save = useSaveEdit();
   const [saveOpen, setSaveOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const isEmpty = edl.tracks.every((track) => track.segments.length === 0);
 
   const confirmSave = (nextName: string) => {
     setSaveOpen(false);
@@ -51,6 +54,17 @@ export function EditToolbar() {
         <Save className="size-4" aria-hidden />
         {t('editor.edits.save')}
       </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setExportOpen(true)}
+        disabled={isEmpty}
+        title={isEmpty ? t('editor.export.emptyHint') : undefined}
+      >
+        <Upload className="size-4" aria-hidden />
+        {t('editor.export.action')}
+      </Button>
       <SavedEditsMenu />
       <span className="text-muted-foreground truncate text-xs">
         {name ?? t('editor.edl.unnamed')}
@@ -65,6 +79,8 @@ export function EditToolbar() {
         confirmLabel={t('editor.edits.save')}
         onConfirm={confirmSave}
       />
+
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );
 }

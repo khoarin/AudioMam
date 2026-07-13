@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { ChevronFirst, ChevronLast, Play, X } from 'lucide-react';
+import { ChevronFirst, ChevronLast, Disc, Play, X } from 'lucide-react';
 import { useTransportStore } from './transportStore';
 import { useEditorStore } from './editorStore';
 import { useTransport } from './useTransport';
 import { type PlayAroundMode, editEndFrames, playAroundRange } from './engine/playbackSchedule';
+import { startPunchRerecord } from './punchRerecord';
+import { TooltipButton } from './TooltipButton';
 
 /**
  * Play-around-selection controls (Sprint 16, feature 024, FR-015): given the current selection, play
@@ -30,21 +32,37 @@ export function SelectionControls() {
 
   return (
     <div aria-label={t('editor.selection.label')} className="flex items-center gap-1">
-      <button type="button" aria-label={t('editor.selection.playBefore')} className={btn} onClick={() => around('before')}>
+      <TooltipButton label={t('editor.selection.playBefore')} className={btn} onClick={() => around('before')}>
         <ChevronFirst className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.selection.playStart')} className={btn} onClick={() => around('start')}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.selection.playStart')} className={btn} onClick={() => around('start')}>
         <Play className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.selection.playEnd')} className={btn} onClick={() => around('end')}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.selection.playEnd')} className={btn} onClick={() => around('end')}>
         <Play className="size-3.5 -scale-x-100" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.selection.playAfter')} className={btn} onClick={() => around('after')}>
+      </TooltipButton>
+      <TooltipButton label={t('editor.selection.playAfter')} className={btn} onClick={() => around('after')}>
         <ChevronLast className="size-3.5" aria-hidden />
-      </button>
-      <button type="button" aria-label={t('editor.selection.clear')} className={btn} onClick={clear}>
+      </TooltipButton>
+      {/* Sentence re-record (spec 030, US2): punch the selected range on the active track — one
+          gesture, auto-arming; disabled for a zero-length point selection (FR-009). */}
+      <TooltipButton
+        label={t('editor.punch.rerecord')}
+        className={btn}
+        disabled={selection.inFrames === selection.outFrames}
+        onClick={() =>
+          startPunchRerecord(
+            useTransportStore.getState().activeTrackIndex,
+            Math.min(selection.inFrames, selection.outFrames),
+            Math.max(selection.inFrames, selection.outFrames),
+          )
+        }
+      >
+        <Disc className="size-3.5" aria-hidden />
+      </TooltipButton>
+      <TooltipButton label={t('editor.selection.clear')} className={btn} onClick={clear}>
         <X className="size-3.5" aria-hidden />
-      </button>
+      </TooltipButton>
     </div>
   );
 }

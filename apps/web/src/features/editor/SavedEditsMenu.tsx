@@ -14,6 +14,7 @@ import {
 import { useDeleteEdit, useEdits, useRenameEdit } from './api';
 import { openEdit } from './openEdit';
 import { SaveEditDialog } from './SaveEditDialog';
+import { TooltipButton } from './TooltipButton';
 
 /** Open / rename / delete the caller's saved edits (Sprint 15, feature 023 FR-014). */
 export function SavedEditsMenu() {
@@ -54,22 +55,20 @@ export function SavedEditsMenu() {
                 >
                   {edit.name}
                 </button>
-                <button
-                  type="button"
-                  aria-label={t('editor.edits.rename', { name: edit.name })}
+                <TooltipButton
+                  label={t('editor.edits.rename', { name: edit.name })}
                   className="hover:bg-accent text-muted-foreground rounded p-1"
                   onClick={() => setRenaming(edit)}
                 >
                   <PencilLine className="size-3.5" aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('editor.edits.delete', { name: edit.name })}
+                </TooltipButton>
+                <TooltipButton
+                  label={t('editor.edits.delete', { name: edit.name })}
                   className="hover:bg-accent text-muted-foreground rounded p-1"
                   onClick={() => del.mutate(edit.id)}
                 >
                   <Trash2 className="size-3.5" aria-hidden />
-                </button>
+                </TooltipButton>
               </div>
             ))
           )}

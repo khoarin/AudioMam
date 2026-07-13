@@ -2,21 +2,51 @@ import { create } from 'zustand';
 import {
   type Edl,
   SegmentOverlapError,
+  type SegmentColor,
+  type SegmentMarker,
+  addMarker as addMarkerInModel,
+  addRecordedSegment as addRecordedSegmentInModel,
   addSegmentAtStart,
   addTrack as addTrackInModel,
+  adjustSegmentGain as adjustSegmentGainInModel,
+  applyGainToRange as applyGainToRangeInModel,
+  applyTrimSilence as applyTrimSilenceInModel,
+  findSegment,
+  normalizeGain,
+  removeMarker as removeMarkerInModel,
   type SegmentRef,
+  setSegmentColor as setSegmentColorInModel,
+  setSegmentFade as setSegmentFadeInModel,
+  setSegmentGain as setSegmentGainInModel,
+  setSegmentLocked as setSegmentLockedInModel,
+  setSegmentName as setSegmentNameInModel,
+  setSegmentPan as setSegmentPanInModel,
+  setSegmentStretch as setSegmentStretchInModel,
+  setTrackFade as setTrackFadeInModel,
   moveSegment as moveSegmentInModel,
   moveSegmentToTrack as moveSegmentToTrackInModel,
   moveSelection as moveSelectionInModel,
   newEdit,
+  pasteSegments as pasteSegmentsInModel,
   removeSegment as removeSegmentInModel,
+  removeSegments as removeSegmentsInModel,
   removeTrack as removeTrackInModel,
+  replaceRegionWithRecording as replaceRegionWithRecordingInModel,
+  segmentLength,
   setSegmentPolarity as setSegmentPolarityInModel,
   setTrackInputLevel as setTrackInputLevelInModel,
   setTrackOutputLevel as setTrackOutputLevelInModel,
   sourceFramesFromDuration,
+  splitSegment as splitSegmentInModel,
+  trackEndFrames,
 } from './engine/edlModel';
 import { useSelectionStore } from './selectionStore';
+import { useClipboardStore } from './clipboardStore';
+import { peakDbOf } from './engine/audioAnalysis';
+import { captureBlocksTracks } from './engine/captureGuard';
+import { clearSampleCache } from './engine/sampleCache';
+import { scanSilenceBounds } from './engine/silence';
+import { clearStretchCache, ensureStretched } from './engine/timeStretch';
 import {
   type History,
   canRedo as historyCanRedo,
@@ -41,6 +71,28 @@ export interface EditorSource {
   name?: string;
   format?: MediaFormat;
   channels?: number;
+}
+
+/** A kept PUNCH take (spec 030): the saved source + the armed track + the span it replaces. */
+export interface PunchKeep {
+  /** The punch take's catalog file, now a resolvable EDL source (from the import response). */
+  source: EditorSource;
+  /** The armed track whose region the take replaces. */
+  trackIndex: number;
+  /** The actually-recorded timeline span: in→out, or in→stop on an early stop (FR-007). */
+  span: { inFrames: number; endFrames: number };
+  /** The trimmed take's frame length (caps the placed segment at the recorded audio). */
+  takeLengthFrames: number;
+}
+
+/** A kept recorded take (spec 028): the saved source + which track it appends to + its markers. */
+export interface RecordedTake {
+  /** The recorded catalog file, now a resolvable EDL source (from the attach response). */
+  source: EditorSource;
+  /** The target track — the take is appended after this track's last existing segment (spec 028). */
+  trackIndex: number;
+  /** Marker offsets in frames from the take's start (converted to source-frame points on keep). */
+  markerOffsets: readonly number[];
 }
 
 /** Display-only technical facts about a segment's source, for the EDL-style clip readout (FR-002). */
@@ -83,6 +135,8 @@ interface EditorState {
   sourcePhase: Record<string, boolean>;
   /** Undo/redo history over the working edit (Sprint 16 — FR-010/011/012). */
   history: History<Edl>;
+  /** Segment ids whose offline time-stretch is still computing (Sprint 21 US5; runtime-only). */
+  stretchPendingIds: string[];
 
   /** Start over with an empty edit (FR-004). */
   newEdit: () => void;
@@ -112,8 +166,67 @@ interface EditorState {
   /** Move a multi-segment selection as a rigid group by a time/track delta (FR-007; undoable). */
   moveSelection: (refs: readonly SegmentRef[], frameDelta: number, trackDelta?: number) => void;
   removeSegment: (trackIndex: number, segmentId: string) => void;
+  /** Copy the current segment selection to the runtime clipboard (Sprint 18, FR-001; not undoable). */
+  copySelection: () => void;
+  /** Cut the current selection — copy to the clipboard and remove it as one undoable op (FR-002). */
+  cutSelection: () => void;
+  /** Delete the current selection without touching the clipboard (FR-026; undoable). */
+  deleteSelection: () => void;
+  /** Paste the clipboard at the playhead on the active track, selecting the new segments (FR-003). */
+  paste: () => void;
+  /** Split the segment under the playhead on the active track into two (Sprint 18, FR-006; undoable). */
+  splitAtPlayhead: () => void;
+  /** Trim leading/trailing silence from each selected (unlocked) segment as one op (FR-009; undoable). */
+  trimSilenceSelection: (getSamples: (sourceFileId: string) => { channels: readonly Float32Array[] } | null) => void;
+  /** Lock or unlock the current selection (batch, Sprint 18, FR-012; undoable). */
+  setSelectionLocked: (locked: boolean) => void;
+  /** Set a segment's display label (single-segment, Sprint 18, FR-015; undoable). */
+  renameSegment: (trackIndex: number, segmentId: string, name: string) => void;
+  /** Recolor the current selection from the palette (batch, Sprint 18, FR-016; undoable). */
+  recolorSelection: (color: SegmentColor) => void;
   /** Apply/clear the reversible stereo phase fix on a segment (FR-019; undoable). */
   setSegmentPolarity: (trackIndex: number, segmentId: string, inverted: boolean) => void;
+  /** Set the selection's level to an absolute dB value (Sprint 21 US1/US4; −60…+24; undoable). */
+  setSelectionGain: (db: number) => void;
+  /** Nudge the selection's level by a relative dB delta (Sprint 21 US1; clamped; undoable). */
+  nudgeSelectionGain: (deltaDb: number) => void;
+  /** Apply a gain to the transport selection RANGE on the active track — splits at the bounds and
+   * gains only the covered span of each intersecting segment (Sprint 21 US1, FR-002; undoable). */
+  applyGainToSelectionRange: (db: number) => void;
+  /** Set a segment's fade-in/out lengths in frames (Sprint 21 US2; clamped; undoable). */
+  setSegmentFade: (trackIndex: number, segmentId: string, fadeInFrames?: number, fadeOutFrames?: number) => void;
+  /** Track fade: fade-in on the earliest segment, fade-out on the latest (Sprint 21 US2; undoable). */
+  setTrackFade: (trackIndex: number, fadeInFrames?: number, fadeOutFrames?: number) => void;
+  /** Normalize each selected (unlocked) segment's peak to the 0 dBFS ceiling by writing its gain —
+   * ONE undoable commit; silent segments are left unchanged (Sprint 21 US3, FR-007/FR-008). */
+  normalizeSelection: (getSamples: (sourceFileId: string) => { channels: readonly Float32Array[] } | null) => void;
+  /** Set the selection's stereo pan (−1…+1, equal-power on playback; Sprint 21 US4; undoable). */
+  setSelectionPan: (pan: number) => void;
+  /** Time-stretch a segment to a ratio (0.5…2, pitch preserved; Sprint 21 US5). Returns false when
+   * REFUSED (locked, or the new length would overlap the next segment — no ripple). When samples are
+   * provided, the stretched buffer pre-computes OFF this task with a pending indicator (FR-013). */
+  setSegmentStretch: (
+    trackIndex: number,
+    segmentId: string,
+    ratio: number,
+    getSamples?: (sourceFileId: string) => { channels: readonly Float32Array[] } | null,
+  ) => boolean;
+  /** Keep a recorded take: register its source and place a segment (+markers) at the record
+   * position on the armed track, snapping under the no-overlap rule (Sprint 19, FR-004; undoable).
+   * Returns the placed segment's id. */
+  keepRecording: (take: RecordedTake) => string;
+  /** Keep a punch take: re-splice the recorded span on the armed track with a segment referencing
+   * the saved take source — ONE undoable commit (spec 030, FR-003/FR-005). Throws
+   * `LockedRegionError`/`InvalidEdlError` (locked overlap re-check at keep; track gone) WITHOUT
+   * touching the edit — the caller reports and the take stays retryable (FR-015). Returns the
+   * placed segment's id. */
+  keepPunch: (keep: PunchKeep) => string;
+  /** Add a segment-relative marker to a segment (Sprint 19, FR-015/016; undoable). */
+  addMarker: (trackIndex: number, segmentId: string, frameInSource: number, name?: string) => void;
+  /** Remove a segment-relative marker from a segment (Sprint 19; undoable). */
+  removeMarker: (trackIndex: number, segmentId: string, frameInSource: number) => void;
+  /** Drop a marker at the playhead on the segment under it (active track) (Sprint 19, FR-015; undoable). */
+  dropMarkerAtPlayhead: () => void;
   /** Undo the last edit-mutating operation, restoring exact prior state (FR-010). */
   undo: () => void;
   /** Redo the last undone operation (FR-010). */
@@ -134,12 +247,42 @@ const newId = (): string => {
   return `seg-${segmentCounter}`;
 };
 
+/**
+ * The paste anchor (Sprint 18, amended by spec 030 FR-013): while STOPPED it is the playhead, as
+ * Sprint 18 shipped. While PLAYING the playhead is a moving target, so the anchor must be STABLE —
+ * the current selection's start when one exists, else the play-start point. Never the live playhead.
+ */
+function pasteAnchorFrames(t: {
+  status: string;
+  playheadFrames: number;
+  playStartFrames: number;
+  selection: { inFrames: number; outFrames: number } | null;
+}): number {
+  if (t.status !== 'playing') return t.playheadFrames;
+  if (t.selection) return Math.min(t.selection.inFrames, t.selection.outFrames);
+  return t.playStartFrames;
+}
+
 const initialEdl = newEdit();
 
 export const useEditorStore = create<EditorState>((set, get) => {
   /** Commit a new working edit: record it on the undo stack and mark dirty (FR-010/011). */
   const commit = (edl: Edl, extra: Partial<EditorState> = {}): void =>
     set((state) => ({ edl, history: pushHistory(state.history, edl), dirty: true, ...extra }));
+
+  /**
+   * Capture guard (spec 030 US3, FR-011/FR-012): while a punch take captures, mutations touching
+   * the ARMED track are refused with a localized notice (surfaced by the punch status line);
+   * everything else stays live. Returns true when the calling mutation must bail.
+   */
+  const blockedDuringCapture = (trackIndexes: readonly number[]): boolean => {
+    const transport = useTransportStore.getState();
+    if (!captureBlocksTracks(transport.punchStatus, transport.armedTrackIndex, trackIndexes)) return false;
+    transport.setCaptureNotice('editor.punch.armedBusy');
+    return true;
+  };
+
+  const refTracks = (refs: readonly SegmentRef[]): number[] => refs.map((r) => r.trackIndex);
 
   return {
     edl: initialEdl,
@@ -152,11 +295,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
     sourceInfo: {},
     sourcePhase: {},
     history: initHistory(initialEdl),
+    stretchPendingIds: [],
 
     newEdit: () => {
       const edl = newEdit();
       useTransportStore.getState().reset();
       useSelectionStore.getState().reset();
+      useClipboardStore.getState().reset();
+      clearStretchCache(); // runtime compute cache — a fresh edit starts clean (Sprint 21)
+      clearSampleCache();
       set({
         edl,
         name: null,
@@ -168,6 +315,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         sourceInfo: {},
         sourcePhase: {},
         history: resetHistory(edl),
+        stretchPendingIds: [],
       });
     },
 
@@ -182,6 +330,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const current = get().edl;
       const active = useTransportStore.getState().activeTrackIndex;
       const target = Math.min(current.tracks.length - 1, Math.max(0, trackIndex ?? active));
+      if (blockedDuringCapture([target])) return; // drops onto the armed lane wait (FR-011)
       const edl = addSegmentAtStart(
         current,
         { id: newId(), sourceFileId: source.id, sourceInFrames: 0, sourceOutFrames: out },
@@ -208,6 +357,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     removeTrack: (trackIndex) => {
+      if (blockedDuringCapture([trackIndex])) return; // the armed lane is capturing (FR-012)
       const edl = removeTrackInModel(get().edl, trackIndex);
       commit(edl);
       useSelectionStore.getState().prune(edl);
@@ -222,6 +372,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commit(setTrackInputLevelInModel(get().edl, trackIndex, db)),
 
     moveSegment: (trackIndex, segmentId, positionFrames) => {
+      if (blockedDuringCapture([trackIndex])) return false;
       try {
         commit(moveSegmentInModel(get().edl, trackIndex, segmentId, positionFrames));
         return true;
@@ -232,22 +383,288 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     moveSegmentToTrack: (fromTrackIndex, segmentId, toTrackIndex, positionFrames) => {
+      if (blockedDuringCapture([fromTrackIndex, toTrackIndex])) return;
       commit(moveSegmentToTrackInModel(get().edl, fromTrackIndex, segmentId, toTrackIndex, positionFrames));
       useSelectionStore.getState().prune(get().edl);
     },
 
     moveSelection: (refs, frameDelta, trackDelta = 0) => {
       if (refs.length === 0) return;
+      // Source lanes AND (shifted) target lanes must be clear of the capturing track (FR-012).
+      const touched = trackDelta === 0 ? refTracks(refs) : [...refTracks(refs), ...refs.map((r) => r.trackIndex + trackDelta)];
+      if (blockedDuringCapture(touched)) return;
       commit(moveSelectionInModel(get().edl, refs, frameDelta, trackDelta));
     },
 
     removeSegment: (trackIndex, segmentId) => {
+      if (blockedDuringCapture([trackIndex])) return;
       commit(removeSegmentInModel(get().edl, trackIndex, segmentId));
       useSelectionStore.getState().prune(get().edl);
     },
 
+    copySelection: () => {
+      useClipboardStore.getState().copy(get().edl, useSelectionStore.getState().selected);
+    },
+
+    cutSelection: () => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      useClipboardStore.getState().copy(get().edl, refs);
+      commit(removeSegmentsInModel(get().edl, refs));
+      useSelectionStore.getState().prune(get().edl);
+    },
+
+    deleteSelection: () => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      commit(removeSegmentsInModel(get().edl, refs));
+      useSelectionStore.getState().prune(get().edl);
+    },
+
+    paste: () => {
+      const payload = useClipboardStore.getState().payload;
+      if (!payload || payload.items.length === 0) return;
+      const maxIndex = get().edl.tracks.length - 1;
+      const pasteTargets = payload.items.map((it) => Math.min(maxIndex, Math.max(0, it.trackIndex)));
+      if (blockedDuringCapture(pasteTargets)) return; // paste-onto the armed lane waits (FR-012)
+      const before = new Set(get().edl.tracks.flatMap((t) => t.segments.map((s) => s.id)));
+      const anchor = pasteAnchorFrames(useTransportStore.getState());
+      const edl = pasteSegmentsInModel(get().edl, payload, anchor, newId);
+      commit(edl);
+      const pasted: SegmentRef[] = edl.tracks.flatMap((t) =>
+        t.segments.filter((s) => !before.has(s.id)).map((s) => ({ trackIndex: t.index, segmentId: s.id })),
+      );
+      useSelectionStore.setState({ selected: pasted });
+    },
+
+    splitAtPlayhead: () => {
+      const active = useTransportStore.getState().activeTrackIndex;
+      if (blockedDuringCapture([active])) return;
+      const at = useTransportStore.getState().playheadFrames;
+      const track = get().edl.tracks.find((t) => t.index === active);
+      const seg = track?.segments.find(
+        (s) => at > s.positionFrames && at < s.positionFrames + segmentLength(s),
+      );
+      if (!seg) return; // playhead not strictly inside a segment on the active lane → no-op
+      commit(splitSegmentInModel(get().edl, active, seg.id, at, newId));
+    },
+
+    trimSilenceSelection: (getSamples) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      let edl = get().edl;
+      let changed = false;
+      for (const r of refs) {
+        const seg = edl.tracks.find((t) => t.index === r.trackIndex)?.segments.find((s) => s.id === r.segmentId);
+        if (!seg || seg.locked === true) continue;
+        const decoded = getSamples(seg.sourceFileId);
+        if (!decoded) continue;
+        const window = decoded.channels.map((ch) => ch.subarray(seg.sourceInFrames, seg.sourceOutFrames));
+        const bounds = scanSilenceBounds(window);
+        if (!bounds) continue; // fully silent → no-op
+        const next = applyTrimSilenceInModel(edl, r.trackIndex, r.segmentId, bounds.firstAudibleFrame, bounds.lastAudibleFrame);
+        if (next !== edl) {
+          edl = next;
+          changed = true;
+        }
+      }
+      if (changed) commit(edl);
+    },
+
+    setSelectionLocked: (locked) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0) return;
+      commit(setSegmentLockedInModel(get().edl, refs, locked));
+    },
+
+    renameSegment: (trackIndex, segmentId, name) =>
+      commit(setSegmentNameInModel(get().edl, trackIndex, segmentId, name)),
+
+    recolorSelection: (color) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0) return;
+      commit(setSegmentColorInModel(get().edl, refs, color));
+    },
+
     setSegmentPolarity: (trackIndex, segmentId, inverted) =>
       commit(setSegmentPolarityInModel(get().edl, trackIndex, segmentId, inverted)),
+
+    setSelectionGain: (db) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      const edl = setSegmentGainInModel(get().edl, refs, db);
+      if (edl !== get().edl) commit(edl); // all-locked/refused batches never push a no-op undo entry
+    },
+
+    nudgeSelectionGain: (deltaDb) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      const edl = adjustSegmentGainInModel(get().edl, refs, deltaDb);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    applyGainToSelectionRange: (db) => {
+      const transport = useTransportStore.getState();
+      const range = transport.selection;
+      if (!range || range.inFrames === range.outFrames) return; // no/zero-length range → nothing to gain
+      const active = transport.activeTrackIndex;
+      if (blockedDuringCapture([active])) return;
+      const start = Math.min(range.inFrames, range.outFrames);
+      const end = Math.max(range.inFrames, range.outFrames);
+      // Apply to every (unlocked) segment the range intersects on the active track — one commit.
+      let edl = get().edl;
+      const track = edl.tracks.find((t) => t.index === active);
+      const targets = (track?.segments ?? [])
+        .filter((s) => s.positionFrames < end && start < s.positionFrames + segmentLength(s))
+        .map((s) => s.id);
+      for (const segmentId of targets) {
+        edl = applyGainToRangeInModel(edl, active, segmentId, start, end, db, newId);
+      }
+      if (edl !== get().edl) commit(edl);
+    },
+
+    setSegmentFade: (trackIndex, segmentId, fadeInFrames, fadeOutFrames) => {
+      if (blockedDuringCapture([trackIndex])) return;
+      const edl = setSegmentFadeInModel(get().edl, trackIndex, segmentId, fadeInFrames, fadeOutFrames);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    setTrackFade: (trackIndex, fadeInFrames, fadeOutFrames) => {
+      if (blockedDuringCapture([trackIndex])) return;
+      const edl = setTrackFadeInModel(get().edl, trackIndex, fadeInFrames, fadeOutFrames);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    normalizeSelection: (getSamples) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      let edl = get().edl;
+      for (const r of refs) {
+        const seg = findSegment(edl, r);
+        if (!seg || seg.locked === true) continue;
+        const decoded = getSamples(seg.sourceFileId);
+        if (!decoded) continue;
+        const peakDb = peakDbOf(decoded.channels, seg.sourceInFrames, seg.sourceOutFrames);
+        if (peakDb === Number.NEGATIVE_INFINITY) continue; // silent — normalize is a no-op (FR-008)
+        edl = setSegmentGainInModel(edl, [r], normalizeGain(peakDb));
+      }
+      if (edl !== get().edl) commit(edl); // one undoable step for the whole selection
+    },
+
+    setSelectionPan: (pan) => {
+      const refs = useSelectionStore.getState().selected;
+      if (refs.length === 0 || blockedDuringCapture(refTracks(refs))) return;
+      const edl = setSegmentPanInModel(get().edl, refs, pan);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    setSegmentStretch: (trackIndex, segmentId, ratio, getSamples) => {
+      if (blockedDuringCapture([trackIndex])) return false;
+      const edl = setSegmentStretchInModel(get().edl, trackIndex, segmentId, ratio);
+      if (edl === get().edl) return false; // refused (locked / overlap) or unchanged
+      commit(edl);
+      // Pre-compute the stretched buffer OFF this task (research §1): pending indicator while it
+      // runs; the transport is never blocked by the first playback of a freshly-stretched segment.
+      const seg = findSegment(edl, { trackIndex, segmentId });
+      if (seg && (seg.stretch ?? 1) !== 1 && getSamples) {
+        set((state) => ({ stretchPendingIds: [...state.stretchPendingIds, segmentId] }));
+        void ensureStretched(
+          seg.sourceFileId,
+          seg.sourceInFrames,
+          seg.sourceOutFrames,
+          seg.stretch ?? 1,
+          () => getSamples(seg.sourceFileId)?.channels ?? null,
+        ).finally(() =>
+          set((state) => ({ stretchPendingIds: state.stretchPendingIds.filter((id) => id !== segmentId) })),
+        );
+      }
+      return true;
+    },
+
+    keepRecording: (take) => {
+      const out = sourceFramesFromDuration(take.source.durationMs, take.source.sampleRateHz);
+      const current = get().edl;
+      const target = Math.min(current.tracks.length - 1, Math.max(0, take.trackIndex));
+      // Buffered elapsed-frame offsets → source-frame points (fresh whole-source take ⇒ sourceIn = 0).
+      const markers: SegmentMarker[] = take.markerOffsets
+        .map((o) => ({ frameInSource: Math.max(0, Math.round(o)) }))
+        .filter((m) => m.frameInSource < out);
+      const segmentId = newId();
+      // Append the take after the target track's last existing segment (spec 028, playhead-independent).
+      const placeAt = trackEndFrames(current, target);
+      const edl = addRecordedSegmentInModel(
+        current,
+        { id: segmentId, sourceFileId: take.source.id, sourceInFrames: 0, sourceOutFrames: out, markers },
+        target,
+        placeAt,
+      );
+      const info: SourceInfo = {
+        name: take.source.name ?? take.source.id,
+        format: take.source.format,
+        sampleRateHz: take.source.sampleRateHz,
+        channels: take.source.channels,
+        durationMs: take.source.durationMs,
+      };
+      const { sourceNames, sourceInfo } = get();
+      commit(edl, {
+        sourceNames: take.source.name ? { ...sourceNames, [take.source.id]: take.source.name } : sourceNames,
+        sourceInfo: { ...sourceInfo, [take.source.id]: info },
+      });
+      // Select the newly-placed take so the user can immediately act on it.
+      useSelectionStore.setState({ selected: [{ trackIndex: target, segmentId }] });
+      return segmentId;
+    },
+
+    keepPunch: (keep) => {
+      const segmentId = newId();
+      // The placed segment spans the recorded audio, never more than the replaced region (data-model §2.2).
+      const lengthFrames = Math.min(keep.takeLengthFrames, keep.span.endFrames - keep.span.inFrames);
+      // Throws (locked overlap re-check at keep / track gone) BEFORE any state change — no half-splice.
+      const edl = replaceRegionWithRecordingInModel(
+        get().edl,
+        keep.trackIndex,
+        keep.span,
+        { id: segmentId, sourceFileId: keep.source.id, lengthFrames },
+        newId,
+      );
+      const info: SourceInfo = {
+        name: keep.source.name ?? keep.source.id,
+        format: keep.source.format,
+        sampleRateHz: keep.source.sampleRateHz,
+        channels: keep.source.channels,
+        durationMs: keep.source.durationMs,
+      };
+      const { sourceNames, sourceInfo } = get();
+      commit(edl, {
+        sourceNames: keep.source.name ? { ...sourceNames, [keep.source.id]: keep.source.name } : sourceNames,
+        sourceInfo: { ...sourceInfo, [keep.source.id]: info },
+      });
+      useSelectionStore.getState().prune(edl);
+      // Select the spliced take so the user can immediately audition/act on it.
+      useSelectionStore.setState({ selected: [{ trackIndex: keep.trackIndex, segmentId }] });
+      return segmentId;
+    },
+
+    addMarker: (trackIndex, segmentId, frameInSource, name) => {
+      const edl = addMarkerInModel(get().edl, trackIndex, segmentId, frameInSource, name);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    removeMarker: (trackIndex, segmentId, frameInSource) => {
+      const edl = removeMarkerInModel(get().edl, trackIndex, segmentId, frameInSource);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    dropMarkerAtPlayhead: () => {
+      const active = useTransportStore.getState().activeTrackIndex;
+      const at = useTransportStore.getState().playheadFrames;
+      const track = get().edl.tracks.find((t) => t.index === active);
+      const seg = track?.segments.find((s) => at >= s.positionFrames && at < s.positionFrames + segmentLength(s));
+      if (!seg || seg.locked === true) return; // playhead not inside an editable segment on the active lane
+      const frameInSource = seg.sourceInFrames + (at - seg.positionFrames);
+      const edl = addMarkerInModel(get().edl, active, seg.id, frameInSource);
+      if (edl !== get().edl) commit(edl);
+    },
 
     undo: () => {
       const history = undoHistory(get().history);
@@ -270,6 +687,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const edl = document as unknown as Edl;
       useTransportStore.getState().reset();
       useSelectionStore.getState().reset();
+      useClipboardStore.getState().reset();
+      clearStretchCache(); // runtime compute cache — a loaded edit re-stretches on demand (Sprint 21)
+      clearSampleCache();
       set({
         edl,
         name: options.name,
@@ -281,6 +701,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         sourceInfo: options.sourceInfo ?? {},
         sourcePhase: {},
         history: resetHistory(edl),
+        stretchPendingIds: [],
       });
     },
   };

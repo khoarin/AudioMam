@@ -83,6 +83,31 @@ describe('TransportBar (US1)', () => {
     expect(useTransportStore.getState().playheadFrames).toBe(3000); // back to play-start
   });
 
+  it('returns the playhead to 0 when playback finishes with no selection', async () => {
+    const user = userEvent.setup();
+    act(() => addResolvedSource());
+    renderWithProviders(<TransportBar />);
+
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => captured?.onPositionFrames(90_000)); // clock advances near the end
+    expect(useTransportStore.getState().playheadFrames).toBe(90_000);
+
+    act(() => captured?.onEnded()); // playback finishes
+    expect(useTransportStore.getState().playheadFrames).toBe(0); // back to start (no selection)
+  });
+
+  it('returns the playhead to the selection start when playback finishes with a selection', async () => {
+    const user = userEvent.setup();
+    act(() => addResolvedSource());
+    act(() => useTransportStore.getState().setSelection({ inFrames: 24_000, outFrames: 60_000 }));
+    renderWithProviders(<TransportBar />);
+
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => captured?.onPositionFrames(58_000));
+    act(() => captured?.onEnded());
+    expect(useTransportStore.getState().playheadFrames).toBe(24_000); // selection start
+  });
+
   it('toggles playback speed between 1× and 2×', async () => {
     const user = userEvent.setup();
     act(() => addResolvedSource());

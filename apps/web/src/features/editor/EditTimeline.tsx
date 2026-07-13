@@ -5,6 +5,8 @@ import { TrackHeader } from '@components/editor/TrackHeader';
 import { TrackLane } from '@components/editor/TrackLane';
 import type { EditorTrack } from './mockEditorContent';
 import { type Edl, type Track, segmentLength } from './engine/edlModel';
+import { ensureSamples, getCachedSamples } from './engine/sampleCache';
+import { PREVIEW_WINDOW_SECONDS, headTailRange } from './engine/headTailPreview';
 import { useEditorStore } from './editorStore';
 import { useTransportStore } from './transportStore';
 import { useSelectionStore } from './selectionStore';
@@ -12,6 +14,7 @@ import { useTransport } from './useTransport';
 import { EditorRuler } from './EditorRuler';
 import { SegmentBlock } from './SegmentBlock';
 import { Playhead } from './Playhead';
+import { PunchRegionOverlay } from './PunchRegionOverlay';
 import { SelectionOverlay } from './SelectionOverlay';
 import { SelectionControls } from './SelectionControls';
 import { ZoomControls } from './ZoomControls';
@@ -20,14 +23,18 @@ import { TrackFocusControls } from './TrackFocusControls';
 import { AddTrackControl } from './AddTrackControl';
 import { TrackControls } from './TrackControls';
 import { LassoOverlay } from './LassoOverlay';
+import { SegmentActions } from './SegmentActions';
 import { useEditorShortcuts } from './useEditorShortcuts';
 import type { LaneGeometry } from './engine/selection';
 
 /** Minimum visible timeline, and padding after the last segment (seconds). */
 const MIN_TIMELINE_SECONDS = 15;
 const TIMELINE_PAD_SECONDS = 4;
-/** Track-header column width in px (matches the `w-44` header column). */
-const HEADER_PX = 176;
+/**
+ * Track-header column width in px (matches the `w-52` header column). Sized so the full control row
+ * (levels + arm + delete, spec 030) fits on ONE line — no wrap, no horizontal squeeze.
+ */
+const HEADER_PX = 208;
 
 /** Total timeline length in seconds — the last segment's end (+ padding), floored at a minimum. */
 function timelineSeconds(edl: Edl): number {
@@ -42,9 +49,13 @@ function timelineSeconds(edl: Edl): number {
   return Math.max(MIN_TIMELINE_SECONDS, Math.ceil(contentSeconds) + TIMELINE_PAD_SECONDS);
 }
 
-/** Lane height (px) given which track (if any) is expanded (FR-017). */
+/**
+ * Lane height (px) given which track (if any) is expanded (FR-017). The DEFAULT height fits the
+ * whole header stack (name + state chips + levels + arm + delete) without the column scrolling
+ * (spec 030); shrunk lanes in focus mode stay compact and may scroll internally.
+ */
 function laneHeight(index: number, expanded: number | null): number {
-  if (expanded === null) return 96;
+  if (expanded === null) return 120;
   return expanded === index ? 176 : 64;
 }
 
@@ -65,6 +76,7 @@ export function EditTimeline() {
   const sourceNames = useEditorStore((s) => s.sourceNames);
   const sourceInfo = useEditorStore((s) => s.sourceInfo);
   const sourcePhase = useEditorStore((s) => s.sourcePhase);
+  const stretchPendingIds = useEditorStore((s) => s.stretchPendingIds);
   const moveSegmentToTrack = useEditorStore((s) => s.moveSegmentToTrack);
   const setSegmentPolarity = useEditorStore((s) => s.setSegmentPolarity);
   const pxPerSecond = useTransportStore((s) => s.pxPerSecond);
@@ -79,7 +91,7 @@ export function EditTimeline() {
   const setLasso = useSelectionStore((s) => s.setLasso);
   const commitLasso = useSelectionStore((s) => s.commitLasso);
   const onShortcutKeyDown = useEditorShortcuts();
-  const { scrub } = useTransport();
+  const { scrub, playRange } = useTransport();
   const scrollRef = useRef<HTMLDivElement>(null);
   const lanesRef = useRef<HTMLUListElement>(null);
   const lassoActiveRef = useRef(false);
@@ -135,6 +147,17 @@ export function EditTimeline() {
   const isSegmentSelected = (trackIndex: number, segmentId: string): boolean =>
     selected.some((r) => r.trackIndex === trackIndex && r.segmentId === segmentId);
 
+  /**
+   * Decoded-samples provider for the sample-consuming actions (trim-silence, normalize, and the
+   * time-stretch pre-compute — Sprint 21): synchronous reads come from the shared cache, and
+   * `warmSamples` decodes a selection's sources into it first (formats from the resolved source info).
+   */
+  const getSamples = (sourceFileId: string): { channels: readonly Float32Array[] } | null =>
+    getCachedSamples(sourceFileId);
+  const warmSamples = async (sourceFileIds: readonly string[]): Promise<void> => {
+    await Promise.all(sourceFileIds.map((id) => ensureSamples(id, sourceInfo[id]?.format)));
+  };
+
   const sampleRate = edl.timeline.sampleRate;
   const totalSeconds = timelineSeconds(edl);
   const timelineWidth = totalSeconds * pxPerSecond;
@@ -146,12 +169,17 @@ export function EditTimeline() {
     return Math.round((x / pxPerSecond) * sampleRate);
   };
 
-  /** Ruler pointer-down: seek here and arm a possible selection drag (FR-004/FR-014). */
+  /**
+   * Ruler pointer-down: seek here, set a **point selection** at the cursor, and arm a possible drag
+   * (FR-004/FR-014). A plain click leaves a zero-length selection (in === out) so the play-around
+   * controls appear and operate on the cursor (play from / up to it); a drag past the threshold in
+   * `onRulerMove` widens it into a range.
+   */
   const onRulerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const frame = frameAt(event);
     selectDragRef.current = frame;
     seek(frame);
-    setSelection(null);
+    setSelection({ inFrames: frame, outFrames: frame });
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
@@ -187,6 +215,7 @@ export function EditTimeline() {
         <TrackFocusControls trackIndex={activeTrackIndex} />
         <AddTrackControl />
         <SelectionControls />
+        <SegmentActions getSamples={getSamples} warmSamples={warmSamples} />
       </div>
 
       {/* One scroll region: ruler + every lane scroll together (single bottom scrollbar). */}
@@ -196,7 +225,7 @@ export function EditTimeline() {
           <div className="sticky top-0 z-20 flex">
             <div
               aria-hidden
-              className="border-border bg-editor-surface-2 sticky left-0 z-30 w-44 shrink-0 border-r border-b"
+              className="border-border bg-editor-surface-2 sticky left-0 z-30 w-52 shrink-0 border-r border-b"
             />
             <div
               onPointerDown={onRulerDown}
@@ -211,6 +240,8 @@ export function EditTimeline() {
 
           {/* Selection highlight + playhead overlays — offset past the header column (FR-002/FR-014). */}
           <SelectionOverlay sampleRate={sampleRate} pxPerSecond={pxPerSecond} offsetPx={HEADER_PX} />
+          {/* Punch region + in/out bounds (spec 030, FR-001/FR-022). */}
+          <PunchRegionOverlay sampleRate={sampleRate} pxPerSecond={pxPerSecond} offsetPx={HEADER_PX} />
           <Playhead sampleRate={sampleRate} pxPerSecond={pxPerSecond} offsetPx={HEADER_PX} />
           <LassoOverlay offsetPx={HEADER_PX} />
 
@@ -227,7 +258,9 @@ export function EditTimeline() {
             {edl.tracks.map((track, index) => (
               <li key={track.id} className="flex">
                 <div
-                  className="bg-editor-surface-2 sticky left-0 z-10 flex shrink-0 flex-col data-[active=true]:ring-primary/60 data-[active=true]:ring-1 data-[active=true]:ring-inset"
+                  data-slot="track-header-column"
+                  className="border-border bg-editor-surface-2 scrollbar-thin sticky left-0 z-10 flex w-52 shrink-0 flex-col overflow-y-auto border-r data-[active=true]:ring-primary/60 data-[active=true]:ring-1 data-[active=true]:ring-inset"
+                  style={{ height: `${laneHeight(index, expandedTrackIndex)}px` }}
                   data-active={index === activeTrackIndex}
                   onPointerDownCapture={() => setActiveTrack(track.index)}
                 >
@@ -267,6 +300,12 @@ export function EditTimeline() {
                           onRequestMove={(positionFrames) =>
                             requestMove(track.index, segment.id, positionFrames)
                           }
+                          onNavigateMarker={(projectFrame) => seek(projectFrame)}
+                          onPreview={(edge) => {
+                            const r = headTailRange(segment, edge, Math.round(PREVIEW_WINDOW_SECONDS * sampleRate));
+                            playRange(r.startFrames, r.endFrames);
+                          }}
+                          stretchPending={stretchPendingIds.includes(segment.id)}
                         />
                       ))
                     ) : (

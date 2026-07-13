@@ -8,7 +8,7 @@
  * in/out stay in SOURCE frames so the engine can convert them via each decoded buffer's own rate.
  */
 
-import { type Edl, dbToGain, segmentLength } from './edlModel';
+import { type Edl, dbToGain, segmentLength, sourceFrameAtOffset } from './edlModel';
 
 export interface ScheduleEntry {
   readonly sourceFileId: string;
@@ -22,6 +22,19 @@ export interface ScheduleEntry {
   readonly sourceOutFrames: number;
   /** Reversible stereo phase fix — engine inverts one channel when true (FR-019). */
   readonly polarityInverted: boolean;
+  /** Per-segment level in dB (v6, Sprint 21) — the engine converts via `segmentDbToGain`. 0 = unity. */
+  readonly gainDb: number;
+  /** Stereo placement −1…+1 (v6) — the engine routes through a StereoPannerNode. 0 = center. */
+  readonly pan: number;
+  /**
+   * Remaining fade-in ramp in seconds (v6), rate-scaled and CLAMPED when playback starts inside the
+   * fade (a mid-fade start only plays the remaining ramp — never negative/oversized). 0 = none.
+   */
+  readonly fadeInSeconds: number;
+  /** Fade-out ramp in seconds (v6), rate-scaled, clamped to the remaining playable span. 0 = none. */
+  readonly fadeOutSeconds: number;
+  /** Time-stretch ratio (v6) — 1 = none; the engine plays the pre-stretched buffer when ≠ 1. */
+  readonly stretch: number;
 }
 
 export interface Schedule {
@@ -55,21 +68,31 @@ export function buildSchedule(edl: Edl, startFrames = 0, rate: 1 | 2 = 1): Sched
 
   for (const track of edl.tracks) {
     for (const seg of track.segments) {
-      const len = segmentLength(seg);
+      const len = segmentLength(seg); // TIMELINE length (stretch-aware, v6)
       const segStart = seg.positionFrames;
       const segEnd = segStart + len;
       if (segEnd <= start) continue; // fully before the playhead — skip
 
-      // Frames trimmed off the front when the playhead sits inside the segment.
+      // Timeline frames trimmed off the front when the playhead sits inside the segment; the source
+      // offset maps through the stretch ratio (identity when unstretched).
       const trim = Math.max(0, start - segStart);
       const whenFrames = Math.max(0, segStart - start);
+      const remaining = len - trim;
+      // Mid-fade start: only the REMAINING ramp plays; the fade-out clamps to the playable span (v6).
+      const fadeInFrames = Math.min(remaining, Math.max(0, (seg.fadeInFrames ?? 0) - trim));
+      const fadeOutFrames = Math.min(remaining, Math.max(0, seg.fadeOutFrames ?? 0));
       entries.push({
         sourceFileId: seg.sourceFileId,
         trackIndex: track.index,
         whenSeconds: whenFrames / sampleRate / rate,
-        sourceInFrames: seg.sourceInFrames + trim,
+        sourceInFrames: sourceFrameAtOffset(seg, trim),
         sourceOutFrames: seg.sourceOutFrames,
         polarityInverted: seg.polarityInverted === true,
+        gainDb: seg.gainDb ?? 0,
+        pan: seg.pan ?? 0,
+        fadeInSeconds: fadeInFrames / sampleRate / rate,
+        fadeOutSeconds: fadeOutFrames / sampleRate / rate,
+        stretch: seg.stretch ?? 1,
       });
     }
   }
@@ -118,9 +141,9 @@ export interface FrameRange {
 
 /**
  * Compute the frame range for a play-around mode over a selection, clamped to [0, editEnd] (FR-016):
- * `before` = ~2 s up to the selection start; `after` = ~2 s from the selection end; `start`/`end`
- * play from the selection start / up to the selection end. A zero-length selection degrades to a
- * point (before/start begin at that point; after/end end at it).
+ * `before` = ~2 s up to the selection start; `after` = from the selection end **to the end of the
+ * track** (play the rest); `start`/`end` play from the selection start / up to the selection end. A
+ * zero-length selection degrades to a point (before/start begin at that point; end ends at it).
  */
 export function playAroundRange(
   selection: { inFrames: number; outFrames: number },
@@ -138,7 +161,8 @@ export function playAroundRange(
     case 'before':
       return { startFrames: clamp(inF - roll), endFrames: inF };
     case 'after':
-      return { startFrames: outF, endFrames: clamp(outF + roll) };
+      // Play from the selection end to the end of the track (the rest of the edit), not a 2 s roll.
+      return { startFrames: outF, endFrames: editEnd };
     case 'start':
       return { startFrames: inF, endFrames: outF > inF ? outF : editEnd };
     case 'end':

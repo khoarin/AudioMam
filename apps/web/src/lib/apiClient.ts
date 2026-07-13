@@ -366,6 +366,54 @@ export async function deleteEdit(id: string): Promise<void> {
   if (!res.ok) await throwProblem(res);
 }
 
+/**
+ * Editor export — download path (feature 029 US1): upload the client-rendered PCM WAV `master` and
+ * get back the transcoded rendition bytes for a browser download. `format` and `name` are appended
+ * BEFORE the master so the streamed endpoint has them when the file part arrives.
+ */
+export async function exportEditDownload(
+  master: Blob,
+  format: 'mp3' | 'bwf',
+  name: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const body = new FormData();
+  body.append('format', format);
+  body.append('name', name);
+  body.append('master', master, 'master.wav');
+  const res = await fetch(`${BASE}/editor/exports/download`, { method: 'POST', credentials: 'include', body, signal });
+  if (!res.ok) await throwProblem(res);
+  return await res.blob();
+}
+
+/** The result of a watch-folder edit export (feature 029 US2). */
+export interface EditExportResult {
+  exportedAs: string;
+  format: string;
+}
+
+/**
+ * Editor export — watch-folder path (feature 029 US2): upload the rendered PCM WAV master; the server
+ * transcodes it and writes an atomic, unique-named pair to the drop-folder. `editId` (when the edit is
+ * saved) is appended before the master so the server can audit the edit.
+ */
+export async function exportEditToWatchFolder(
+  master: Blob,
+  format: 'mp3' | 'bwf',
+  name: string,
+  editId?: string,
+  signal?: AbortSignal,
+): Promise<EditExportResult> {
+  const body = new FormData();
+  body.append('format', format);
+  body.append('name', name);
+  if (editId) body.append('editId', editId);
+  body.append('master', master, 'master.wav');
+  const res = await fetch(`${BASE}/editor/exports/watch-folder`, { method: 'POST', credentials: 'include', body, signal });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as EditExportResult;
+}
+
 /** Fetch a single file entry (permission-scoped). Throws ApiError (404/403) when withheld/deleted —
  *  used at editor open time to resolve segment sources and flag the unresolvable ones (FR-015). */
 export async function getFile(id: string): Promise<FileEntry> {

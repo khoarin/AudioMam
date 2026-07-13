@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Recording latency spike harness (T001)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.2rem; } h2 { font-size: 1rem; margin-top: 1.5rem; }
+  .banner { background: #fff3cd; border: 1px solid #ffe08a; padding: .75rem 1rem; border-radius: 6px; }
+  button { font: inherit; padding: .4rem .8rem; margin: .25rem .25rem 0 0; cursor: pointer; }
+  table { border-collapse: collapse; margin-top: .5rem; } td, th { border: 1px solid #ddd; padding: .3rem .6rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  #log { white-space: pre-wrap; background: #f6f8fa; border: 1px solid #eaecef; border-radius: 6px; padding: .75rem; margin-top: .75rem; min-height: 3rem; }
+  .warn { color: #b00; font-weight: 600; }
+  code { background: #f0f0f0; padding: 0 .25rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Recording latency spike harness — T001 (Principle V gate)</h1>
+
+<p class="banner"><strong>Spike artifact — verify during the spike.</strong> This is a throwaway
+measurement tool for <code>specs/027-editor-recording/spike-latency.md</code> (experiments E1–E2). It
+is NOT shipped app code and has NOT been run in a browser here. Serve it over <code>https</code> or
+<code>localhost</code> (getUserMedia needs a secure context) and prefer a <strong>wired loopback</strong>
+(headphone-out → line-in) for E2. Always sanity-check E2 against the E1 lower bound before trusting a
+number; the impulse/clock alignment below is approximate and browser-dependent — the operator confirms.</p>
+
+<h2>E1 — exposed latency</h2>
+<button id="e1">Read AudioContext + input latency</button>
+<table id="e1out"><tbody>
+  <tr><th>sampleRate</th><td id="sr">—</td></tr>
+  <tr><th>baseLatency (s)</th><td id="base">—</td></tr>
+  <tr><th>outputLatency (s)</th><td id="out">—</td></tr>
+  <tr><th>E1 lower bound = base + output (ms)</th><td id="lb">—</td></tr>
+</tbody></table>
+
+<h2>E2 — round-trip via impulse loopback</h2>
+<p>Plays <span id="n">20</span> short clicks and measures when each returns on the input. Reports the
+<strong>median</strong> round-trip and spread. This is the <code>RECORD_COMPENSATION</code> candidate.</p>
+<button id="e2" disabled>Run E2 (needs mic permission + loopback)</button>
+<table id="e2out"><tbody>
+  <tr><th>median round-trip (ms)</th><td id="rt">—</td></tr>
+  <tr><th>min / max (ms)</th><td id="spread">—</td></tr>
+  <tr><th class="banner">→ RECORD_COMPENSATION_SECONDS</th><td id="rec">—</td></tr>
+  <tr><th>→ frames @ sampleRate</th><td id="recf">—</td></tr>
+</tbody></table>
+
+<div id="log"></div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $('log').textContent += m + '\n'; };
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+let ctx = null, sampleRate = 48000, lowerBoundMs = 0;
+
+$('e1').onclick = async () => {
+  try {
+    ctx = new AudioContext();
+    await ctx.resume();
+    sampleRate = ctx.sampleRate;
+    const base = ctx.baseLatency ?? 0;
+    const out = ctx.outputLatency ?? 0; // Firefox support differs — may be 0/undefined
+    lowerBoundMs = (base + out) * 1000;
+    $('sr').textContent = sampleRate;
+    $('base').textContent = base.toFixed(5);
+    $('out').textContent = out.toFixed(5);
+    $('lb').textContent = lowerBoundMs.toFixed(2);
+    $('e2').disabled = false;
+    log('E1 read. If outputLatency is 0, this browser under-reports it — E2 is then the real measure.');
+  } catch (e) { log('E1 failed: ' + e); }
+};
+
+$('e2').onclick = async () => {
+  const N = 20;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const src = ctx.createMediaStreamSource(stream);
+    // Continuous capture into a ring, timestamped: startTime maps sample 0 → context time.
+    const cap = ctx.createScriptProcessor(2048, 1, 1);
+    const frames = [];
+    let startCtxTime = null;
+    cap.onaudioprocess = (ev) => {
+      if (startCtxTime === null) startCtxTime = ctx.currentTime - ev.inputBuffer.length / sampleRate;
+      frames.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+    };
+    const sink = ctx.createGain(); sink.gain.value = 0;
+    src.connect(cap); cap.connect(sink); sink.connect(ctx.destination);
+
+    const roundTrips = [];
+    for (let i = 0; i < N; i++) {
+      const flat = () => frames.reduce((a, c) => a + c.length, 0);
+      const beforeLen = flat();
+      const t0 = ctx.currentTime + 0.25;
+      // A short loud click on the output.
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.frequency.value = 2000; g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.006);
+      osc.connect(g); g.connect(ctx.destination); osc.start(t0); osc.stop(t0 + 0.01);
+      await new Promise((r) => setTimeout(r, 600));
+      // Concatenate captured frames and find the peak after beforeLen.
+      const buf = new Float32Array(flat()); let o = 0; for (const f of frames) { buf.set(f, o); o += f.length; }
+      let peakIdx = -1, peak = 0.05; // threshold
+      for (let s = beforeLen; s < buf.length; s++) { const v = Math.abs(buf[s]); if (v > peak) { peak = v; peakIdx = s; } }
+      if (peakIdx < 0) { log(`#${i + 1}: no impulse captured (check loopback / gain)`); continue; }
+      const arrivalCtxTime = startCtxTime + peakIdx / sampleRate;
+      const rt = arrivalCtxTime - t0;
+      if (rt > 0 && rt < 1) { roundTrips.push(rt); log(`#${i + 1}: round-trip ${(rt * 1000).toFixed(2)} ms`); }
+      else log(`#${i + 1}: implausible (${(rt * 1000).toFixed(2)} ms) — rejected`);
+    }
+    src.disconnect(); cap.disconnect(); sink.disconnect(); stream.getTracks().forEach((t) => t.stop());
+
+    if (roundTrips.length < 3) { log('Too few valid measurements — fix the loopback and retry.'); return; }
+    const med = median(roundTrips), lo = Math.min(...roundTrips), hi = Math.max(...roundTrips);
+    $('rt').textContent = (med * 1000).toFixed(2);
+    $('spread').textContent = `${(lo * 1000).toFixed(2)} / ${(hi * 1000).toFixed(2)}`;
+    $('rec').textContent = med.toFixed(4);
+    $('recf').textContent = Math.round(med * sampleRate);
+    if (med * 1000 < lowerBoundMs - 1) log('⚠ WARNING: measured round-trip is BELOW base+output — the impulse/clock alignment is off; do not trust this number.');
+    log(`\nDONE. Put RECORD_COMPENSATION_SECONDS = ${med.toFixed(4)} into engine/recorder.ts, then run E3 (overdub-vs-click) in the editor to confirm residual sync ≤ OVERDUB_SYNC_BUDGET_MS.`);
+  } catch (e) { log('E2 failed: ' + e); }
+};
+</script>
+</body>
+</html>

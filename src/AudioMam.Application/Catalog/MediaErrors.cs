@@ -20,6 +20,14 @@ public sealed class MediaNameExhaustedException(string name)
 public sealed class NoMediaException(Guid fileId)
     : Exception($"File entry '{fileId}' has no media.");
 
+/// <summary>Sprint 19 (feature 027): recording targeted a file that already has media. A non-empty
+/// target is never overwritten (FR-013); the reserved-file flow attaches media only to an empty entry.</summary>
+public sealed class FileAlreadyHasMediaException(Guid fileId)
+    : Exception($"File entry '{fileId}' already has media and cannot be recorded into.")
+{
+    public Guid FileId { get; } = fileId;
+}
+
 /// <summary>Sprint 12 (feature 019): the stored content could not be transcoded to the requested
 /// delivery format (corrupt/unexpected content, or the encoder failed).</summary>
 public sealed class TranscodeFailedException(string reason)

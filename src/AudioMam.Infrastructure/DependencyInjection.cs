@@ -66,6 +66,7 @@ public static class DependencyInjection
     public static IServiceCollection AddEditorPersistence(this IServiceCollection services)
     {
         services.AddScoped<IEditRepository, EditRepository>();
+        services.AddScoped<IEditHistoryRepository, EditHistoryRepository>();
         return services;
     }
 }

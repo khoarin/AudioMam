@@ -50,6 +50,30 @@ describe('save → list → reopen (FR-012/FR-013)', () => {
   });
 });
 
+describe('reopen recomputes waveforms (display-only analysis is never persisted)', () => {
+  const withMedia = (id: string): FileEntry =>
+    ({
+      id,
+      name: `${id}.wav`,
+      media: { format: 'pcm_wav', durationMs: 1_000, sampleRateHz: 48_000, channels: 1 },
+    }) as unknown as FileEntry;
+
+  it('computes peaks for each resolved source on open so segments draw', async () => {
+    seedTwoSegments();
+    const saved = await saveEdit('With waveform', useEditorStore.getState().edl);
+    useEditorStore.getState().newEdit();
+    expect(Object.keys(useEditorStore.getState().peaksBySource)).toHaveLength(0);
+
+    const decode = async () => ({ channels: [Float32Array.from({ length: 1_000 }, () => 0.5)], sampleRate: 48_000 });
+    await openEdit(saved.id, { resolveSource: async (id) => withMedia(id), decode, bucketCount: 32 });
+
+    const peaks = useEditorStore.getState().peaksBySource;
+    expect(peaks['a']).toBeDefined();
+    expect(peaks['b']).toBeDefined();
+    expect(peaks['a']).toHaveLength(32);
+  });
+});
+
 describe('reopen with a missing source (FR-015)', () => {
   it('loads resolvable segments and flags the unresolved source', async () => {
     seedTwoSegments();

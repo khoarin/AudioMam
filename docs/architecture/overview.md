@@ -621,6 +621,225 @@ v2→v3 upgrade, round-trip) and `selection` (set algebra + lasso) suites plus t
 performance gate (SC-010) targets **≥8 populated tracks**; the quantitative latency threshold is set by
 a spike before done (Principle V). Track reordering is deferred to a later sprint.
 
+## Editor segment editing — cut / copy / paste & advanced ops (Sprint 18 / `026`)
+
+Sprint 18 adds the everyday **segment-editing operations** and is again **front-end-only**: **no
+migration, no new/changed HTTP endpoint, no OpenAPI change, no Domain/back-end change, and the Sprint-16/17
+playback engine is untouched** (the new attributes are non-audio and split/paste/delete only change the
+segment set `buildSchedule` already iterates). The EDL envelope bumps to **v4**: each `Segment` gains
+optional `name` (label ≤ 120), `color` (a fixed design-system palette-token id — never ad-hoc hex, §XV),
+and `locked`; `parse` chains v1→v2→v3→v4 (identity round-trip for v4). The server keeps storing the
+envelope opaquely (32 KB `EditDocument` cap), so `editor.edits` (V10) and `/api/editor/edits` are unchanged.
+
+**Cut / copy / paste / delete (US1).** The clipboard is transient runtime state in a new
+`clipboardStore` (pure `engine/clipboard.ts` `toClipboard` normalizes the selection: each item keeps its
+original track index + a start relative to the earliest copy), **never** persisted, never on the undo stack.
+`editorStore` wires `copySelection` (no undo entry), `cutSelection` (copy + `removeSegments`),
+`deleteSelection` (`removeSegments` only — clipboard untouched), and `paste` (`pasteSegments` — fresh ids,
+original lanes, earliest anchored at the playhead, whole-group snap, `name`/`color` carried, `locked` reset;
+selects the pasted segments). Cut/delete/paste route through `commit()` → Sprint-16 history (undoable).
+
+**Split, trim-silence, lock, rename/recolor (US2–US5).** Pure `edlModel` ops: `splitSegment` (divide
+source offsets at the playhead; edge/outside no-op; locked-blocked), `applyTrimSilence` (offset-only, fed
+by the pure `engine/silence.ts` `scanSilenceBounds` at a fixed **−60 dBFS** over the decoded buffer),
+`setSegmentName` (single), `setSegmentColor` (batch), `setSegmentLocked` (batch). **Lock is enforced in the
+model** — `move*`/`split`/`trim`/`removeSegments`/rename/recolor skip a `locked` segment (`isLocked` guard),
+so "locked blocks edit" is unit-testable. Trim/lock/recolor act on the **selection** (batch, one undoable
+op); rename is single-segment; split targets the segment under the playhead on the active track.
+`SegmentBlock` renders the custom name, palette color, and a lock indicator; `SegmentActions` +
+`SegmentColorPicker` + `SegmentRenameField` are the pointer surface; `useEditorShortcuts` adds cut/copy/
+paste/delete (Ctrl/Cmd+X/C/V, Delete) and split (Ctrl/Cmd+K), flag- and focus-guarded.
+
+Verified by the pure `edlModelV4` (v3→v4 upgrade + metadata validation, removeSegments/pasteSegments,
+split, trim, lock guard, name/color) and `silence` suites plus the RTL/store `clipboard`, `split`,
+`trimSilence`, `lock`, `renameRecolor`, and extended `shortcuts` suites — **no back-end test change**.
+*(Follow-up: wiring trim-silence's live decoded-samples provider to the playback decode cache, and the
+≥8-track performance + dark/light visual review, remain manual/integration steps.)*
+
+## Editor recording — single-track, multitrack overdub & preview (Sprint 19 / `027`)
+
+Sprint 19 makes the editor **record**: the transport **Record** control goes live. Unlike Sprints 16–18
+this is a **two-sided** sprint — a runtime-heavy front end plus a **minimal, layered back-end delta** — but
+**no database migration** (the `catalog.file_media` table already exists; attaching media inserts a row).
+
+**Back end — attach recorded media to an empty file.** Recording into a **reserved** named empty file
+(the Sprint-9 destination) must populate *that* entry, which was impossible (`FileEntry.Media` was
+get-only, set only by `CreateImported`). `FileEntry.Media` becomes `{ get; private set; }` with one guarded
+domain op **`AttachRecordedMedia(MediaInfo)`** (allowed only when the entry is empty + live — media is set
+**exactly once, never overwritten**). The Application **`AttachRecordingHandler`** mirrors `ImportFileHandler`'s
+staging discipline (stage → content format-read → `file_media` row + blob commit, atomically; compensation
+on any failure), and a thin **`POST /api/files/{id}/media`** endpoint (multipart, streamed, `Media`-flag-gated)
+maps it, adding `catalog.media.already_has_media` (409). **New-file** recording (US3) reuses the unchanged
+import endpoint. OpenAPI updated in the same change set (Principle VI).
+
+**EDL envelope v5.** Each `Segment` gains optional **segment-relative markers** (`{ frameInSource, name? }`,
+stored in source frames so they travel with the audio); `parse` chains v1→…→v5. The server still stores the
+envelope opaquely, so `editor.edits`/`/api/editor/edits` are unchanged. Marker geometry is pure `edlModel`:
+`addRecordedSegment` (place + no-overlap snap), `addMarker`/`removeMarker`, `splitSegment` partitions markers
+at the cut, `applyTrimSilence` drops out-of-range markers, move preserves them.
+
+**Front-end capture pipeline.** `getUserMedia` (via `platform.requestInput`, with a classified
+`InputAccessException` and an optional device list) → input `GainNode` (per-track Sprint-17 input level) →
+capture node → pure **`engine/wavEncoder.ts`** (Float32 → 16-bit PCM WAV, mono/stereo per device) → a `Blob`.
+Capture stops cleanly at the **2 GiB** limit (`exceedsTakeLimit`). The input is **never** routed to the
+destination (no live monitor, via a zero-gain sink). Runtime state lives in a new **`recordingStore`** (armed
+track — exactly one, per-track destination assignment, status, record-start frame, marker buffer, input
+device) — never persisted, never on the undo stack. The **`useRecording`** hook orchestrates
+record → stop → **keep/discard**: on keep it POSTs (attach for reserved / import for new), registers the file
+as an EDL source, and `editorStore.keepRecording` places a segment (+markers) via `commit()` (Sprint-16 undo);
+discard writes nothing. `RecordingControls` (in `TransportBar`) is the live Record/Stop + review; `TrackControls`
+gains a per-lane **arm** toggle. Markers render as glyphs on `SegmentBlock` (click seeks the playhead);
+`SegmentActions` adds drop-marker (`M`) and **head/tail preview** (pure `headTailRange` → Sprint-16 `playRange`).
+
+Verified by the pure `wavEncoder`, `edlModelV5` (placement + marker geometry + v4→v5), `recorder`
+(mergeChunks/size-limit/input-error), and `headTailRange` suites; the RTL/store `record` (arm→record→keep/
+discard→undo, device-denied), `recordingKeep`, and `markers` suites; and the back-end `FileEntryRecording`,
+`AttachRecording` (handler) and `AttachRecordingEndpoint` (Postcontainers contract) suites — existing import/
+edits/architecture suites stay green (zero regression). *(Follow-up: the destination-picker UI for choosing a
+reserved file / new-file folder, multitrack **overdub** playback-in-sync + the real-time latency spike
+(Principle V gate), the AudioWorklet capture upgrade, and the ≥8-track performance + dark/light visual review
+remain interactive/browser steps.)*
+
+## Editor recording — two-step recorder & live capture waveform (spec `028`)
+
+Spec 028 **reworks the Sprint-19 recording entry point** into a professional **two-step recorder** and fixes the
+multitrack track-header height. **Front-end only** — no back-end delta, no migration, no new endpoint, no EDL
+envelope change; persistence reuses 027's `POST /api/files/{id}/media` (attach) and the import endpoint
+unchanged (EDL stays **v5**).
+
+**Sole entry point (FR-018).** The transport **Record** button (and the `R` shortcut, via the
+`recordingController` opener registry) mount **`RecordFlow`**, which orchestrates two vendored shadcn/Radix
+**`Dialog`** steps (focus trap + inert background = blocking modals). The Sprint-19 **inline arm toggle,
+per-track destination popover, the single `RecordDialog`, and `recordingStore`/`useRecording` are removed**;
+`TrackControls` is back to levels + delete. `RecordFlow` is **mounted only while open** → **acquire the input on
+mount (permission up front), dispose on unmount** — no reset-in-effect, one clean lifecycle.
+
+**Capture engine.** A unified **`engine/recordingSession.ts`** over one acquired `getUserMedia` stream: a
+`ChannelSplitter` → two `AnalyserNode`s give live **L/R levels**; a gated `ScriptProcessorNode` captures PCM with
+**begin/pause/resume/stop**; an `AudioBufferSourceNode` **plays** the take; an **`onFrame` tap** feeds the
+scrolling waveform through the pure `engine/liveMeter.ts` (`frameLevel` + rolling scrolling-peaks accumulator) and
+the shared `drawWaveform`. Input keeps the browser's default processing (auto-gain), so the waveform reads at a
+natural size (no display normalization).
+
+**Step 1 — `RecordSetupDialog`** (FR-001–006/019): requests mic access up front (live **`InputLevelIndicator`**;
+localized denied/no-device message), a **`DeviceSelect`** that re-enumerates on permission grant + `devicechange`,
+and the **destination chosen in-popup** — an in-dialog **`RecordFolderPicker`** (folders-only tree) plus a typed
+**file name** for a **new file** (empty-file/attach-to-existing is **not** supported). **Continue** opens step 2
+(no capture yet).
+
+**Step 2 — `RecordingDialog`** (FR-007–013): opens **idle**; a professional footer transport — **Record / Pause /
+Resume / Play / Save / Discard** + a `DeviceSelect` (idle only) — with an **elapsed-time** readout, a full-width
+**`LiveCaptureWaveform`** and a horizontal **`StereoVuMeter`** (L/R), all live (rAF-coalesced). **Save** records a
+**new file** (import → new catalog file, capture-only — the timeline is untouched) and **invalidates the folder's
+contents query** so it appears in the browser panel immediately; a failed save keeps the take for retry.
+**Discard**/dismiss persists nothing. Starting a capture **stops any in-progress playback and does not auto-play**
+the existing tracks — recording happens in silence (FR-021).
+
+**Fixed track-header height (US4).** In `EditTimeline` each per-track header column is pinned to its lane row
+height (`laneHeight`, via the §VIII-permitted runtime style) with `overflow-y-auto`, so headers never grow to
+fit their controls or overrun the lane, and stay aligned across any track count (FR-014/015/016).
+
+Verified by the pure `liveMeter`, `trackEndFrames` (in `edlModelV5`) and `formatElapsed` suites; the RTL
+`recordingDialog` (footer transport + waveform + stereo VU) and `recordFlow` (two-step flow, session mocked)
+suites; and rewired `recordingKeep` / `recordingController` / `keyboard` / `EditorApp.inert` / `trackHeaderHeight`
+— the full editor suite stays green (zero regression); the back end is untouched. *(Remaining interactive steps:
+the ≥8-track performance feel and the dark/light visual review of the dialogs + meter.)*
+
+## Editor export — render the current edit to a deliverable file (spec `029`)
+
+The inert File ▸ Export becomes real: the editor flattens the current EDL to one deliverable audio
+file, reachable from a visible toolbar **Export** button and File ▸ Export. Format (MP3 / Broadcast
+WAV) and destination (download / watch folder) are chosen **independently** (full matrix). The mixdown
+is **audibly identical to playback** — same track mix, per-track levels, phase-fixes, leading/inter-
+segment silence, and sum-and-hard-clip — spanning frame 0 → end of the last segment, at the project
+sample rate, **stereo iff any source is stereo or any phase-fix else mono**, bounded by the 2 GiB media
+cap.
+
+| Concern | Where |
+| --- | --- |
+| Client render | `features/editor/engine/renderEdit.ts` — a pure/glue module that flattens the EDL via an `OfflineAudioContext`, **reusing the Sprint-16 `playbackSchedule` + the exact playback node recipe** (per-segment `AudioBufferSourceNode` → per-track `GainNode` → destination; right-channel phase-fix) so the master equals playback, then `wavEncoder.encodeWav`. Empty-edit / unresolved-source (FR-010) / 2 GiB refusals happen before rendering. Injectable `OfflineAudioContext`/decode ⇒ unit-tested without a device. |
+| Orchestration + UI | `exportEdit.ts` (decode → render → upload → deliver, with staged progress + `AbortController` cancel), `ExportDialog.tsx` (format × destination, progress, Cancel), wired from `EditToolbar` (Export button, disabled on an empty edit) and `EditorMenuBar`. |
+| Delivery (back end) | Two `Editor`-flag-gated endpoints under `/api/editor/exports/*` that **reuse the feature-019 `IAudioTranscoder` (FFmpeg) and `IWatchFolderExportStore` unchanged** — activating the previously-dormant MP3 branch. `download` → transcode + stream (not audited); `watch-folder` → fail-fast sink check → transcode → atomic unique-named media+XML pair → audit. `ExportEditDownloadHandler` / `ExportEditToWatchFolderHandler` in `Application/Editor/`; the master is a client-uploaded multipart stream, so there is no catalog entry and no server-side per-source rights re-check (rights are enforced at client decode). |
+| Audit surface | The export's subject is the **edit**, so watch-folder exports are recorded on the saved edit's own history — a new append-only `editor.edit_history` (**migration V11**) with the `EditHistoryEntry` aggregate + Dapper `EditHistoryRepository`; best-effort (skipped) when the edit is unsaved or not owned. Downloads are not audited. |
+| Contracts | `POST /api/editor/exports/download` + `/watch-folder` and the `EditExportResult` schema added to `docs/api/audiomam-api.openapi.yaml`. |
+
+Test-first throughout: `renderEdit` (mix/layout/clip/silence/size-cap/refusals), `exportDialog` (format×destination matrix, download save, watch-folder toast, progress + cancel, empty/unresolved), `EditHistoryEntry` + handlers + the two endpoints (multipart 200/400/422/503 through Testcontainers, DB-verified audit via V11). The Principle-V render-feasibility spike (in-browser render within the ≤10 s budget, chunked-render fallback behind the same module boundary) remains the one interactive step.
+
+## Editor punch in/out, sentence re-record & edit-while-recording (spec `030`)
+
+Sprint 20 lets the editor **record over an existing region** and **stay interactive while it records
+or plays**. "Overwrite" is a **non-destructive EDL re-splice** (Principle IV): a kept punch splits
+the armed track at the in/out bounds, drops the covered span, and places a segment referencing the
+**newly-captured take** — one whole-EDL history snapshot ⇒ one undo step; original source bytes are
+never touched, and a discarded punch writes nothing. **Entirely front-end: zero new endpoints, zero
+migrations, the EDL envelope stays v5** (`specs/030-editor-punch-live-editing/contracts/README.md`
+records the no-API-delta determination).
+
+| Concern | Where |
+| --- | --- |
+| Capture/playback bridge | `features/editor/engine/punchSession.ts` — the one new side-effecting module. Reference playback and capture run on **one shared `AudioContext`** (one clock — splice alignment is an offset measurement, not cross-clock drift): a private `createPlaybackEngine({createContext: () => sharedCtx})` plays the punch program while `createRecordingSession(deviceId, opts, sharedCtx)` captures (the session's 3rd param now accepts a context *instance*, not closed on dispose; its `onFrame` tap reports each block's `playbackTime`). State machine `idle → preroll → recording (at in) → postroll (auto punch-out at out) → review`; early Stop ⇒ review with span in→stop, no post-roll. The take is trimmed on the shared clock with an injectable `latencyOffsetSeconds` (default `baseLatency + outputLatency`; refined by the spike harness `specs/030-editor-punch-live-editing/spike-punch-harness.html`, `PUNCH_SPLICE_BUDGET_MS = 20` provisional). `PlayOptions` gained two additive members for this: `onStarted(t0)` (the sample-accurate schedule anchor) and `runToStopAt` (a punch over silence still spans its full window). |
+| Punch program (pure) | `engine/punchSchedule.ts` — `punchProgram(edl, armedTrack, region)`: ±2 s rolls reusing `PLAY_AROUND_ROLL_SECONDS`, clamped at content edges, plus **mute-by-omission** playback surgery (armed-track segments trimmed/excluded inside `[in,out)` — a straddling segment plays up to the in-point and resumes after the out-point; other tracks untouched as the timing reference). `recordedSpan` maps auto-out/early-stop to the replaced span. |
+| Re-splice (pure) | `edlModel.replaceRegionWithRecording` + `regionHasLockedSegment` (+ `LockedRegionError`): split at bounds (source-relative markers partition like `splitSegment`), drop the covered span, place the take at the in-point. Refuses on locked overlap (whole punch), a missing track (an armed lane undone during capture — re-validated at keep), or degenerate spans. Plain v5 segments out — no schema change. |
+| Punch state | `transportStore` — `armedTrackIndex` (exactly-one), `punchInFrames`/`punchOutFrames` (set at the playhead; armed-only; cleared on disarm), `punchStatus` (`idle/armed/preroll/recording/postroll/review`), the `armPunch(edl)` gate, `captureNotice`. Runtime view state, off the undo stack; the only undoable artifact is `editorStore.keepPunch`. |
+| Keep flow | `PunchControls.tsx` (non-modal, transport-adjacent; the 028 modal recorder coexists untouched): **import-then-commit** — `encodeWav` → `savePunchTake` into a client find-or-create root **"Recordings"** folder (`recordingApi.findOrCreateRecordingsFolder`; stable unlocalized name; existing folder + import endpoints; the server auto-uniquifies the date/time name) → `editorStore.keepPunch` (single commit) → folder-contents invalidation. A failed save reports and stays in review for retry — never a half-splice. |
+| Sentence re-record | `punchRerecord.startPunchRerecord` — one gesture from `SegmentActions` (selected segment) or `SelectionControls` (range selection on the active track): auto-arm (disarming any other), set the region, arm, start via the punch controller registry (`Shift+R` shares the path; `I`/`O`/`P` set-in/set-out/arm in `useEditorShortcuts`). |
+| Edit-while-recording | `engine/captureGuard.ts` (pure `captureBlocksTracks`) wired at the `editorStore` mutation entry points: while capturing, mutations/drops touching the **armed** lane are refused with a localized `captureNotice` (shown by the punch status line); copy anywhere, other-track edits, save (the in-flight take is never in the committed EDL), search, and undo/redo stay live. |
+| Insert-while-playing | Paste now anchors **stably** while playing (`pasteAnchorFrames`: the selection start, else the play-start point — never the moving playhead); drag-in keeps its Sprint-15 anchor; EDL mutations never stop the transport (the playing schedule is a snapshot; no live reschedule). |
+
+Test-first throughout: pure `punchSchedule` / `edlModelReplaceRegion` / `captureGuard` / `punchState`
+suites; the `punchSession` state machine against injected fakes; `recordingSession` context-ownership
+pins; RTL `punchFlow` (arm/points/ride/keep-discard/locked/save-failure/flag-off/containment),
+`sentenceRerecord`, `editWhileRecording`, and `insertWhilePlaying` — the full editor suite stays
+green (zero regression); the back end is untouched. *(Remaining interactive steps: the operator run
+of the punch-alignment spike harness — trim offset + splice budget + no-drift on the ≥8-track load —
+and the dark/light visual review of the arm/region/punch-state affordances.)*
+
+**Live monitoring follow-ups (post-MVP review, spec 030 FR-024/025/026).** Three UX additions on the
+same seams: (1) an **input-device picker** — the shared `DeviceSelect` shown on the punch surface once
+a lane is armed, its `deviceId` flowing to `createPunchSession`, locked for the ride (realizes FR-016's
+optional picker). (2) A **live punch waveform** — a module-level `punchMonitor` feed (peaksRef + levels);
+`punchSession.onFrame` forwards only `recording`-phase blocks; `PunchControls` grows the rolling window
+(`appendColumn`) and `PunchRegionOverlay` draws the live `WaveformView` inside the region; on keep,
+`computePeaks(take.channels)` → `setSourcePeaks` so the spliced segment renders its waveform with no
+decode round-trip. (3) A **live meter bridge** — lanes now sum into a metered master `GainNode` (unity)
+plus stereo analysers in `playbackEngine`, exposed as `levels()`; `MeterBridge` reuses its own `LevelMeter`s
+driven by the capture input (ride) / master output (playing, per-track levels included) / silence (rest),
+rAF-polled with render-on-change (§V) — the placeholder readings are retired (a slice of Sprint-24
+metering pulled forward; the full mixer stays Sprint 24). Incidental review fixes: the FFmpeg-backed
+editor **export** dev path (`Ffmpeg:Path`), a double-close guard on the shared `AudioContext` in
+`punchSession`, and a wider (`w-52`/120px-default) track-header column so the arm+levels+delete stack
+fits without scrolling. All test-first (`punchLiveMonitor`, extended `punchSession`/`punchFlow`),
+front-end suite green.
+
+## Editor level & time processing — fade, gain, normalize, time-stretch & pan/volume (Sprint 21 / `031`)
+
+Sprint 21 gives the editor its first **level & time processing**, all as **non-destructive
+EDL/segment state** (Principle IV names "fade, gain, effects" explicitly): a per-segment **gain**
+(`gainDb`), **pan**, **fade-in/out** lengths, and a pitch-preserving **time-stretch** ratio — five new
+**optional** segment fields bumping the envelope **v5 → v6**. **Entirely front-end: zero new
+endpoints, zero migrations** — the envelope is opaque client `jsonb` the server never parses
+(`specs/031-editor-level-time-processing/contracts/edl-envelope-v6.md`); older edits reopen with
+defaults and become v6 on next save.
+
+| Seam | Where it lives |
+| --- | --- |
+| Segment-scoped gain | `edlModel` — `SEGMENT_GAIN_MIN/MAX_DB` (−60…+24) + `clampSegmentDb`/`segmentDbToGain`, deliberately **distinct from the track-scoped `clampDb`/`dbToGain` (−60…+6 trim)**: normalize must reach the 0 dBFS ceiling, so reusing the track conversion would silently cap at +6. One attribute backs **gain (US1), volume (US4), and normalize's result (US3)** — `setSegmentGain`/`adjustSegmentGain` (batch, locked-skipped), `applyGainToRange` (split at the range bounds via `splitSegment`, gain the middle span only). |
+| Timeline/source length decoupling | The one invasive change: `segmentLength` now returns the **TIMELINE** length `round(sourceWindow × (stretch ?? 1))`; `sourceWindowLength` is the source window; `sourceFrameAtOffset` maps timeline offsets through the ratio (split/trim/punch/schedule all use it). With `stretch` absent/1 every value is byte-identical to pre-v6 (explicit identity regression test). |
+| Fades | `setSegmentFade` (each ≤ timeline length, mutually clamped — the ramps meet at most at one point; linear this sprint, curves arrive with Sprint-22 crossfades) + `setTrackFade` (fade-in on the track's **earliest** segment, fade-out on its **latest** — no track-wide fade attribute). Split partitions fades (head keeps fade-in, tail keeps fade-out); trim re-clamps. |
+| Normalize | Pure `audioAnalysis.peakDbOf` (sample peak in dBFS; `−Infinity` = silence ⇒ no-op) + `edlModel.normalizeGain` (`clamp(ceiling − peak, −60, +24)`); the store's `normalizeSelection` reads decoded samples via the shared `engine/sampleCache` (also feeding trim-silence) and writes the result through `setSegmentGain` — one undoable commit. |
+| Time-stretch | `engine/timeStretch.ts` — **offline, cached WSOLA** (Hann/50 %-overlap, correlation-seeked analysis positions, channels correlated), keyed by `(sourceId,in,out,ratio)`; ratios clamp to **0.5…2**; an overlap-causing stretch is **refused** (no clamp-to-gap, no ripple). The store pre-computes off-task with a per-segment **pending indicator** (`stretchPendingIds`); the render thread only ever plays an ordinary pre-computed buffer (Principle V — nothing stretches on the audio path). |
+| Playback graph | `playbackSchedule.ScheduleEntry` carries `gainDb`/`pan`/`fadeInSeconds`/`fadeOutSeconds`/`stretch` (mid-fade starts clamp the remaining ramp); `playbackEngine` inserts a per-segment `GainNode` (level via `segmentDbToGain` + linear fade ramps as `AudioParam` automation) → `StereoPannerNode` (equal-power — mono is placed, not silenced) → lane gain. All-default entries connect straight to the lane — the zero-regression path. |
+| Export consistency | `renderEdit.ts` mirrors the same per-segment chain in its `OfflineAudioContext` and renders **stretched entries from the pre-stretched buffer at the timeline duration** — a delivered master matches what the transport plays (FR-011); a plain edit renders the exact pre-v6 graph. |
+| UI | `ProcessingControls` (hosted by `SegmentActions`): gain dB field + `[`/`]` nudge shortcuts, Normalize, pan + volume sliders (volume writes the same `gainDb`), fade duration fields, stretch ratio field with localized overlap-refusal feedback. `SegmentBlock` scales its waveform by `segmentDbToGain` (clamped to the lane), draws fade-curve overlays, a processing badge (`+6 dB L50 ×1.5`), and the stretch-pending glyph; `TrackControls` gains track Fade in/out (2 s default). en+vi, keyboard-operable, theme tokens. |
+
+Test-first throughout: `edlModelV6` (setters/clamps/locked/identity/upgrade), `playbackScheduleV6`,
+`audioAnalysis`, `timeStretch` (length + pitch-preservation via zero-crossing on a sine + cache
+identity), `renderEditV6` (incl. the plain-edit pre-v6-graph regression), store-level flows per story
+(`gainFlow`/`fadeFlow`/`normalizeFlow`/`panVolumeFlow`/`timeStretchFlow`), `envelopeV6RoundTrip`
+(v6 save/reopen + v1–v5 defaults), and extended `shortcuts`. *(Remaining manual gates: the
+Principle-V time-stretch quality bar on the ≥8-track load target, and the dark/light visual review
+of the fade/gain/pan/stretch affordances.)*
+
 ## Deferred (by design)
 
 Move-triggered automatic status migration (Sprint 12 — clarified **out** of scope again; status

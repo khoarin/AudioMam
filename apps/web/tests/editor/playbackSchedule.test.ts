@@ -122,8 +122,8 @@ describe('playAroundRange (sampleRate 1000, roll 2 s = 2000 frames)', () => {
   it('before → ~2 s up to the selection start', () => {
     expect(playAroundRange(sel, 'before', 1000, editEnd)).toEqual({ startFrames: 3000, endFrames: 5000 });
   });
-  it('after → ~2 s from the selection end', () => {
-    expect(playAroundRange(sel, 'after', 1000, editEnd)).toEqual({ startFrames: 8000, endFrames: 10000 });
+  it('after → from the selection end to the end of the track', () => {
+    expect(playAroundRange(sel, 'after', 1000, editEnd)).toEqual({ startFrames: 8000, endFrames: 20000 });
   });
   it('start → from the selection start to its end', () => {
     expect(playAroundRange(sel, 'start', 1000, editEnd)).toEqual({ startFrames: 5000, endFrames: 8000 });

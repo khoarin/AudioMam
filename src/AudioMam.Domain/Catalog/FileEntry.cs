@@ -23,7 +23,7 @@ public sealed class FileEntry
     public GroupId GroupId { get; private set; }
     public CategoryId CategoryId { get; private set; }
     public StatusId StatusId { get; private set; }
-    public MediaInfo? Media { get; }
+    public MediaInfo? Media { get; private set; }
     public bool IsDeleted { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
 
@@ -168,6 +168,21 @@ public sealed class FileEntry
     {
         RequireLive();
         StatusId = next;
+    }
+
+    // --- Sprint 19 (feature 027) recording ---
+
+    /// <summary>Attach recorded media to a previously-empty entry (Sprint 19 recording): the reserved
+    /// named empty file (FR-011) becomes media-bearing. Guarded — media is set <b>exactly once</b> and
+    /// never overwritten: an entry that already has media, or a trashed entry, is rejected. Only
+    /// <see cref="Media"/> changes; id, name, and metadata are preserved so references to the reserved
+    /// entry stay valid. The recorded bytes are validated + stored by the calling use case, as import does.</summary>
+    public void AttachRecordedMedia(MediaInfo media)
+    {
+        RequireLive();
+        if (Media is not null)
+            throw new DomainException("File already has media; recording never overwrites existing media.");
+        Media = media;
     }
 
     private void RequireLive()

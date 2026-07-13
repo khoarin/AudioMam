@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Waves } from 'lucide-react';
+import { TooltipButton } from './TooltipButton';
 
 /**
  * Phase-inversion marker + reversible fix affordance for a segment (Sprint 16, feature 024,
@@ -13,10 +14,8 @@ export function PhaseFixAction({
 }: Readonly<{ applied: boolean; onToggle: () => void }>) {
   const { t } = useTranslation();
   return (
-    <button
-      type="button"
-      aria-label={applied ? t('editor.phase.fixed') : t('editor.phase.fix')}
-      title={applied ? t('editor.phase.fixed') : t('editor.phase.detected')}
+    <TooltipButton
+      label={applied ? t('editor.phase.fixed') : t('editor.phase.fix')}
       data-applied={applied}
       onClick={(event) => {
         event.stopPropagation();
@@ -29,6 +28,6 @@ export function PhaseFixAction({
       }}
     >
       <Waves className="size-3" aria-hidden />
-    </button>
+    </TooltipButton>
   );
 }

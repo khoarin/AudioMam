@@ -80,6 +80,7 @@ builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IMediaStore,
 builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IAudioFormatReader,
     AudioMam.Infrastructure.Media.AudioFormatReader>();
 builder.Services.AddScoped<ImportFileHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.AttachRecording.AttachRecordingHandler>();
 builder.Services.AddScoped<AudioMam.Application.Catalog.OpenMediaStream.OpenMediaStreamHandler>();
 
 // Sprint 12 — multi-mode open, watch-folder export & MP3 download (feature 019). Transcoder +
@@ -159,6 +160,10 @@ builder.Services.AddScoped<AudioMam.Application.Editor.ListEdits.ListEditsHandle
 builder.Services.AddScoped<AudioMam.Application.Editor.GetEdit.GetEditHandler>();
 builder.Services.AddScoped<AudioMam.Application.Editor.RenameEdit.RenameEditHandler>();
 builder.Services.AddScoped<AudioMam.Application.Editor.DeleteEdit.DeleteEditHandler>();
+// Editor export (feature 029): download (US1) + watch-folder (US2) reuse the feature-019 transcoder /
+// watch-folder store (singletons, above); the watch-folder path audits the saved edit via V11.
+builder.Services.AddScoped<AudioMam.Application.Editor.ExportEditDownload.ExportEditDownloadHandler>();
+builder.Services.AddScoped<AudioMam.Application.Editor.ExportEditToWatchFolder.ExportEditToWatchFolderHandler>();
 
 // --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
 builder.Services

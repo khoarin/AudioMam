@@ -27,10 +27,10 @@ const seg = (id: string) => ({ id, sourceFileId: `file-${id}`, sourceInFrames: 0
 
 // ── Foundational: envelope v3 core (version, upgrade chain, dB helpers) ──────────────────────────
 describe('EDL envelope v3 — core', () => {
-  it('newEdit produces version 3 with a default-level track', () => {
-    expect(EDL_VERSION).toBe(3);
+  it('newEdit produces the current version with a default-level track', () => {
+    expect(EDL_VERSION).toBe(6); // v6 (Sprint 21)
     const edl = newEdit();
-    expect(edl.version).toBe(3);
+    expect(edl.version).toBe(6); // upgraded to the current envelope (v6, Sprint 21)
     expect(edl.tracks[0].outputLevelDb).toBe(0);
     expect(edl.tracks[0].inputLevelDb).toBe(0);
   });
@@ -69,7 +69,7 @@ describe('EDL envelope v3 — core', () => {
       ],
     });
     const upgraded = parse(v2);
-    expect(upgraded.version).toBe(3);
+    expect(upgraded.version).toBe(6); // upgraded to the current envelope (v6, Sprint 21)
     expect(upgraded.tracks[0].outputLevelDb).toBe(0);
     expect(upgraded.tracks[0].inputLevelDb).toBe(0);
   });
@@ -87,7 +87,7 @@ describe('EDL envelope v3 — core', () => {
       ],
     });
     const upgraded = parse(v1);
-    expect(upgraded.version).toBe(3);
+    expect(upgraded.version).toBe(6); // upgraded to the current envelope (v6, Sprint 21)
     expect(upgraded.tracks[0].segments[0].polarityInverted).toBe(false);
     expect(upgraded.tracks[0].outputLevelDb).toBe(0);
   });

@@ -1,6 +1,9 @@
-import type { Edl } from './edlModel';
+import { type Edl, segmentDbToGain } from './edlModel';
 import { type ScheduleEntry, buildSchedule, trackOutputGains } from './playbackSchedule';
+import { getStretched } from './timeStretch';
 import { type DecodedAudio, decodeToChannels } from './waveform';
+import { frameLevel } from './liveMeter';
+import type { StereoLevel } from './recordingSession';
 import type { MediaFormat } from '@lib/apiClient';
 
 /**
@@ -29,6 +32,16 @@ export interface PlayOptions {
   rate: 1 | 2;
   /** Timeline frame at which to hard-stop (e.g. an unresolved segment) — FR-025. */
   stopAtFrames?: number | null;
+  /**
+   * Invoked once with the context-clock anchor `t0` (seconds) at which `startFrames` begins — the
+   * punch session derives the in-point's clock time from it to trim the take (spec 030, research §1).
+   */
+  onStarted?: (t0Seconds: number, startFrames: number) => void;
+  /**
+   * Run the clock all the way to `stopAtFrames` even past the last scheduled audio (silence at the
+   * tail) — a punch over a quiet region still spans its full window (spec 030). Default false.
+   */
+  runToStopAt?: boolean;
 }
 
 export interface EngineDeps {
@@ -69,6 +82,8 @@ export interface PlaybackEngine {
   pause: () => void;
   resume: () => void;
   stop: () => void;
+  /** Live master-output level (L/R peak, 0..1) — drives the meter bridge while playing (spec 030). */
+  levels: () => StereoLevel;
   dispose: () => void;
 }
 
@@ -87,6 +102,12 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
   let sources: AudioBufferSourceNode[] = [];
   /** One GainNode per track (from `outputLevelDb`) so lanes mix at the destination at their set level. */
   let trackGains = new Map<number, GainNode>();
+  /** Master bus + output analysers — the live meter tap (spec 030). Lanes sum here → destination. */
+  let masterGain: GainNode | null = null;
+  let analyserL: AnalyserNode | null = null;
+  let analyserR: AnalyserNode | null = null;
+  let meterBufL: Float32Array | null = null;
+  let meterBufR: Float32Array | null = null;
   let scrubNode: AudioBufferSourceNode | null = null;
   let rafHandle: number | null = null;
   let startClock = 0; // context time when playback (relative frame 0) began
@@ -94,6 +115,38 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
   let rateAbs: 1 | 2 = 1;
   let sampleRate = 48000;
   let stopAt: number | null = null;
+  /**
+   * Monotonic play token. `play()` is async (awaits `resume`/decode), so rapid re-triggers (e.g.
+   * clicking the play-around buttons repeatedly) can interleave. Each `halt()`/`play()` bumps this;
+   * an in-flight `play()` whose token is stale bails after its next await instead of scheduling
+   * orphaned sources that would layer on top of the current playback.
+   */
+  let generation = 0;
+
+  /**
+   * The master output bus: every lane sums here → destination, with a stereo splitter + per-channel
+   * analysers tapped off it for the live meter bridge (spec 030). Forced to explicit stereo so a
+   * mono mix meters on BOTH channels (speakers up-mix), matching what the listener hears.
+   */
+  const masterBus = (ctx: AudioContext): GainNode => {
+    if (masterGain) return masterGain;
+    masterGain = ctx.createGain();
+    masterGain.channelCount = 2;
+    masterGain.channelCountMode = 'explicit';
+    masterGain.channelInterpretation = 'speakers';
+    const splitter = ctx.createChannelSplitter(2);
+    analyserL = ctx.createAnalyser();
+    analyserR = ctx.createAnalyser();
+    analyserL.fftSize = 1024;
+    analyserR.fftSize = 1024;
+    masterGain.connect(ctx.destination);
+    masterGain.connect(splitter);
+    splitter.connect(analyserL, 0);
+    splitter.connect(analyserR, 1);
+    meterBufL = new Float32Array(analyserL.fftSize);
+    meterBufR = new Float32Array(analyserR.fftSize);
+    return masterGain;
+  };
 
   const clearNodes = (): void => {
     for (const node of sources) {
@@ -119,6 +172,12 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
     }
   };
 
+  /** Stop all playback now AND invalidate any in-flight `play()` (bumps the generation token). */
+  const halt = (): void => {
+    generation += 1;
+    clearNodes();
+  };
+
   async function ensureDecoded(sourceFileId: string, resolve: SourceResolver): Promise<DecodedAudio | null> {
     const cached = decodedCache.get(sourceFileId);
     if (cached) return cached;
@@ -129,11 +188,42 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
     return decoded;
   }
 
+  /**
+   * Decode + schedule every entry through its lane gain, starting at `t0`. Bails to `null` (having
+   * scheduled nothing further) if a newer play()/stop() supersedes this one mid-decode. Returns the
+   * latest end time otherwise.
+   */
+  async function scheduleAll(
+    ctx: AudioContext,
+    entries: readonly ScheduleEntry[],
+    resolve: SourceResolver,
+    t0: number,
+    superseded: () => boolean,
+  ): Promise<number | null> {
+    let latestEnd = t0;
+    for (const entry of entries) {
+      // Respect an unresolved hard-stop: don't schedule anything at/after it (FR-025).
+      if (stopAt !== null && startFramesAbs + entry.whenSeconds * sampleRate * rateAbs >= stopAt) continue;
+      const decoded = await ensureDecoded(entry.sourceFileId, resolve);
+      if (superseded()) return null; // a newer play()/stop() ran during decode — abandon this schedule
+      if (!decoded) continue;
+      const node = scheduleEntry(ctx, decoded, entry, t0);
+      if (!node) continue;
+      sources.push(node);
+      latestEnd = Math.max(latestEnd, t0 + entry.whenSeconds + entrySeconds(decoded, entry));
+    }
+    return latestEnd;
+  }
+
   const play: PlaybackEngine['play'] = async (edl, resolve, options, callbacks) => {
+    // Stop whatever is playing and claim this generation; a later play()/halt() supersedes us.
+    halt();
+    const token = generation;
+    const superseded = (): boolean => token !== generation;
     try {
-      stop();
-      context ??= createContext();
-      await context.resume?.();
+      const ctx = (context ??= createContext());
+      await ctx.resume?.();
+      if (superseded()) return; // a newer play()/stop() ran during resume — don't schedule
 
       sampleRate = edl.timeline.sampleRate;
       startFramesAbs = Math.max(0, Math.round(options.startFrames));
@@ -141,40 +231,79 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
       stopAt = options.stopAtFrames ?? null;
 
       const { entries } = buildSchedule(edl, startFramesAbs, options.rate);
-      // One GainNode per lane, set from the track's output level (FR-015); lanes mix at the destination.
+      // One GainNode per lane, set from the track's output level (FR-015); lanes mix at the
+      // metered master bus (→ destination), so the meter bridge sees what the listener hears.
       trackGains = new Map();
       for (const [trackIndex, gainValue] of trackOutputGains(edl)) {
-        const gain = context.createGain();
+        const gain = ctx.createGain();
         gain.gain.value = gainValue;
-        gain.connect(context.destination);
+        gain.connect(masterBus(ctx));
         trackGains.set(trackIndex, gain);
       }
-      const t0 = context.currentTime + 0.05; // small lead-in so the first node is not late
+      const t0 = ctx.currentTime + 0.05; // small lead-in so the first node is not late
       startClock = t0;
+      options.onStarted?.(t0, startFramesAbs);
 
-      let latestEnd = t0;
-      for (const entry of entries) {
-        // Respect an unresolved hard-stop: don't schedule anything at/after it (FR-025).
-        if (stopAt !== null && startFramesAbs + entry.whenSeconds * sampleRate * rateAbs >= stopAt) continue;
-        const decoded = await ensureDecoded(entry.sourceFileId, resolve);
-        if (!decoded) continue;
-        const node = scheduleEntry(context, decoded, entry, t0);
-        if (node) {
-          sources.push(node);
-          const endAt = t0 + entry.whenSeconds + entrySeconds(decoded, entry);
-          if (endAt > latestEnd) latestEnd = endAt;
-        }
-      }
-
-      tick(callbacks, latestEnd);
+      const latestEnd = await scheduleAll(ctx, entries, resolve, t0, superseded);
+      if (latestEnd === null || superseded()) return;
+      // Optionally run the clock to the hard-stop even past the last audio (trailing silence).
+      const endAt =
+        options.runToStopAt === true && stopAt !== null
+          ? Math.max(latestEnd, t0 + (stopAt - startFramesAbs) / sampleRate / rateAbs)
+          : latestEnd;
+      tick(callbacks, endAt);
     } catch (error) {
-      callbacks.onError(error);
+      if (!superseded()) callbacks.onError(error);
     }
   };
 
   function entrySeconds(decoded: DecodedAudio, entry: ScheduleEntry): number {
     const frames = entry.sourceOutFrames - entry.sourceInFrames;
-    return frames / decoded.sampleRate / rateAbs;
+    // Timeline duration is the source window × the stretch ratio (v6) — identity when unstretched.
+    const timelineFrames = entry.stretch === 1 ? frames : Math.round(frames * entry.stretch);
+    return timelineFrames / decoded.sampleRate / rateAbs;
+  }
+
+  /**
+   * Per-segment processing chain (v6, Sprint 21): source → GainNode (level via `segmentDbToGain` —
+   * NOT the +6-capped track `dbToGain` — with the linear fade ramps as `AudioParam` automation) →
+   * StereoPannerNode (equal-power pan) → lane gain. All fields default to a no-op, in which case the
+   * source connects straight to the lane exactly as before v6 (zero-regression path).
+   */
+  function connectProcessed(
+    ctx: AudioContext,
+    node: AudioBufferSourceNode,
+    entry: ScheduleEntry,
+    startAt: number,
+    durationSeconds: number,
+  ): void {
+    const laneTarget: AudioNode = trackGains.get(entry.trackIndex) ?? masterBus(ctx);
+    const processed = entry.gainDb !== 0 || entry.pan !== 0 || entry.fadeInSeconds > 0 || entry.fadeOutSeconds > 0;
+    if (!processed) {
+      node.connect(laneTarget);
+      return;
+    }
+    const level = segmentDbToGain(entry.gainDb);
+    const gain = ctx.createGain();
+    if (entry.fadeInSeconds > 0) {
+      gain.gain.setValueAtTime(0, startAt);
+      gain.gain.linearRampToValueAtTime(level, startAt + entry.fadeInSeconds);
+    } else {
+      gain.gain.value = level;
+    }
+    if (entry.fadeOutSeconds > 0) {
+      gain.gain.setValueAtTime(level, startAt + durationSeconds - entry.fadeOutSeconds);
+      gain.gain.linearRampToValueAtTime(0, startAt + durationSeconds);
+    }
+    node.connect(gain);
+    let head: AudioNode = gain;
+    if (entry.pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = entry.pan;
+      head.connect(panner);
+      head = panner;
+    }
+    head.connect(laneTarget);
   }
 
   function scheduleEntry(
@@ -183,14 +312,28 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
     entry: ScheduleEntry,
     t0: number,
   ): AudioBufferSourceNode | null {
-    const buffer = toAudioBuffer(ctx, decoded, entry.polarityInverted && decoded.channels.length >= 2);
+    const invert = entry.polarityInverted && decoded.channels.length >= 2;
+    // A stretched entry plays its pre-computed (cached) pitch-preserved buffer — offline WSOLA, so
+    // nothing is stretched on the render path (v6, research §1). Offset 0: the buffer IS the window.
+    const stretched = entry.stretch !== 1;
+    const buffer = stretched
+      ? toAudioBuffer(
+          ctx,
+          {
+            channels: getStretched(entry.sourceFileId, entry.sourceInFrames, entry.sourceOutFrames, entry.stretch, decoded.channels),
+            sampleRate: decoded.sampleRate,
+          },
+          invert,
+        )
+      : toAudioBuffer(ctx, decoded, invert);
     const node = ctx.createBufferSource();
     node.buffer = buffer;
     node.playbackRate.value = rateAbs;
-    node.connect(trackGains.get(entry.trackIndex) ?? ctx.destination);
-    const offset = entry.sourceInFrames / decoded.sampleRate;
-    const duration = (entry.sourceOutFrames - entry.sourceInFrames) / decoded.sampleRate;
-    node.start(t0 + entry.whenSeconds, offset, duration);
+    const startAt = t0 + entry.whenSeconds;
+    const duration = entrySeconds(decoded, entry);
+    connectProcessed(ctx, node, entry, startAt, duration);
+    const offset = stretched ? 0 : entry.sourceInFrames / decoded.sampleRate;
+    node.start(startAt, offset, duration * rateAbs); // node-local seconds (playbackRate rescales)
     return node;
   }
 
@@ -233,7 +376,7 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
       const buffer = toAudioBuffer(context, decoded, entry.polarityInverted && decoded.channels.length >= 2);
       const node = context.createBufferSource();
       node.buffer = buffer;
-      node.connect(context.destination);
+      node.connect(masterBus(context)); // scrub grains meter too
       node.start(0, entry.sourceInFrames / decoded.sampleRate, SCRUB_GRAIN_SECONDS);
       scrubNode = node;
     } catch {
@@ -246,11 +389,22 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
     scrub,
     pause: () => void context?.suspend?.(),
     resume: () => void context?.resume?.(),
-    stop: () => clearNodes(),
+    stop: () => halt(),
+    levels: () => {
+      if (!analyserL || !analyserR || !meterBufL || !meterBufR) return { left: 0, right: 0 };
+      analyserL.getFloatTimeDomainData(meterBufL as Float32Array<ArrayBuffer>);
+      analyserR.getFloatTimeDomainData(meterBufR as Float32Array<ArrayBuffer>);
+      return { left: frameLevel([meterBufL]).peak, right: frameLevel([meterBufR]).peak };
+    },
     dispose: () => {
-      clearNodes();
+      halt();
       void context?.close?.();
       context = null;
+      masterGain = null;
+      analyserL = null;
+      analyserR = null;
+      meterBufL = null;
+      meterBufR = null;
       decodedCache.clear();
     },
   };

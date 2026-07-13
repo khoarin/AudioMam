@@ -301,6 +301,44 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (incl. denied reads / soft-deleted) or catalog.media.no_media (empty entry)
         '416': { description: Requested range not satisfiable. }
+    post:
+      tags: [files]
+      summary: Attach recorded media to an existing empty file (Sprint 19 recording)
+      description: >
+        Streams one recorded audio file (multipart/form-data, part `file`; the part's filename is
+        the source name) and sets it as the media of an existing EMPTY catalog file — the reserved
+        recording destination (Sprint 9 named empty file). Content-based format read; stored bytes
+        are the original, unaltered (Principle IV). The entry's id, name, and metadata are preserved;
+        only its media is set — exactly once. A non-empty target is never overwritten. No partial
+        state on any failure. Limit: 2 GiB per take (streamed). Requires the write right and the
+        `Media` feature flag (404 when off). New-file recording reuses POST /folders/{id}/files/import.
+      operationId: attachRecordedMedia
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Media attached; the response carries the now media-bearing file.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.media.unsupported_format / catalog.media.corrupt_content / catalog.media.invalid_request
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (incl. trashed / denied) or Media flag off
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.media.already_has_media
+        '413': { $ref: '#/components/responses/Problem' }   # catalog.media.too_large (over 2 GiB)
 
   /files/{fileId}/download:
     get:
@@ -1392,6 +1430,82 @@ paths:
         '204': { description: Deleted (or already absent). }
         '401': { description: No authenticated session. }
         '404': { description: The Editor feature flag is disabled (FR-017). }
+  /api/editor/exports/download:
+    post:
+      tags: [Editor]
+      summary: Transcode a rendered edit master and stream it back for download (feature 029 US1)
+      description: >
+        The web editor flattens the current EDL to a PCM WAV master (client-side) and uploads it
+        here as multipart form-data (fields `format` and `name` first, then the streamed `master`
+        file). The server transcodes it to the chosen rendition via the feature-019 FFmpeg
+        transcoder and streams it back as an attachment. Not audited; Editor-flag gated.
+      operationId: exportEditDownload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [master, format, name]
+              properties:
+                master: { type: string, format: binary, description: Rendered PCM WAV master. }
+                format: { type: string, enum: [mp3, bwf] }
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200':
+          description: The transcoded rendition, streamed as an attachment (Content-Disposition set).
+          content:
+            audio/mpeg: { schema: { type: string, format: binary } }
+            audio/wav: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '404': { description: The Editor feature flag is disabled. }
+        '422':
+          description: Transcode failed (catalog.media.transcode_failed).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/editor/exports/watch-folder:
+    post:
+      tags: [Editor]
+      summary: Transcode a rendered edit master and write it to the watch folder (feature 029 US2)
+      description: >
+        Like exportEditDownload, but writes the transcoded rendition to the configured drop-folder as
+        an atomic, unique-named media + XML pair (reusing the feature-019 watch-folder store). When the
+        optional `editId` resolves to an edit the caller owns, an `exported` audit is recorded on that
+        edit's history (best-effort). Editor-flag gated.
+      operationId: exportEditToWatchFolder
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [master, format, name]
+              properties:
+                master: { type: string, format: binary, description: Rendered PCM WAV master. }
+                format: { type: string, enum: [mp3, bwf] }
+                name: { type: string, minLength: 1, maxLength: 80 }
+                editId: { type: string, format: uuid, description: Optional; audit target when owned. }
+      responses:
+        '200':
+          description: The unique base name written and the delivered format.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EditExportResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '404': { description: The Editor feature flag is disabled. }
+        '422':
+          description: Transcode failed (catalog.media.transcode_failed).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: Export drop-folder unconfigured/unreachable/unwritable (catalog.export.sink_unavailable).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
 components:
   securitySchemes:
@@ -1407,6 +1521,13 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    EditExportResult:
+      type: object
+      description: The result of a watch-folder edit export (feature 029 US2) — the unique base name written and the delivered format.
+      required: [exportedAs, format]
+      properties:
+        exportedAs: { type: string }
+        format: { type: string, enum: [mp3, bwf] }
     EditSummary:
       type: object
       description: A saved edit in the list — id, name, last-updated only (Sprint 15, feature 023).
