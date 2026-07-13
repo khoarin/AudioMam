@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
-import { ZoomControls } from '@features/editor/ZoomControls';
+import { ZoomControls } from '@features/editor/panels/ZoomControls';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useTransportStore } from '@features/editor/transportStore';
 import { DEFAULT_PX_PER_SECOND } from '@features/editor/transportStore';

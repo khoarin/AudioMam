@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
-import { SegmentBlock } from '@features/editor/SegmentBlock';
+import { SegmentBlock } from '@features/editor/timeline/SegmentBlock';
 import type { Segment } from '@features/editor/engine/edl';
 
 /**

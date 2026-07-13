@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { mergeSelectionRefs, type MergeDeps } from '@features/editor/mergeEdit';
+import { mergeSelectionRefs, type MergeDeps } from '@features/editor/io/mergeEdit';
 import { isAssetSource } from '@features/editor/engine/assetSources';
 
 /**

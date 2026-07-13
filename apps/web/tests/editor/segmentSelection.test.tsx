@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
-import { EditTimeline } from '@features/editor/EditTimeline';
+import { EditTimeline } from '@features/editor/timeline/EditTimeline';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useTransportStore } from '@features/editor/transportStore';
 import { useSelectionStore } from '@features/editor/selectionStore';

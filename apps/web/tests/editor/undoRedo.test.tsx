@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
-import { UndoRedoControls } from '@features/editor/UndoRedoControls';
+import { UndoRedoControls } from '@features/editor/panels/UndoRedoControls';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useTransportStore } from '@features/editor/transportStore';
 

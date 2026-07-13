@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { useThemeStore } from '@features/theme/themeStore';
-import { EditorHeader } from './EditorHeader';
-import { TransportBar } from './TransportBar';
-import { EditorTimeline } from './EditorTimeline';
-import { WaveformPlaceholder } from './WaveformPlaceholder';
-import { MeterBridge } from './MeterBridge';
+import { EditorHeader } from './panels/EditorHeader';
+import { TransportBar } from './panels/TransportBar';
+import { EditorTimeline } from './timeline/EditorTimeline';
+import { WaveformPlaceholder } from './timeline/WaveformPlaceholder';
+import { MeterBridge } from './meters/MeterBridge';
 
 /**
  * The Editor app shell — a full-screen / immersive surface that takes over the viewport (the

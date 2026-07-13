@@ -52,7 +52,7 @@ vi.mock('@features/featureFlags/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: true, isPending: false }),
 }));
 
-const { TransportBar } = await import('@features/editor/TransportBar');
+const { TransportBar } = await import('@features/editor/panels/TransportBar');
 const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore } = await import('@features/editor/transportStore');
 const { useSelectionStore } = await import('@features/editor/selectionStore');

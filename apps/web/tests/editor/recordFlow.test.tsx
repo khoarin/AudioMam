@@ -54,7 +54,7 @@ vi.mock('@features/editor/engine/playbackEngine', () => ({
   createPlaybackEngine: () => engineMock,
 }));
 
-const { TransportBar } = await import('@features/editor/TransportBar');
+const { TransportBar } = await import('@features/editor/panels/TransportBar');
 const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore } = await import('@features/editor/transportStore');
 

@@ -15,7 +15,7 @@ vi.mock('@features/editor/engine/playbackEngine', () => ({
   createPlaybackEngine: () => engineMock,
 }));
 
-const { EditTimeline } = await import('@features/editor/EditTimeline');
+const { EditTimeline } = await import('@features/editor/timeline/EditTimeline');
 const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore, DEFAULT_PX_PER_SECOND } = await import('@features/editor/transportStore');
 

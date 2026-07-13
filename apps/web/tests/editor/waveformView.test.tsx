@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { computePeaks } from '@features/editor/engine/waveform';
-import { WaveformView, drawWaveform, type WaveformDrawContext } from '@features/editor/WaveformView';
+import { WaveformView, drawWaveform, type WaveformDrawContext } from '@features/editor/timeline/WaveformView';
 
 function fakeContext() {
   const fillRect = vi.fn();

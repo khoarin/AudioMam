@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { renderWithProviders } from '../test-utils';
 import { server } from '@/mocks/server';
-import { AccountMenu } from '@features/editor/AccountMenu';
+import { AccountMenu } from '@features/editor/panels/AccountMenu';
 
 // The account menu carries a functional Sign out. The former "Folder management" item was removed
 // when the standalone /folders route was retired in favor of the single workspace shell (FR-012).

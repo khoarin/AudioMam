@@ -15,7 +15,7 @@ vi.mock('@features/editor/engine/playbackEngine', () => ({
   createPlaybackEngine: () => engineMock,
 }));
 
-const { SelectionControls } = await import('@features/editor/SelectionControls');
+const { SelectionControls } = await import('@features/editor/panels/SelectionControls');
 const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore } = await import('@features/editor/transportStore');
 

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils';
-import type { BringInFile } from '@features/editor/bringIn';
-import { EditDropZone } from '@features/editor/EditDropZone';
-import { EditTimeline } from '@features/editor/EditTimeline';
-import { FILE_DND_MIME, readFileDragData, setFileDragData } from '@features/editor/dnd';
+import type { BringInFile } from '@features/editor/io/bringIn';
+import { EditDropZone } from '@features/editor/timeline/EditDropZone';
+import { EditTimeline } from '@features/editor/timeline/EditTimeline';
+import { FILE_DND_MIME, readFileDragData, setFileDragData } from '@features/editor/timeline/dnd';
 import { useEditorStore } from '@features/editor/editorStore';
 
 function fakeDataTransfer() {

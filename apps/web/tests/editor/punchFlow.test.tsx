@@ -64,8 +64,8 @@ vi.mock('@features/editor/platform', async (importActual) => ({
     ]),
 }));
 
-const { TransportBar } = await import('@features/editor/TransportBar');
-const { TrackControls } = await import('@features/editor/TrackControls');
+const { TransportBar } = await import('@features/editor/panels/TransportBar');
+const { TrackControls } = await import('@features/editor/panels/TrackControls');
 const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore } = await import('@features/editor/transportStore');
 const { useSelectionStore } = await import('@features/editor/selectionStore');

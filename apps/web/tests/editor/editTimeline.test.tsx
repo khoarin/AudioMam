@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils';
-import { EditTimeline } from '@features/editor/EditTimeline';
-import { EditToolbar } from '@features/editor/EditToolbar';
+import { EditTimeline } from '@features/editor/timeline/EditTimeline';
+import { EditToolbar } from '@features/editor/panels/EditToolbar';
 import { useEditorStore } from '@features/editor/editorStore';
 
 beforeEach(() => {

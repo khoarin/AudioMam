@@ -6,7 +6,7 @@ import { FileActionsMenu } from '../FileActionsMenu';
 import { LinkBadge } from '../../LinkBadge';
 import { PreviewButton } from '../PreviewButton';
 import { handleRowSelection, useFileSelectionStore } from '../selectionStore';
-import { setFileDragData } from '@features/editor/dnd';
+import { setFileDragData } from '@features/editor/timeline/dnd';
 import { EmptyFileBadge, VirtualEdlBadge, EmptyFolderMessage } from './shared';
 
 const COLUMNS = ['name', 'title', 'duration', 'format', 'status', 'category', 'owner'] as const;

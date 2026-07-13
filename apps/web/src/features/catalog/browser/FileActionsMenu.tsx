@@ -26,8 +26,8 @@ import {
   AlertDialogTitle,
 } from '@components/ui/alert-dialog';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
-import { bringInFile, UnsupportedSourceError } from '@features/editor/bringIn';
-import { openVirtualEdl } from '@features/editor/openEdit';
+import { bringInFile, UnsupportedSourceError } from '@features/editor/io/bringIn';
+import { openVirtualEdl } from '@features/editor/io/openEdit';
 import { catalogKeys } from '../api';
 import { useExportFile } from '../api';
 import { ChangeStatusDialog } from './ChangeStatusDialog';

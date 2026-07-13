@@ -6,11 +6,11 @@ import { recordIntoNewFile } from './recording/recordingApi';
 import { InputAccessException, type InputAccessError } from './platform';
 import { catalogKeys } from '@features/catalog/api';
 import { appendColumn, emptyLivePeaks, type LivePeaks } from './engine/liveMeter';
-import { useSessionLevels } from './useSessionLevels';
-import { useElapsedSeconds } from './useElapsedSeconds';
-import { useLivePeaks } from './useLivePeaks';
-import { RecordSetupDialog } from './RecordSetupDialog';
-import { RecordingDialog, type CaptureStatus } from './RecordingDialog';
+import { useSessionLevels } from './hooks/useSessionLevels';
+import { useElapsedSeconds } from './hooks/useElapsedSeconds';
+import { useLivePeaks } from './hooks/useLivePeaks';
+import { RecordSetupDialog } from './dialogs/RecordSetupDialog';
+import { RecordingDialog, type CaptureStatus } from './dialogs/RecordingDialog';
 import type { RecordConfig, RecordingError } from './recordConfig';
 
 /**

@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
-import { TransportBar } from '@features/editor/TransportBar';
-import { EditToolbar } from '@features/editor/EditToolbar';
-import { EditTimeline } from '@features/editor/EditTimeline';
-import { EditDropZone } from '@features/editor/EditDropZone';
+import { TransportBar } from '@features/editor/panels/TransportBar';
+import { EditToolbar } from '@features/editor/panels/EditToolbar';
+import { EditTimeline } from '@features/editor/timeline/EditTimeline';
+import { EditDropZone } from '@features/editor/timeline/EditDropZone';
 import { EditorErrorBoundary } from '@features/editor/EditorErrorBoundary';
-import { MeterBridge } from '@features/editor/MeterBridge';
-import { bringInFile, UnsupportedSourceError, type BringInFile } from '@features/editor/bringIn';
+import { MeterBridge } from '@features/editor/meters/MeterBridge';
+import { bringInFile, UnsupportedSourceError, type BringInFile } from '@features/editor/io/bringIn';
 import { PanelPlaceholder } from '@components/shell/PanelPlaceholder';
 
 /**

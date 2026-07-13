@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils';
-import { TrackLevels } from '@features/editor/TrackLevels';
+import { TrackLevels } from '@features/editor/panels/TrackLevels';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useTransportStore } from '@features/editor/transportStore';
 import { parse, serialize } from '@features/editor/engine/edl';

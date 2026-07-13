@@ -62,9 +62,9 @@ vi.mock('@features/featureFlags/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: true, isPending: false }),
 }));
 
-const { TransportBar } = await import('@features/editor/TransportBar');
-const { PunchRegionOverlay } = await import('@features/editor/PunchRegionOverlay');
-const { MeterBridge } = await import('@features/editor/MeterBridge');
+const { TransportBar } = await import('@features/editor/panels/TransportBar');
+const { PunchRegionOverlay } = await import('@features/editor/timeline/PunchRegionOverlay');
+const { MeterBridge } = await import('@features/editor/meters/MeterBridge');
 const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore } = await import('@features/editor/transportStore');
 

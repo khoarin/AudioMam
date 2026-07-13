@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { openVirtualEdl } from '@features/editor/openEdit';
-import { referencedFileIdsOf, resaveVirtualEdl, saveVirtualEdlAs } from '@features/editor/virtualEdl';
+import { openVirtualEdl } from '@features/editor/io/openEdit';
+import { referencedFileIdsOf, resaveVirtualEdl, saveVirtualEdlAs } from '@features/editor/io/virtualEdl';
 import type { FileEntry } from '@lib/api';
 
 /**

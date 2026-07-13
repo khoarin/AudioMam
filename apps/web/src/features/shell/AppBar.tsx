@@ -11,7 +11,7 @@ import {
 } from '@components/ui/menubar';
 import { InertControl } from '@components/editor/InertControl';
 import { ThemeToggle } from '@features/theme/ThemeToggle';
-import { AccountMenu } from '@features/editor/AccountMenu';
+import { AccountMenu } from '@features/editor/panels/AccountMenu';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
 import { DocumentTitle } from './DocumentTitle';
 import { WorkspaceSelector } from './WorkspaceSelector';

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { OverlapChooser } from '@features/editor/OverlapChooser';
+import { OverlapChooser } from '@features/editor/dialogs/OverlapChooser';
 
 /**
  * Sprint 22 US5 (T059) — the inline overlap chooser (clarification Q5: no mode, no modifier): a

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { saveToCatalog, type SaveToCatalogDeps } from '@features/editor/saveToCatalog';
+import { saveToCatalog, type SaveToCatalogDeps } from '@features/editor/io/saveToCatalog';
 
 /**
  * Sprint 22 US3 (T037) — the save-into-catalog glue: scope routing (whole edit / frame-exact

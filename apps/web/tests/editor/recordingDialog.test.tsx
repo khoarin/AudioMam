@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
-import { RecordingDialog, type CaptureStatus } from '@features/editor/RecordingDialog';
-import { formatElapsed } from '@features/editor/useElapsedSeconds';
+import { RecordingDialog, type CaptureStatus } from '@features/editor/dialogs/RecordingDialog';
+import { formatElapsed } from '@features/editor/hooks/useElapsedSeconds';
 import { emptyLivePeaks, toPeaks } from '@features/editor/engine/liveMeter';
 
 /**

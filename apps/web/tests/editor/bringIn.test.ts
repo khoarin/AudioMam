@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { FileEntry, MediaFormat, MediaInfo } from '@lib/api';
-import { bringInFile, UnsupportedSourceError } from '@features/editor/bringIn';
+import { bringInFile, UnsupportedSourceError } from '@features/editor/io/bringIn';
 import { useEditorStore } from '@features/editor/editorStore';
 import type { DecodedAudio } from '@features/editor/engine/waveform';
 

@@ -28,8 +28,8 @@ vi.mock('@lib/api', async (orig) => ({
 const toastSuccess = vi.fn();
 vi.mock('sonner', () => ({ toast: { success: (...a: unknown[]) => toastSuccess(...a), error: vi.fn() } }));
 
-const { ExportDialog } = await import('@features/editor/ExportDialog');
-const { EditToolbar } = await import('@features/editor/EditToolbar');
+const { ExportDialog } = await import('@features/editor/dialogs/ExportDialog');
+const { EditToolbar } = await import('@features/editor/panels/EditToolbar');
 const { useEditorStore } = await import('@features/editor/editorStore');
 
 function edlWithSegment(): Edl {
