@@ -1,5 +1,5 @@
 import type { MediaFormat } from '@lib/api';
-import { type Edl, type Segment, segmentDbToGain, segmentLength } from './edlModel';
+import { type Edl, type Segment, segmentDbToGain, segmentLength } from './edl';
 import { scaledFadeTable } from './curves';
 import { type ScheduleEntry, buildSchedule, editEndFrames, trackOutputGains } from './playbackSchedule';
 import { getStretched } from './timeStretch';

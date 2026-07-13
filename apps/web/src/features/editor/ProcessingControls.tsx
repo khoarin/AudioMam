@@ -12,7 +12,7 @@ import {
   type SegmentRef,
   framesToSeconds,
   secondsToFrames,
-} from './engine/edlModel';
+} from './engine/edl';
 import { useEditorStore } from './editorStore';
 import { GAIN_NUDGE_DB } from './useEditorShortcuts';
 import { TooltipButton } from './TooltipButton';

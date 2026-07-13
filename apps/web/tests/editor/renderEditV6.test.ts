@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { newEdit, segmentDbToGain, type Edl, type Segment } from '@features/editor/engine/edlModel';
+import { newEdit, segmentDbToGain, type Edl, type Segment } from '@features/editor/engine/edl';
 import { renderEditToWav, type SourceResolver } from '@features/editor/engine/renderEdit';
 import { clearStretchCache } from '@features/editor/engine/timeStretch';
 import type { DecodedAudio } from '@features/editor/engine/waveform';

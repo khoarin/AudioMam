@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
 import { SegmentBlock } from '@features/editor/SegmentBlock';
-import type { Segment } from '@features/editor/engine/edlModel';
+import type { Segment } from '@features/editor/engine/edl';
 
 /**
  * Sprint 19 (feature 027) T043/T044a (US4) — segment-relative marker glyphs on the segment block and

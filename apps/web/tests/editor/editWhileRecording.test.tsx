@@ -57,7 +57,7 @@ const { useEditorStore } = await import('@features/editor/editorStore');
 const { useTransportStore } = await import('@features/editor/transportStore');
 const { useSelectionStore } = await import('@features/editor/selectionStore');
 const { useClipboardStore } = await import('@features/editor/clipboardStore');
-const { serialize } = await import('@features/editor/engine/edlModel');
+const { serialize } = await import('@features/editor/engine/edl');
 
 const SR = 48_000;
 

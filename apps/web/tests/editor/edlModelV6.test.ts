@@ -27,7 +27,7 @@ import {
   sourceWindowLength,
   splitSegment,
   validateEdl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 /**
  * Sprint 21 (feature 031) T004/T010/T018/T026/T033/T039 — EDL envelope v6: per-segment level & time

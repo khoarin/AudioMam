@@ -6,7 +6,7 @@ import {
   mergeExtent,
   newEdit,
   validateEdl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 /**
  * Sprint 22 US2 (T024) — pure merge geometry. `mergeExtent` computes the span (min position → max

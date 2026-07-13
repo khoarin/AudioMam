@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SEGMENT_NAME_MAX } from './engine/edlModel';
+import { SEGMENT_NAME_MAX } from './engine/edl';
 
 export interface SegmentRenameFieldProps {
   /** Current label of the single segment being renamed. */

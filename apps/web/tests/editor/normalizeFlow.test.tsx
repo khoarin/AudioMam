@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
-import { SEGMENT_GAIN_MAX_DB } from '@features/editor/engine/edlModel';
+import { SEGMENT_GAIN_MAX_DB } from '@features/editor/engine/edl';
 
 /**
  * Sprint 21 US3 (T027) — normalize a segment/selection to the 0 dBFS peak ceiling by writing the

@@ -1,4 +1,4 @@
-import { type Edl } from './edlModel';
+import { type Edl } from './edl';
 import { punchProgram, recordedSpan, type PunchRegion, type RecordedSpan } from './punchSchedule';
 import {
   createPlaybackEngine,

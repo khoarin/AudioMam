@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newEdit, type Edl, type Segment } from '@features/editor/engine/edlModel';
+import { newEdit, type Edl, type Segment } from '@features/editor/engine/edl';
 import {
   renderEditToWav,
   EmptyEditError,

@@ -7,9 +7,9 @@
  * unit-tested in isolation (research §3).
  */
 
-import { type Edl, type SegmentRef, segmentLength } from './edlModel';
+import { type Edl, type SegmentRef, segmentLength } from './edl';
 
-export type { SegmentRef } from './edlModel';
+export type { SegmentRef } from './edl';
 
 export const sameRef = (a: SegmentRef, b: SegmentRef): boolean =>
   a.trackIndex === b.trackIndex && a.segmentId === b.segmentId;

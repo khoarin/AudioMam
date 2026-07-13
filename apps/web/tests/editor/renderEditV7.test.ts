@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Edl, type Segment, newEdit, segmentDbToGain } from '@features/editor/engine/edlModel';
+import { type Edl, type Segment, newEdit, segmentDbToGain } from '@features/editor/engine/edl';
 import { renderEditToWav, type SourceResolver } from '@features/editor/engine/renderEdit';
 import type { DecodedAudio } from '@features/editor/engine/waveform';
 

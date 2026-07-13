@@ -52,7 +52,7 @@ import {
   sourceFramesFromDuration,
   splitSegment as splitSegmentInModel,
   trackEndFrames,
-} from './engine/edlModel';
+} from './engine/edl';
 import { useSelectionStore } from './selectionStore';
 import { useClipboardStore } from './clipboardStore';
 import {

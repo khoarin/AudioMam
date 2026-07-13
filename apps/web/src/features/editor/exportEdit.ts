@@ -4,7 +4,7 @@ import {
   exportEditDownload as apiExportEditDownload,
   exportEditToWatchFolder as apiExportEditToWatchFolder,
 } from '@lib/api';
-import type { Edl } from './engine/edlModel';
+import type { Edl } from './engine/edl';
 import {
   EmptyEditError,
   ExportTooLargeError,

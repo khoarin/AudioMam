@@ -6,7 +6,7 @@ import {
   playAroundRange,
   unresolvedStopFrames,
 } from '@features/editor/engine/playbackSchedule';
-import type { Edl } from '@features/editor/engine/edlModel';
+import type { Edl } from '@features/editor/engine/edl';
 
 /** Build an EDL with explicit segment positions (sampleRate 1000 → 1000 frames = 1 s). */
 const edl = (

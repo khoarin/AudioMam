@@ -7,7 +7,7 @@ import {
 } from '@features/editor/engine/punchSession';
 import type { PlaybackCallbacks, PlayOptions, PlaybackEngine, SourceResolver } from '@features/editor/engine/playbackEngine';
 import type { RecordingSession, RecordingSessionOptions } from '@features/editor/engine/recordingSession';
-import type { Edl } from '@features/editor/engine/edlModel';
+import type { Edl } from '@features/editor/engine/edl';
 
 /**
  * T008 — punch session state machine (spec 030 US1, FR-002/FR-007/FR-015/FR-016).

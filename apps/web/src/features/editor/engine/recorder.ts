@@ -1,5 +1,5 @@
 import { requestInput } from '../platform';
-import { dbToGain } from './edlModel';
+import { dbToGain } from './edl';
 import { wavByteLength } from './wavEncoder';
 
 /** Max size of a single recorded take — the same 2 GiB media limit as import (Sprint 9, FR-004). */

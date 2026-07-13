@@ -10,7 +10,7 @@ import {
   crossfadeOverlapFrames,
   framesToSeconds,
   secondsToFrames,
-} from './engine/edlModel';
+} from './engine/edl';
 import { useEditorStore } from './editorStore';
 import { TooltipButton } from './TooltipButton';
 

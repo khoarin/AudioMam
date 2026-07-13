@@ -18,7 +18,7 @@ import {
   sourceFramesFromDuration,
   validateEdl,
   type Edl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 const seg = (id: string, sourceInFrames = 0, sourceOutFrames = 1000) => ({
   id,

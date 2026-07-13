@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Edl, type Segment, newEdit } from '@features/editor/engine/edlModel';
+import { type Edl, type Segment, newEdit } from '@features/editor/engine/edl';
 import { buildSchedule } from '@features/editor/engine/playbackSchedule';
 
 /**

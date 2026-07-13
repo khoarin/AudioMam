@@ -3,7 +3,7 @@ import { Circle, LogIn, LogOut, Trash2 } from 'lucide-react';
 import { cn } from '@lib/utils';
 import { useEditorStore } from './editorStore';
 import { useTransportStore } from './transportStore';
-import { trackHasLockedSegments } from './engine/edlModel';
+import { trackHasLockedSegments } from './engine/edl';
 import { TrackLevels } from './TrackLevels';
 import { TooltipButton } from './TooltipButton';
 

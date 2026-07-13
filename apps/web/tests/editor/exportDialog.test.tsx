@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
-import { newEdit, type Edl } from '@features/editor/engine/edlModel';
+import { newEdit, type Edl } from '@features/editor/engine/edl';
 
 /**
  * Feature 029 US1 (T007): the editor export dialog. Render + upload are mocked (no Web Audio /

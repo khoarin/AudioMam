@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SEGMENT_COLORS, type SegmentColor } from './engine/edlModel';
+import { SEGMENT_COLORS, type SegmentColor } from './engine/edl';
 import { TooltipButton } from './TooltipButton';
 
 /**

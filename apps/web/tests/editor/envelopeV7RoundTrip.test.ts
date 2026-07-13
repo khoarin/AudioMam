@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDL_VERSION, parse, serialize, type Segment } from '@features/editor/engine/edlModel';
+import { EDL_VERSION, parse, serialize, type Segment } from '@features/editor/engine/edl';
 import { edlDocumentSchema } from '@features/editor/editorSchemas';
 
 /**

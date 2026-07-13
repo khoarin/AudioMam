@@ -4,7 +4,7 @@ import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
 import { buildSchedule } from '@features/editor/engine/playbackSchedule';
 import { edlDocumentSchema } from '@features/editor/editorSchemas';
-import { serialize } from '@features/editor/engine/edlModel';
+import { serialize } from '@features/editor/engine/edl';
 
 /**
  * Sprint 22 US1 (T011) — the crossfade flow end-to-end at the store: create over an abutting pair

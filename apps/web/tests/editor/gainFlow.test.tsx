@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { LEVEL_MAX_DB, SEGMENT_GAIN_MAX_DB } from '@features/editor/engine/edlModel';
+import { LEVEL_MAX_DB, SEGMENT_GAIN_MAX_DB } from '@features/editor/engine/edl';
 
 /**
  * Sprint 21 US1 (T011) — gain/level of a segment, a multi-segment selection, a selection RANGE

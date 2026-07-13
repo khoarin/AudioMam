@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Edl } from './engine/edlModel';
+import type { Edl } from './engine/edl';
 import {
   type LaneGeometry,
   type LassoRect,

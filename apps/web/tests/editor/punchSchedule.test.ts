@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { punchProgram, recordedSpan } from '@features/editor/engine/punchSchedule';
 import { buildSchedule, PLAY_AROUND_ROLL_SECONDS } from '@features/editor/engine/playbackSchedule';
-import type { Edl, Segment } from '@features/editor/engine/edlModel';
+import type { Edl, Segment } from '@features/editor/engine/edl';
 
 /**
  * T002 — pure punch-program tests (spec 030 US1, FR-002).

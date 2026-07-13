@@ -4,7 +4,7 @@ import {
   addSegmentAtStart,
   newEdit,
   setSegmentPolarity,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 const seg = (id: string) => ({ id, sourceFileId: `file-${id}`, sourceInFrames: 0, sourceOutFrames: 1000 });
 

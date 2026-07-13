@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useTransportStore } from '@features/editor/transportStore';
-import type { Edl, Segment } from '@features/editor/engine/edlModel';
+import type { Edl, Segment } from '@features/editor/engine/edl';
 
 /**
  * T004 — transport punch state (spec 030 US1, FR-001).

@@ -12,7 +12,7 @@ import { useSourceResolver } from './useTransport';
 import { createPunchSession, type PunchSession } from './engine/punchSession';
 import { getPlaybackEngine } from './engine/playbackEngine';
 import { encodeWav } from './engine/wavEncoder';
-import { LockedRegionError, regionHasLockedSegment } from './engine/edlModel';
+import { LockedRegionError, regionHasLockedSegment } from './engine/edl';
 import { appendColumn, emptyLivePeaks } from './engine/liveMeter';
 import { computePeaks } from './engine/waveform';
 import { DEFAULT_PEAK_BUCKETS } from './bringIn';

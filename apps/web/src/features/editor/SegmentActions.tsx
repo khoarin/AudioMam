@@ -6,7 +6,7 @@ import { useSelectionStore } from './selectionStore';
 import { useClipboardStore } from './clipboardStore';
 import { useTransport } from './useTransport';
 import { PREVIEW_WINDOW_SECONDS, headTailRange } from './engine/headTailPreview';
-import { findSegment, segmentLength, type SegmentColor } from './engine/edlModel';
+import { findSegment, segmentLength, type SegmentColor } from './engine/edl';
 import { startPunchRerecord } from './punchRerecord';
 import { mergeSelectionRefs } from './mergeEdit';
 import { CrossfadeControls } from './CrossfadeControls';

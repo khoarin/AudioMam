@@ -11,14 +11,14 @@ import {
   SOURCE_KINDS,
   STRETCH_MAX,
   STRETCH_MIN,
-} from './engine/edlModel';
+} from './engine/edl';
 
 /**
  * Zod schemas for the Editor feature (Sprint 15, feature 023). Two roles:
  *  - `edlDocumentSchema` validates the client-owned EDL envelope at the network boundary and on
  *    load of a stored envelope (defense against a corrupt document — surfaced as a load error).
  *  - `editSchema` / `editSummarySchema` validate the `/api/editor/edits` responses.
- * The envelope shape mirrors the pure engine (`engine/edlModel.ts`) and data-model §3; all time
+ * The envelope shape mirrors the pure engine (`engine/edl.ts`) and data-model §3; all time
  * values are integer sample frames.
  */
 

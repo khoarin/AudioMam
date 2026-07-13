@@ -14,7 +14,7 @@ import {
   serialize,
   splitSegment,
   trackEndFrames,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 /**
  * Sprint 19 (feature 027) T005/T038 — EDL envelope v5: recorded-segment placement and

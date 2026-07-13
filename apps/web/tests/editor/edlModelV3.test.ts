@@ -20,7 +20,7 @@ import {
   setTrackInputLevel,
   setTrackOutputLevel,
   validateEdl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 import { edlDocumentSchema } from '@features/editor/editorSchemas';
 
 const seg = (id: string) => ({ id, sourceFileId: `file-${id}`, sourceInFrames: 0, sourceOutFrames: 1000 });

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Edl, SegmentRef } from './engine/edlModel';
+import type { Edl, SegmentRef } from './engine/edl';
 import { type ClipboardPayload, toClipboard } from './engine/clipboard';
 
 /**

@@ -4,7 +4,7 @@ import { AudioWaveform } from 'lucide-react';
 import { TrackHeader } from '@components/editor/TrackHeader';
 import { TrackLane } from '@components/editor/TrackLane';
 import type { EditorTrack } from './mockEditorContent';
-import { type Edl, type Track, crossfadeOverlapFrames, segmentLength } from './engine/edlModel';
+import { type Edl, type Track, crossfadeOverlapFrames, segmentLength } from './engine/edl';
 import { ensureSamples, getCachedSamples } from './engine/sampleCache';
 import { PREVIEW_WINDOW_SECONDS, headTailRange } from './engine/headTailPreview';
 import { useEditorStore } from './editorStore';

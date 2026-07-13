@@ -9,7 +9,7 @@
  * out-point — and the unchanged `playbackEngine` simply plays it. No Web Audio, no DOM.
  */
 
-import { type Edl, type Segment, segmentLength } from './edlModel';
+import { type Edl, type Segment, segmentLength } from './edl';
 import { PLAY_AROUND_ROLL_SECONDS, editEndFrames } from './playbackSchedule';
 
 export interface PunchRegion {

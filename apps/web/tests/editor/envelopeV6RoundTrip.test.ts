@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
-import { EDL_VERSION, parse, serialize } from '@features/editor/engine/edlModel';
+import { EDL_VERSION, parse, serialize } from '@features/editor/engine/edl';
 import { edlDocumentSchema } from '@features/editor/editorSchemas';
 
 /**

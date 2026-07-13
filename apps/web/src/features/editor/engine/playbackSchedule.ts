@@ -8,7 +8,7 @@
  * in/out stay in SOURCE frames so the engine can convert them via each decoded buffer's own rate.
  */
 
-import { type Edl, type FadeCurve, dbToGain, segmentLength, sourceFrameAtOffset } from './edlModel';
+import { type Edl, type FadeCurve, dbToGain, segmentLength, sourceFrameAtOffset } from './edl';
 
 export interface ScheduleEntry {
   readonly sourceFileId: string;

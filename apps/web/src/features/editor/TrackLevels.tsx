@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { LEVEL_MAX_DB, LEVEL_MIN_DB } from './engine/edlModel';
+import { LEVEL_MAX_DB, LEVEL_MIN_DB } from './engine/edl';
 import { useEditorStore } from './editorStore';
 
 /**

@@ -6,9 +6,9 @@
  * that {@link pasteSegments} later places. No React, no store — unit-tested in isolation (research §4).
  */
 
-import { type ClipboardPayload, type Edl, type Segment, type SegmentRef } from './edlModel';
+import { type ClipboardPayload, type Edl, type Segment, type SegmentRef } from './edl';
 
-export type { ClipboardItem, ClipboardPayload } from './edlModel';
+export type { ClipboardItem, ClipboardPayload } from './edl';
 
 /**
  * Build a normalized clipboard payload from the current selection (copy / cut). Each item records its

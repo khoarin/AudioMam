@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { type Edl, regionHasLockedSegment } from './engine/edlModel';
+import { type Edl, regionHasLockedSegment } from './engine/edl';
 
 /**
  * Runtime transport / view state for the editor (Sprint 16, feature 024).

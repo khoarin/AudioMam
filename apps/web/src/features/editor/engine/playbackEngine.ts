@@ -1,4 +1,4 @@
-import { type Edl, segmentDbToGain } from './edlModel';
+import { type Edl, segmentDbToGain } from './edl';
 import { scaledFadeTable } from './curves';
 import { type ScheduleEntry, buildSchedule, trackOutputGains } from './playbackSchedule';
 import { getStretched } from './timeStretch';

@@ -8,7 +8,7 @@ import {
   secondsToFrames,
   segmentDbToGain,
   segmentLength,
-} from './engine/edlModel';
+} from './engine/edl';
 import { fadeTable } from './engine/curves';
 
 /**

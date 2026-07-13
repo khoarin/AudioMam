@@ -1,5 +1,5 @@
 import { saveVirtualEdl as saveVirtualEdlApi, updateVirtualEdl as updateVirtualEdlApi, type FileEntry } from '@lib/api';
-import { type Edl, serialize } from './engine/edlModel';
+import { type Edl, serialize } from './engine/edl';
 import { useEditorStore } from './editorStore';
 
 /**

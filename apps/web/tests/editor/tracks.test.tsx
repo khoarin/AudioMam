@@ -5,7 +5,7 @@ import { renderWithProviders } from '../test-utils';
 import { EditTimeline } from '@features/editor/EditTimeline';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { addSegmentAtStart, addTrack, newEdit } from '@features/editor/engine/edlModel';
+import { addSegmentAtStart, addTrack, newEdit } from '@features/editor/engine/edl';
 import { buildSchedule } from '@features/editor/engine/playbackSchedule';
 
 const addSource = (id: string, trackIndex?: number) =>

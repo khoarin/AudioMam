@@ -7,7 +7,7 @@ import {
   selectOnly,
   toggleRef,
 } from '@features/editor/engine/selection';
-import { addSegmentAtStart, addTrack, moveSegment, newEdit } from '@features/editor/engine/edlModel';
+import { addSegmentAtStart, addTrack, moveSegment, newEdit } from '@features/editor/engine/edl';
 
 const withSeg = (
   edl = newEdit(),

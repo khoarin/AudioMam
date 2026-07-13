@@ -3,11 +3,11 @@ import {
   type SegmentRef,
   mergeExtent,
   sourceFramesFromDuration,
-} from './engine/edlModel';
+} from './engine/edl';
 import { type RenderRangeOptions, renderRange } from './engine/renderEdit';
 import { sourceMediaUrl } from './engine/assetSources';
 import { useEditorStore } from './editorStore';
-import type { Edl } from './engine/edlModel';
+import type { Edl } from './engine/edl';
 
 /**
  * Merge orchestration glue (Sprint 22 US2, FR-006/FR-007): compute the extent (pure `mergeExtent` —

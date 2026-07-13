@@ -8,7 +8,7 @@ import {
   moveWithOverwrite,
   newEdit,
   validateEdl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 /**
  * Sprint 22 US5 (T058) — the overwrite region ops: `clearRegion` (the punch primitive's extracted

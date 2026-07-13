@@ -1,4 +1,4 @@
-import type { Edl } from './edlModel';
+import type { Edl } from './edl';
 
 /**
  * Runtime registry of EDIT-ASSET source ids (Sprint 22 US2, research §4). Segment source ids are

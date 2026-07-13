@@ -12,7 +12,7 @@ import {
   setCrossfadeDuration,
   setFadeCurve,
   validateEdl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 /**
  * Sprint 22 US1 (T007) — the overlap-iff-crossfade invariant and the crossfade operations.

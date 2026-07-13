@@ -4,7 +4,7 @@ import { renderWithProviders } from '../test-utils';
 import { TrackLevels } from '@features/editor/TrackLevels';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useTransportStore } from '@features/editor/transportStore';
-import { parse, serialize } from '@features/editor/engine/edlModel';
+import { parse, serialize } from '@features/editor/engine/edl';
 import { trackOutputGains } from '@features/editor/engine/playbackSchedule';
 
 beforeEach(() =>

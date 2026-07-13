@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
-import { parse, serialize } from '@features/editor/engine/edlModel';
+import { parse, serialize } from '@features/editor/engine/edl';
 
 /** Rename (single) + recolor (batch) segments (Sprint 18, US5). Driven through the stores. */
 

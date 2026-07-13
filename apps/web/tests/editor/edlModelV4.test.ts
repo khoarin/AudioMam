@@ -26,7 +26,7 @@ import {
   splitSegment,
   trackHasLockedSegments,
   validateEdl,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 import { toClipboard } from '@features/editor/engine/clipboard';
 import { edlDocumentSchema } from '@features/editor/editorSchemas';
 

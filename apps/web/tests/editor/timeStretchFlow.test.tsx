@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '@features/editor/editorStore';
 import { useSelectionStore } from '@features/editor/selectionStore';
-import { STRETCH_MAX, segmentLength } from '@features/editor/engine/edlModel';
+import { STRETCH_MAX, segmentLength } from '@features/editor/engine/edl';
 import { clearStretchCache } from '@features/editor/engine/timeStretch';
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blend, Replace, X } from 'lucide-react';
-import { DEFAULT_CROSSFADE_CURVE, moveWithCrossfade } from './engine/edlModel';
+import { DEFAULT_CROSSFADE_CURVE, moveWithCrossfade } from './engine/edl';
 import { useEditorStore } from './editorStore';
 
 /**

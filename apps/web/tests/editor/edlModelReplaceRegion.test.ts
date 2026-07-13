@@ -8,7 +8,7 @@ import {
   regionHasLockedSegment,
   replaceRegionWithRecording,
   serialize,
-} from '@features/editor/engine/edlModel';
+} from '@features/editor/engine/edl';
 
 /**
  * T003 — pure re-splice tests (spec 030 US1, FR-003/FR-005/FR-006/FR-007).

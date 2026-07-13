@@ -1,4 +1,4 @@
-import { type Segment, segmentLength } from './edlModel';
+import { type Segment, segmentLength } from './edl';
 
 /**
  * Head/tail preview (Sprint 19, feature 027, FR-017): audition a short window at the start or end of

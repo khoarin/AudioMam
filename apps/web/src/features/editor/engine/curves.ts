@@ -1,4 +1,4 @@
-import type { FadeCurve } from './edlModel';
+import type { FadeCurve } from './edl';
 
 /**
  * Pure fade/crossfade curve sample tables (Sprint 22 US1, research §2). The engines apply
