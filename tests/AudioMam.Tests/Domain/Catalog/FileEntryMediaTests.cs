@@ -45,13 +45,16 @@ public sealed class FileEntryMediaTests
     }
 
     [Fact]
-    public void Media_has_no_mutation_path()
+    public void Media_is_set_at_import_birth_and_only_the_guarded_recording_attach_mutates_it()
     {
-        // Immutability is structural: no setter, no method changes Media this sprint.
-        typeof(FileEntry).GetProperty(nameof(FileEntry.Media))!.SetMethod.Should().BeNull();
+        // Since Sprint 19 the one media mutation path is the guarded recording attach (FR-011);
+        // there is no public setter and no other Media-mutating method.
+        typeof(FileEntry).GetProperty(nameof(FileEntry.Media))!.SetMethod!.IsPublic
+            .Should().BeFalse("Media has only a private setter, mutated solely via AttachRecordedMedia");
         typeof(FileEntry).GetMethods()
             .Where(m => m.Name.Contains("Media", StringComparison.Ordinal) && m.Name != "get_Media")
-            .Should().BeEmpty("no media update behavior ships this sprint (recording is S19)");
+            .Select(m => m.Name)
+            .Should().BeEquivalentTo([nameof(FileEntry.AttachRecordedMedia)]);
     }
 
     [Fact]

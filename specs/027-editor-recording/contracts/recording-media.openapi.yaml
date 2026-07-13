@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: AudioMam — Recording (attach recorded media) API
+  version: "1.0.0"
+  description: >
+    Sprint 19 (feature 027) delta. ONE new endpoint: attach recorded audio to an EXISTING empty
+    catalog file (the reserved-file recording destination, US1). New-file recording (US3) reuses the
+    unchanged Sprint-9 import endpoint (`POST /api/folders/{folderId}/files/import`) and is NOT
+    redefined here. This document is merged into `docs/api/audiomam-api.openapi.yaml` in the same
+    change set (Principle VI). No schema/migration change — `catalog.file_media` already exists.
+paths:
+  /files/{fileId}/media:
+    post:
+      tags: [files]
+      summary: Attach recorded media to an existing empty file (Sprint 19 recording)
+      description: >
+        Streams one recorded audio file (multipart/form-data, part name `file`; the part's filename
+        is the source name) and sets it as the media of an existing EMPTY catalog file — the
+        reserved recording destination (Sprint 9 named empty file). Content-based format detection:
+        the recorded upload MUST be PCM WAV (the format the editor captures); stored bytes are the
+        original, unaltered (Principle IV). The entry's id, name, and metadata are preserved; only
+        its media is set — exactly once. Fails if the file already has media (a non-empty target is
+        never overwritten). No partial state on any failure (staging discarded, blob compensated).
+        Limit: 2 GiB per take (enforced while streaming). Requires the write right on the containing
+        folder and the `Media` feature flag (404 when off). The whole recording UI additionally
+        rides the `Editor` flag on the client.
+      operationId: attachRecordedMedia
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Media attached; the response carries the now media-bearing file.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }   # catalog.media.unsupported_format / catalog.media.corrupt_content / catalog.media.invalid_request / catalog.media.already_has_media
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no write right)
+        '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (incl. trashed / denied) or Media flag off
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.media.already_has_media (alt to 400; final code chosen in impl)
+        '413': { $ref: '#/components/responses/Problem' }   # catalog.media.too_large (over 2 GiB)
+components:
+  schemas:
+    File:
+      description: >
+        Reuses the existing `File` schema from docs/api/audiomam-api.openapi.yaml (id, folderId,
+        name, title, media properties, …). Referenced here for contract completeness only.
+      type: object
+  responses:
+    Problem:
+      description: RFC 7807 problem+json with a stable `code` (reuses the shared component).
+      content:
+        application/problem+json:
+          schema: { type: object }

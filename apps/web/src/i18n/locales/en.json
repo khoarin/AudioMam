@@ -1,5 +1,7 @@
 {
-  "app": { "title": "AudioMam" },
+  "app": {
+    "title": "AudioMam"
+  },
   "theme": {
     "toggle": "Toggle theme",
     "light": "Light",
@@ -42,8 +44,15 @@
     "username_required": "Username is required.",
     "password_required": "Password is required."
   },
-  "sample": { "run": "Run sample operation", "result": "Result" },
-  "language": { "label": "Language", "en": "English", "vi": "Vietnamese" },
+  "sample": {
+    "run": "Run sample operation",
+    "result": "Result"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Vietnamese"
+  },
   "catalog": {
     "title": "Folders",
     "search": {
@@ -187,7 +196,11 @@
     "browser": {
       "toolbar": "File browser toolbar",
       "modes": "Display mode",
-      "mode": { "detail": "Detail", "mosaic": "Mosaic", "snippet": "Snippet" },
+      "mode": {
+        "detail": "Detail",
+        "mosaic": "Mosaic",
+        "snippet": "Snippet"
+      },
       "refresh": "Refresh",
       "files": "Files",
       "noFolderSelected": "No folder selected.",
@@ -243,6 +256,8 @@
       },
       "actions": {
         "menuFor": "Actions for {{name}}",
+        "openInEditor": "Open in editor",
+        "openedInEditor": "Opened {{name}} in the editor",
         "rename": "Rename…",
         "move": "Move to…",
         "copy": "Copy to…",
@@ -366,6 +381,86 @@
     }
   },
   "editor": {
+    "edl": {
+      "newEdit": "New edit",
+      "empty": "No audio in this edit",
+      "emptyHint": "Open a file in the editor to add it as a segment.",
+      "segment": "Segment {{name}}",
+      "unnamed": "Untitled edit",
+      "openInEditor": "Open in editor",
+      "unsupported": "This entry has no audio the editor can open.",
+      "decodeFailed": "Could not read this file's audio.",
+      "dropHint": "Drop to add to the edit",
+      "overlapRejected": "Segments can't overlap on a track."
+    },
+    "segment": {
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "delete": "Delete",
+      "split": "Split at playhead",
+      "trimSilence": "Trim silence",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "rename": "Rename",
+      "recolor": "Color",
+      "nameLabel": "Segment name",
+      "namePlaceholder": "Name this segment",
+      "lockedTitle": "Locked — unlock to edit",
+      "lockedFeedback": "This segment is locked.",
+      "allSilent": "Segment is silent — nothing to trim.",
+      "deleteTrackConfirm": "This track has locked segments. Delete the track and its segments?",
+      "colorName": {
+        "clip-default": "Default",
+        "clip-amber": "Amber",
+        "clip-blue": "Blue",
+        "clip-green": "Green",
+        "clip-rose": "Rose",
+        "clip-violet": "Violet",
+        "clip-cyan": "Cyan"
+      },
+      "processing": "Level & time processing",
+      "gain": "Gain (dB)",
+      "gainUp": "Gain +1 dB",
+      "gainDown": "Gain −1 dB",
+      "volume": "Volume",
+      "pan": "Pan",
+      "panCenter": "Center",
+      "panLeft": "Left {{pct}}%",
+      "panRight": "Right {{pct}}%",
+      "normalize": "Normalize",
+      "fadeIn": "Fade in (s)",
+      "fadeOut": "Fade out (s)",
+      "stretch": "Stretch (×)",
+      "stretchPending": "Computing time-stretch…",
+      "stretchRefused": "Cannot stretch — it would overlap the next segment. Make room first."
+    },
+    "edits": {
+      "save": "Save",
+      "saveTitle": "Save edit",
+      "open": "Open",
+      "empty": "No saved edits yet",
+      "nameLabel": "Edit name",
+      "namePlaceholder": "Name this edit",
+      "cancel": "Cancel",
+      "saved": "Saved \"{{name}}\"",
+      "rename": "Rename {{name}}",
+      "renameTitle": "Rename edit",
+      "renameConfirm": "Rename",
+      "delete": "Delete {{name}}",
+      "unresolved": "Some sources are missing and are shown as unavailable.",
+      "errors": {
+        "not_found": "That edit no longer exists.",
+        "name_conflict": "A different edit already uses this name.",
+        "limit_reached": "You've reached the maximum number of saved edits.",
+        "invalid_request": "That edit could not be saved."
+      }
+    },
+    "error": {
+      "title": "The editor hit a problem",
+      "detail": "This is contained to the editor — the rest of the app keeps working.",
+      "retry": "Reload the editor"
+    },
     "appLabel": "AudioMam editor",
     "previewNotice": "Preview only — no audio is loaded. The editor engine arrives in a later sprint.",
     "menubar": {
@@ -386,10 +481,149 @@
     "transport": {
       "label": "Transport controls",
       "play": "Play",
+      "pause": "Pause",
       "stop": "Stop",
       "record": "Record",
       "rewind": "Rewind to start",
-      "forward": "Forward to end"
+      "forward": "Forward to end",
+      "seekStart": "Skip to start",
+      "seekEnd": "Skip to end",
+      "speed": "Playback speed",
+      "speed1x": "1× speed",
+      "speed2x": "2× speed",
+      "blocked": "Playback is blocked — a source is missing. Resolve or remove it to play."
+    },
+    "recording": {
+      "arm": "Arm track for recording",
+      "armed": "Armed for recording",
+      "recording": "Recording…",
+      "monitoring": "Monitoring existing tracks",
+      "stop": "Stop recording",
+      "destination": "Recording destination",
+      "destinationReserved": "Reserved empty file",
+      "destinationNew": "New file",
+      "chooseFile": "Choose an empty file",
+      "chooseFolder": "Choose a folder",
+      "selectFolder": "Select a folder in the browser first",
+      "noEmptyFiles": "No empty files in this folder",
+      "noDestination": "Assign a recording destination first",
+      "review": "Review take",
+      "keep": "Keep",
+      "discard": "Discard",
+      "marker": "Drop marker",
+      "markerGlyph": "Marker",
+      "previewHead": "Preview start",
+      "previewTail": "Preview end",
+      "device": "Input device",
+      "deviceDefault": "Default input",
+      "title": "Record",
+      "destinationEmpty": "Empty file",
+      "meter": "Input level",
+      "waveform": "Live recording waveform",
+      "setupTitle": "Set up recording",
+      "recordingTitle": "Recording — {{name}}",
+      "requestingInput": "Requesting microphone access…",
+      "chooseFolderFirst": "Choose a folder first",
+      "fileName": "File name",
+      "fileNamePlaceholder": "recording",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "record": "Record",
+      "pause": "Pause recording",
+      "resume": "Resume recording",
+      "play": "Play recording",
+      "stopPlay": "Stop playback",
+      "save": "Save recording",
+      "meterLeft": "Input level, left channel",
+      "meterRight": "Input level, right channel",
+      "inputLevel": "Microphone input level",
+      "elapsed": "Elapsed recording time",
+      "errorDenied": "Microphone access was denied. Allow it to record.",
+      "errorNoDevice": "No audio input device was found.",
+      "errorInsecure": "Recording needs a secure (HTTPS) connection.",
+      "errorUnavailable": "Audio recording is unavailable in this browser.",
+      "errorSaveFailed": "The recording could not be saved. Try again.",
+      "errorConflict": "That file already has audio — pick another empty file or record a new file."
+    },
+    "punch": {
+      "setIn": "Set punch in point",
+      "setOut": "Set punch out point",
+      "arm": "Arm punch",
+      "record": "Start punch recording",
+      "stop": "Stop punch",
+      "keep": "Keep take",
+      "discard": "Discard take",
+      "status": {
+        "armed": "Punch armed — press Start punch recording",
+        "preroll": "Pre-roll…",
+        "recording": "Punch recording…",
+        "postroll": "Post-roll…",
+        "review": "Keep or discard the take"
+      },
+      "lockedRefusal": "The punch region overlaps a locked segment — unlock it first",
+      "saveFailed": "Saving the punch take failed — try Keep take again or discard",
+      "failed": "Punch recording failed",
+      "regionLabel": "Punch region",
+      "inMarker": "Punch in point",
+      "outMarker": "Punch out point",
+      "rerecord": "Re-record sentence",
+      "armedBusy": "That track is punch-recording — edits to it wait until the take ends",
+      "liveWaveform": "Live punch capture waveform"
+    },
+    "export": {
+      "action": "Export",
+      "title": "Export edit",
+      "format": "Format",
+      "format_mp3": "MP3",
+      "format_bwf": "Broadcast WAV",
+      "download": "Download",
+      "exporting": "Exporting…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "stage_rendering": "Rendering the mix…",
+      "stage_uploading": "Uploading & encoding…",
+      "emptyHint": "Add audio to the timeline before exporting.",
+      "errorEmpty": "There's nothing to export yet.",
+      "errorUnresolved": "Some audio in this edit can't be accessed. Export was cancelled.",
+      "errorTooLarge": "This edit is too large to export (over 2 GiB).",
+      "errorTranscode": "The export couldn't be encoded. Try again.",
+      "errorFailed": "The export failed. Try again.",
+      "errorSink": "The watch folder is unavailable. Check it's configured and writable.",
+      "destination": "Destination",
+      "destination_download": "Download to this device",
+      "destination_watch-folder": "Watch folder",
+      "exportAction": "Export",
+      "watchDone": "Exported to the watch folder as \"{{name}}\"."
+    },
+    "zoom": {
+      "label": "Zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit all"
+    },
+    "scrub": {
+      "label": "Scrub to audition"
+    },
+    "selection": {
+      "label": "Selection",
+      "playBefore": "Play before",
+      "playAfter": "Play after",
+      "playStart": "Play from start",
+      "playEnd": "Play to end",
+      "clear": "Clear selection"
+    },
+    "history": {
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "trackFocus": {
+      "expand": "Expand track",
+      "reset": "Reset track heights"
+    },
+    "phase": {
+      "detected": "Phase inversion detected (left/right out of phase)",
+      "fix": "Fix phase",
+      "fixed": "Phase corrected"
     },
     "timeline": {
       "label": "Timeline",
@@ -397,13 +631,27 @@
       "tracks": "Track lanes"
     },
     "track": {
+      "name": "Track {{n}}",
       "header": "Track {{name}}",
       "arm": "Arm track {{name}} for recording",
       "solo": "Solo track {{name}}",
       "mute": "Mute track {{name}}",
       "record": "Record-enable track {{name}}",
       "clips": "Clips on track {{name}}",
-      "clip": "Clip {{name}}"
+      "clip": "Clip {{name}}",
+      "add": "Add track",
+      "delete": "Delete track {{name}}",
+      "outputLevel": "Output level for track {{name}} (dB)",
+      "inputLevel": "Input level for track {{name}} (dB)",
+      "fadeIn": "Fade in track {{name}}",
+      "fadeOut": "Fade out track {{name}}"
+    },
+    "select": {
+      "all": "Select all segments",
+      "clear": "Clear selection",
+      "nudgeLeft": "Nudge selection left",
+      "nudgeRight": "Nudge selection right",
+      "lasso": "Lasso selection"
     },
     "waveform": {
       "label": "Waveform",
@@ -423,7 +671,10 @@
   "shell": {
     "appLabel": "AudioMam workspace",
     "brand": "AudioMam",
-    "documentTitle": { "sample": "Evening News 19:00", "sampleMeta": "thoisu_19h.edl · saved" },
+    "documentTitle": {
+      "sample": "Evening News 19:00",
+      "sampleMeta": "thoisu_19h.edl · saved"
+    },
     "menu": {
       "label": "Application menu",
       "file": "File",
@@ -542,8 +793,13 @@
       "notAvailable": "Not yet available",
       "hint": "This panel arrives in a later sprint."
     },
-    "inspector": { "label": "Inspector panels" },
-    "workspaceSelector": { "label": "Workspace", "default": "News editing" },
+    "inspector": {
+      "label": "Inspector panels"
+    },
+    "workspaceSelector": {
+      "label": "Workspace",
+      "default": "News editing"
+    },
     "workspaces": {
       "builtin": "Default",
       "unsavedDot": "Unsaved layout changes",
@@ -603,14 +859,31 @@
         "unexpected": "Something went wrong."
       }
     },
-    "notifications": { "label": "Notifications" },
-    "sideNav": { "label": "Side navigation", "search": "Search files…" },
+    "notifications": {
+      "label": "Notifications"
+    },
+    "sideNav": {
+      "label": "Side navigation",
+      "search": "Search files…"
+    },
     "status": {
       "label": "Status bar",
-      "save": { "label": "Save state", "value": "Saved" },
-      "selection": { "label": "Selection", "value": "No selection" },
-      "dock": { "label": "Layout", "value": "Default" },
-      "format": { "label": "Format", "value": "48 kHz" }
+      "save": {
+        "label": "Save state",
+        "value": "Saved"
+      },
+      "selection": {
+        "label": "Selection",
+        "value": "No selection"
+      },
+      "dock": {
+        "label": "Layout",
+        "value": "Default"
+      },
+      "format": {
+        "label": "Format",
+        "value": "48 kHz"
+      }
     }
   },
   "errors": {
@@ -620,7 +893,10 @@
       "body": "The page you're looking for doesn't exist.",
       "home": "Go to home"
     },
-    "route": { "title": "Something went wrong", "home": "Go to home" },
+    "route": {
+      "title": "Something went wrong",
+      "home": "Go to home"
+    },
     "auth": {
       "invalid_credentials": "Invalid username or password.",
       "invalid_request": "Username and password are required."
@@ -662,6 +938,8 @@
       "transcode_failed": "The audio could not be converted for delivery.",
       "sink_unavailable": "The export destination is unavailable. Check the watch folder and retry."
     },
-    "server": { "unexpected_error": "An unexpected error occurred." }
+    "server": {
+      "unexpected_error": "An unexpected error occurred."
+    }
   }
 }

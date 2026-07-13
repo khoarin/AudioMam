@@ -18,7 +18,7 @@ export function EditorTimeline() {
       <div className="flex">
         <div
           aria-hidden
-          className="w-44 shrink-0 border-r border-b border-border bg-editor-surface-2"
+          className="w-52 shrink-0 border-r border-b border-border bg-editor-surface-2"
         />
         <div className="flex-1 overflow-x-auto">
           <TimelineRuler />

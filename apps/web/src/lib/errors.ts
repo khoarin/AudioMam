@@ -41,6 +41,11 @@ const CODE_TO_KEY: Record<string, string> = {
   'workspaces.snapshot_too_large': 'shell.workspaces.errors.snapshot_too_large',
   'workspaces.not_found': 'shell.workspaces.errors.not_found',
   'workspaces.invalid_update': 'shell.workspaces.errors.invalid_update',
+  // Sprint 15 (feature 023) — editor saved edits
+  'editor.edit.not_found': 'editor.edits.errors.not_found',
+  'editor.edit.name_conflict': 'editor.edits.errors.name_conflict',
+  'editor.edit.limit_reached': 'editor.edits.errors.limit_reached',
+  'editor.invalid_request': 'editor.edits.errors.invalid_request',
   'server.unexpected_error': 'errors.server.unexpected_error',
 };
 

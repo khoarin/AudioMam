@@ -1,0 +1,206 @@
+openapi: 3.0.3
+info:
+  title: AudioMam — Editor (EDL) API
+  version: "0.23.0"
+  description: >
+    Sprint 15 (feature 023) — per-user, private saved edits (EDL documents) for the audio editor.
+    A saved edit is a named, owner-scoped, non-destructive editing project whose EDL is a
+    client-owned JSON envelope (opaque to the server; well-formed + size-capped). The whole group
+    requires an authenticated session and is gated behind the `Editor` feature flag (404 when off),
+    mirroring the Search context. These paths are merged into docs/api/audiomam-api.openapi.yaml in
+    the same change set (Principle VI).
+tags:
+  - name: Editor
+    description: Saved edits (EDL documents), private per user.
+
+paths:
+  /api/editor/edits:
+    get:
+      tags: [Editor]
+      operationId: listEdits
+      summary: List the caller's saved edits (newest first, summaries only).
+      responses:
+        "200":
+          description: The caller's saved edits.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EditSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/FlagOff" }
+    post:
+      tags: [Editor]
+      operationId: saveEdit
+      summary: Save an edit. Re-using a name (case/diacritic-insensitively) upserts it (FR-012).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveEditBody" }
+      responses:
+        "200":
+          description: The saved edit (created or upserted).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Edit" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/FlagOff" }
+        "409":
+          description: >
+            The per-user edit limit has been reached (`editor.edit.limit_reached`).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
+  /api/editor/edits/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Editor]
+      operationId: getEdit
+      summary: Get one saved edit with its full EDL document (reopen — FR-013).
+      responses:
+        "200":
+          description: The saved edit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Edit" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFoundOrFlagOff" }
+    put:
+      tags: [Editor]
+      operationId: renameEdit
+      summary: Rename a saved edit (its document is unchanged).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenameEditBody" }
+      responses:
+        "200":
+          description: The renamed edit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Edit" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFoundOrFlagOff" }
+        "409":
+          description: A different edit already uses this name (`editor.edit.name_conflict`).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+    delete:
+      tags: [Editor]
+      operationId: deleteEdit
+      summary: Delete a saved edit (idempotent).
+      responses:
+        "204": { description: Deleted (or already absent). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/FlagOff" }
+
+components:
+  schemas:
+    EditSummary:
+      type: object
+      required: [id, name, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        updatedAt: { type: string, format: date-time }
+    Edit:
+      type: object
+      required: [id, name, document, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        document:
+          $ref: "#/components/schemas/EdlDocument"
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SaveEditBody:
+      type: object
+      required: [name, document]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        document:
+          $ref: "#/components/schemas/EdlDocument"
+    RenameEditBody:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+    EdlDocument:
+      description: >
+        Client-owned EDL envelope. Opaque to the server (validated only as well-formed JSON within a
+        32 KB cap). Shape documented here for clients; the front-end engine owns and versions it. All
+        time values are sample frames (integers).
+      type: object
+      required: [version, timeline, tracks]
+      properties:
+        version: { type: integer, enum: [1] }
+        timeline:
+          type: object
+          required: [sampleRate]
+          properties:
+            sampleRate: { type: integer, minimum: 1, description: Project timeline rate (frames/sec). }
+        tracks:
+          type: array
+          items:
+            type: object
+            required: [id, index, segments]
+            properties:
+              id: { type: string }
+              index: { type: integer, minimum: 0 }
+              segments:
+                type: array
+                items:
+                  type: object
+                  required: [id, sourceFileId, sourceInFrames, sourceOutFrames, positionFrames]
+                  properties:
+                    id: { type: string }
+                    sourceFileId: { type: string, format: uuid, description: catalog.files id. }
+                    sourceInFrames: { type: integer, minimum: 0 }
+                    sourceOutFrames: { type: integer, minimum: 1, description: exclusive; must exceed sourceInFrames. }
+                    positionFrames: { type: integer, minimum: 0, description: timeline start; non-overlapping per track. }
+    Problem:
+      type: object
+      description: RFC 7807 problem+json with a stable AudioMam error code.
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          description: Stable code, e.g. editor.edit.not_found / editor.edit.name_conflict / editor.edit.limit_reached / editor.invalid_request.
+
+  responses:
+    Unauthorized:
+      description: No authenticated session.
+    FlagOff:
+      description: The `Editor` feature flag is disabled (surface hidden — FR-017).
+    NotFoundOrFlagOff:
+      description: The edit does not exist / is not owned by the caller, or the `Editor` flag is off.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    InvalidRequest:
+      description: Malformed request (e.g., blank name, name too long, malformed/oversized document).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: .AspNetCore.Cookies
+
+security:
+  - session: []

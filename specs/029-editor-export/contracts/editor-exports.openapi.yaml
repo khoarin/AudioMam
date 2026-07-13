@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: AudioMam — Editor Export (feature 029)
+  version: 0.1.0
+  description: >
+    Two new Editor-flag-gated endpoints that deliver a client-rendered edit mixdown.
+    The web editor flattens the current EDL to a PCM WAV master (OfflineAudioContext +
+    encodeWav) and uploads it here; the server transcodes it to the chosen delivery
+    rendition (MP3 or Broadcast WAV) via the existing feature-019 IAudioTranscoder and
+    either streams it back (download) or writes it to the configured watch folder
+    (atomic media+XML pair, unique name) via IWatchFolderExportStore. Both endpoints
+    return 404 when the `Editor` feature flag is disabled. This is a delta contract;
+    the paths are merged into docs/api/audiomam-api.openapi.yaml in the same change set.
+
+paths:
+  /editor/exports/download:
+    post:
+      operationId: exportEditDownload
+      summary: Transcode a rendered edit master and stream it back for download (US1)
+      description: >
+        Accepts the rendered PCM WAV master plus the target format and returns the
+        transcoded rendition as an attachment. Not audited. Any format may be chosen
+        (full matrix). Refused (415/400) if the uploaded master is not decodable PCM WAV.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [master, format, name]
+              properties:
+                master:
+                  type: string
+                  format: binary
+                  description: Rendered PCM WAV master (audio/wav).
+                format:
+                  $ref: '#/components/schemas/ExportRendition'
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  description: Edit name; basis for the suggested filename.
+      responses:
+        '200':
+          description: The transcoded rendition, streamed as an attachment.
+          headers:
+            Content-Disposition:
+              description: attachment; filename*=UTF-8''<encoded-name>.<ext>
+              schema: { type: string }
+          content:
+            audio/mpeg:
+              schema: { type: string, format: binary }
+            audio/wav:
+              schema: { type: string, format: binary }
+        '400':
+          description: Missing/invalid form fields, or the master is not valid PCM WAV.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: Editor feature flag disabled.
+        '422':
+          description: Transcode failed (catalog.media.transcode_failed).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /editor/exports/watch-folder:
+    post:
+      operationId: exportEditToWatchFolder
+      summary: Transcode a rendered edit master and write it to the watch folder (US2)
+      description: >
+        Accepts the rendered PCM WAV master, the target format, the edit name, and an
+        optional editId. Fails fast if the drop-folder is unwritable (503) BEFORE
+        transcoding, then transcodes and writes a unique-named, atomic media+XML pair.
+        On success, records an `Exported` audit event on the saved edit when `editId`
+        resolves to an edit the caller owns (best-effort; absent/foreign editId is not
+        an error). Status-neutral. Any format may be chosen (full matrix, incl. MP3).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [master, format, name]
+              properties:
+                master:
+                  type: string
+                  format: binary
+                  description: Rendered PCM WAV master (audio/wav).
+                format:
+                  $ref: '#/components/schemas/ExportRendition'
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                editId:
+                  type: string
+                  format: uuid
+                  description: Optional; audit target when owned by the caller.
+      responses:
+        '200':
+          description: The unique base name written and the delivered format.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EditExportResult' }
+        '400':
+          description: Missing/invalid form fields, or the master is not valid PCM WAV.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: Editor feature flag disabled.
+        '422':
+          description: Transcode failed (catalog.media.transcode_failed).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: Export drop-folder unconfigured/unreachable/unwritable (catalog.export.sink_unavailable).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+components:
+  responses:
+    Problem:
+      description: RFC 7807 problem.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    ExportRendition:
+      type: string
+      enum: [mp3, bwf]
+      description: mp3 → TranscodeFormat.Mp3 (audio/mpeg, .mp3); bwf → BroadcastWav (audio/wav, .wav).
+    EditExportResult:
+      type: object
+      required: [exportedAs, format]
+      properties:
+        exportedAs:
+          type: string
+          description: The unique base name written into the drop-folder.
+        format:
+          $ref: '#/components/schemas/ExportRendition'
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }

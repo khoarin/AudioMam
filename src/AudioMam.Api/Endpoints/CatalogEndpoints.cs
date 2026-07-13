@@ -1,4 +1,5 @@
 using AudioMam.Application.Catalog;
+using AudioMam.Application.Catalog.AttachRecording;
 using AudioMam.Application.Catalog.BrowseFolder;
 using AudioMam.Application.Catalog.Categories;
 using AudioMam.Application.Catalog.ChangeFileStatus;
@@ -351,6 +352,44 @@ public static class CatalogEndpoints
                 return Results.Stream(media.Content, media.ContentType, enableRangeProcessing: true);
             })));
 
+        // POST /api/files/{id}/media — Sprint 19 recording: attach captured audio (multipart part
+        // "file", streamed) as the media of an EXISTING empty file (the reserved recording
+        // destination). Content-based format read; write right required; a non-empty target is never
+        // overwritten. Same 2 GiB limit + streaming discipline as import. Gated by the Media flag.
+        WithMediaFlag(files.MapPost("/{id:guid}/media",
+            async (Guid id, HttpContext ctx, AttachRecordingHandler handler, IUserRepository users, MediaLimits limits, CancellationToken ct) =>
+            await Guard(ctx, async () =>
+            {
+                var sizeFeature = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
+                if (sizeFeature is { IsReadOnly: false })
+                    sizeFeature.MaxRequestBodySize = limits.MaxUploadBytes + 1_048_576;
+                if (ctx.Request.ContentLength is { } declared && declared > limits.MaxUploadBytes + 1_048_576)
+                    throw new MediaTooLargeException(limits.MaxUploadBytes);
+
+                if (!MediaTypeHeaderValue.TryParse(ctx.Request.ContentType, out var contentType)
+                    || !contentType.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase)
+                    || HeaderUtilities.RemoveQuotes(contentType.Boundary).Value is not { Length: > 0 } boundary)
+                {
+                    return ApiProblems.Make(ctx, StatusCodes.Status400BadRequest,
+                        "catalog.media.invalid_request", "Expected a multipart/form-data upload.");
+                }
+
+                var reader = new MultipartReader(boundary, ctx.Request.Body);
+                while (await reader.ReadNextSectionAsync(ct) is { } section)
+                {
+                    var disposition = section.GetContentDispositionHeader();
+                    if (disposition is null || !disposition.IsFileDisposition()) continue;
+
+                    var sourceName = HeaderUtilities.RemoveQuotes(disposition.FileName).Value ?? string.Empty;
+                    var dto = await handler.ExecuteAsync(
+                        new AttachRecordingCommand(id, OwnerId(ctx, users), sourceName, section.Body), ct);
+                    return Results.Ok(dto);
+                }
+
+                return ApiProblems.Make(ctx, StatusCodes.Status400BadRequest,
+                    "catalog.media.invalid_request", "The request contains no file part.");
+            })));
+
         // GET /api/files/{id}/download — Sprint 12 US1: the file's ORIGINAL bytes served as an
         // attachment, unaltered (read right; not audited). Range-capable for resumable downloads.
         // Gated by the Delivery flag.
@@ -644,6 +683,11 @@ public static class CatalogEndpoints
         {
             return ApiProblems.Make(ctx, StatusCodes.Status404NotFound,
                 "catalog.media.no_media", "The file entry has no media.");
+        }
+        catch (FileAlreadyHasMediaException)
+        {
+            return ApiProblems.Make(ctx, StatusCodes.Status409Conflict,
+                "catalog.media.already_has_media", "The file already has media and cannot be recorded into.");
         }
         catch (TranscodeFailedException)
         {

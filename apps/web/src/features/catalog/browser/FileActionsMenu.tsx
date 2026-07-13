@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleDot, Copy, Download, FolderInput, History, Link2, Link2Off, MoreVertical, PencilLine, Share2, Trash2 } from 'lucide-react';
+import { AudioWaveform, CircleDot, Copy, Download, FolderInput, History, Link2, Link2Off, MoreVertical, PencilLine, Share2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, copyFile, createFileLink, downloadFileUrl, moveFile, removeFileLink, trashFile } from '@lib/apiClient';
 import type { CopyMode, FileEntry, Folder } from '@lib/apiClient';
@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
 } from '@components/ui/alert-dialog';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
+import { bringInFile, UnsupportedSourceError } from '@features/editor/bringIn';
 import { catalogKeys } from '../api';
 import { useExportFile } from '../api';
 import { ChangeStatusDialog } from './ChangeStatusDialog';
@@ -73,6 +74,7 @@ export function FileActionsMenu({
   const fileOps = useFeatureFlag('FileOps');
   const metadata = useFeatureFlag('Metadata');
   const delivery = useFeatureFlag('Delivery');
+  const editor = useFeatureFlag('Editor');
   const exportFileMutation = useExportFile();
   const queryClient = useQueryClient();
   const [statusOpen, setStatusOpen] = useState(false);
@@ -224,6 +226,18 @@ export function FileActionsMenu({
     }
   };
 
+  // Sprint 15 (feature 023) — bring this file into the editor as a segment and load its waveform.
+  const runOpenInEditor = async () => {
+    try {
+      await bringInFile(file);
+      toast.success(t('catalog.browser.actions.openedInEditor', { name: file.name }));
+    } catch (error) {
+      toast.error(
+        t(error instanceof UnsupportedSourceError ? 'editor.edl.unsupported' : 'editor.edl.decodeFailed'),
+      );
+    }
+  };
+
   // Sprint 12 (feature 019) — get files out. Single-file only (no batch this sprint).
   const runDownload = () => {
     const anchor = document.createElement('a');
@@ -263,6 +277,14 @@ export function FileActionsMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {editor.enabled && file.media && (
+            <>
+              <DropdownMenuItem onSelect={() => void runOpenInEditor()}>
+                <AudioWaveform aria-hidden /> {t('catalog.browser.actions.openInEditor')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
             <PencilLine aria-hidden /> {t('catalog.browser.actions.rename')}
           </DropdownMenuItem>

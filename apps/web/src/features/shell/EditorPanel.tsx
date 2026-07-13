@@ -1,16 +1,21 @@
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
 import { TransportBar } from '@features/editor/TransportBar';
-import { EditorTimeline } from '@features/editor/EditorTimeline';
-import { WaveformPlaceholder } from '@features/editor/WaveformPlaceholder';
+import { EditToolbar } from '@features/editor/EditToolbar';
+import { EditTimeline } from '@features/editor/EditTimeline';
+import { EditDropZone } from '@features/editor/EditDropZone';
+import { EditorErrorBoundary } from '@features/editor/EditorErrorBoundary';
 import { MeterBridge } from '@features/editor/MeterBridge';
+import { bringInFile, UnsupportedSourceError, type BringInFile } from '@features/editor/bringIn';
 import { PanelPlaceholder } from '@components/shell/PanelPlaceholder';
 
 /**
- * The center Editor panel. By default a plain placeholder like every other panel (FR-005); when the
- * runtime `Editor` flag is on it renders the reused Sprint-3A mock content (timeline, waveform,
- * meters, inert transport) — strictly visual, no audio/engine (FR-015). Flag off/pending ⇒ no editor
- * markup leaks into the shell.
+ * The center Editor panel. By default a plain placeholder like every other panel (FR-017); when the
+ * runtime `Editor` flag is on it renders the live editor (Sprint 15, feature 023): the inert
+ * transport shell (transport arrives S16), the New-edit toolbar, and the store-driven timeline that
+ * shows the current non-destructive EDL — a file brought in appears here as a segment with its
+ * waveform. Flag off/pending ⇒ no editor markup leaks into the shell.
  */
 export function EditorPanel() {
   const { t } = useTranslation();
@@ -20,6 +25,16 @@ export function EditorPanel() {
     return <PanelPlaceholder titleKey="shell.panel.editor" className="min-h-0 flex-1" />;
   }
 
+  const onDropFile = async (file: BringInFile) => {
+    try {
+      await bringInFile(file);
+    } catch (error) {
+      toast.error(
+        t(error instanceof UnsupportedSourceError ? 'editor.edl.unsupported' : 'editor.edl.decodeFailed'),
+      );
+    }
+  };
+
   return (
     <section
       aria-label={t('shell.panel.editor')}
@@ -27,13 +42,13 @@ export function EditorPanel() {
       className="bg-editor-surface-1 text-foreground flex h-full min-h-0 flex-col gap-2 p-2"
     >
       <TransportBar />
-      <div className="flex min-h-0 flex-1 gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <EditorTimeline />
-          <WaveformPlaceholder />
-        </div>
-        <MeterBridge />
-      </div>
+      <EditToolbar />
+      <EditorErrorBoundary>
+        <EditDropZone onFile={(file) => void onDropFile(file)} className="gap-2">
+          <EditTimeline />
+          <MeterBridge />
+        </EditDropZone>
+      </EditorErrorBoundary>
     </section>
   );
 }

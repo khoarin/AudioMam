@@ -1,7 +1,8 @@
 import type { MeterReading } from '@features/editor/mockEditorContent';
 
-/** A single level meter at rest. The green→amber→red scale (meter-low/mid/high) is the justified
- *  functional gradient exception of §XV.a; static `level` only — no live metering this sprint. */
+/** A single level meter. The green→amber→red scale (meter-low/mid/high) is the justified
+ *  functional gradient exception of §XV.a. Purely presentational: at rest it shows a static
+ *  reading; during a punch capture the meter bridge drives it with live input levels (spec 030). */
 export function LevelMeter({ reading, label }: { reading: MeterReading; label: string }) {
   const pct = Math.max(0, Math.min(100, Math.round(reading.level * 100)));
 

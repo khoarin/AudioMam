@@ -143,6 +143,16 @@ render or via a selector.
 - Maintain visible focus (`focus-visible`); never remove focus outlines without an accessible
   replacement. Respect `prefers-reduced-motion`.
 - `eslint-plugin-jsx-a11y` MUST be enabled; aim for WCAG 2.1 AA (color contrast, labels, roles).
+- **Buttons get a hover/focus tooltip; show the shortcut when there is one.** Every button (icon-only
+  buttons especially) MUST show a tooltip on hover **and** keyboard focus giving its action label; when
+  the action has a keyboard shortcut, the shortcut MUST be shown in the tooltip too. Use the shared
+  shadcn **`Tooltip`** (the app mounts one **`TooltipProvider`** in `AppProviders`, and the test harness
+  mirrors it) — do **not** hand-roll tooltips or rely on the native `title` attribute (it is invisible to
+  keyboard focus and unstyleable). Prefer a small reusable wrapper (e.g. `TooltipButton`) that renders
+  the label + an optional `kbd` shortcut chip and sets the button's accessible name from the label, so
+  icon-only buttons stay labeled. Shortcut hints MUST be **platform-aware** (⌘ on Apple, Ctrl elsewhere)
+  and MUST match the actual key handler; the button SHOULD also set `aria-keyshortcuts`. Discoverability
+  is not optional under §XV minimalism (see §XV.a: "handles/affordances must stay discoverable").
 
 ### VII. Internationalization
 
@@ -583,7 +593,7 @@ export function TrackList({ tracks, onSelect }: TrackListProps) {
 }
 ```
 
-**Version**: 1.14.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-06-22
+**Version**: 1.15.0 | **Ratified**: 2026-06-18 | **Last Amended**: 2026-07-10
 
 <!--
 Amendment 1.14.0 (2026-06-22, MINOR — expanded guidance): §I gains an "Adopted layout engine
