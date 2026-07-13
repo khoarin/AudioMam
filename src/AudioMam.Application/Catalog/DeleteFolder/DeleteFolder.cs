@@ -5,13 +5,14 @@ using AudioMam.Domain.Identity;
 
 namespace AudioMam.Application.Catalog.DeleteFolder;
 
-public sealed record DeleteFolderCommand(Guid FolderId, Guid ActorId);
+/// <summary>`Confirm` (feature 032 US4, Q11) acknowledges the virtual-EDL-reference warning.</summary>
+public sealed record DeleteFolderCommand(Guid FolderId, Guid ActorId, bool Confirm = false);
 
 /// <summary>Soft-deletes a folder and its descendants as one unit (FR-004, recoverable);
 /// requires the delete right (FR-013).</summary>
 public sealed class DeleteFolderHandler(
     IFolderRepository folders, IFileLinkRepository links, IFolderAccessEvaluator access,
-    IUnitOfWork uow, TimeProvider clock)
+    IFileEdlRepository edl, IUnitOfWork uow, TimeProvider clock)
 {
     public async Task ExecuteAsync(DeleteFolderCommand cmd, CancellationToken ct)
     {
@@ -29,6 +30,11 @@ public sealed class DeleteFolderHandler(
         // wholly inside the subtree die with it (removed in the same transaction).
         if (await links.HasLinksOutsideSubtreeAsync(id, ct))
             throw new FolderContainsLinkedFilesException(cmd.FolderId);
+
+        // Feature 032 US4 (Q11): a live virtual EDL OUTSIDE the subtree still references a file
+        // inside it — warn (409) unless the caller confirmed; an EDL inside dies with the subtree.
+        if (!cmd.Confirm && await edl.HasExternalReferencesToSubtreeAsync(id, ct))
+            throw new FileReferencedByEdlException(cmd.FolderId, []);
 
         await links.RemoveInsideSubtreeAsync(id, ct);
         await folders.SoftDeleteSubtreeAsync(id, clock.GetUtcNow(), ct);

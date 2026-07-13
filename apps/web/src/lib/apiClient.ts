@@ -124,6 +124,8 @@ export interface FileEntry {
   airAt?: string | null;
   /** Discrete keyword tags (feature 018, clarified) — always an array, possibly empty. */
   keywords?: string[];
+  /** Sprint 22 (feature 032): "audio" (default) or a virtual "edl" file (no media; opens in the editor). */
+  kind?: 'audio' | 'edl';
 }
 
 export interface FolderContents {
@@ -414,6 +416,60 @@ export async function exportEditToWatchFolder(
   return (await res.json()) as EditExportResult;
 }
 
+/** The stored edit asset's facts (feature 032 US2) — what the editor needs to place the merged segment. */
+export interface EditAssetDto {
+  id: string;
+  durationMs: number;
+  sampleRateHz: number;
+  channels: number;
+  bitDepth: number | null;
+  sizeBytes: number;
+}
+
+/**
+ * Editor merge (feature 032 US2): upload the client-rendered PCM WAV bounce as an owner-scoped edit
+ * asset — INTERNAL to the editor, never a catalog file. The envelope references the returned id via
+ * `sourceKind: "asset"`; playback streams it from {@link editAssetMediaUrl}.
+ */
+export async function uploadEditAsset(master: Blob, signal?: AbortSignal): Promise<EditAssetDto> {
+  const body = new FormData();
+  body.append('master', master, 'bounce.wav');
+  const res = await fetch(`${BASE}/editor/assets`, { method: 'POST', credentials: 'include', body, signal });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as EditAssetDto;
+}
+
+/** The media URL an edit asset streams from (owner-scoped, range-capable). */
+export function editAssetMediaUrl(id: string): string {
+  return `${BASE}/editor/assets/${id}/media`;
+}
+
+/**
+ * Save a client-rendered edit master INTO the catalog as a NEW managed file (feature 032 US3) —
+ * the mirror image of the editor export. `format` picks the stored catalog format: `pcm_wav`
+ * stores the master as-is; `bwf` routes through the canonical Broadcast WAV transcode.
+ */
+export async function saveRenderedEdit(
+  folderId: string,
+  master: Blob,
+  name: string,
+  format: 'pcm_wav' | 'bwf',
+  signal?: AbortSignal,
+): Promise<FileEntry> {
+  const body = new FormData();
+  body.append('name', name);
+  body.append('format', format);
+  body.append('master', master, 'master.wav');
+  const res = await fetch(`${BASE}/folders/${folderId}/files/from-edit`, {
+    method: 'POST',
+    credentials: 'include',
+    body,
+    signal,
+  });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as FileEntry;
+}
+
 /** Fetch a single file entry (permission-scoped). Throws ApiError (404/403) when withheld/deleted —
  *  used at editor open time to resolve segment sources and flag the unresolvable ones (FR-015). */
 export async function getFile(id: string): Promise<FileEntry> {
@@ -652,10 +708,71 @@ export async function listTrash(): Promise<TrashEntry[]> {
   return jsonOrThrow<TrashEntry[]>(await fetch(`${BASE}/trash`, { credentials: 'include' }));
 }
 
-/** Send a file to the recoverable trash (Sprint 10 US3). */
-export async function trashFile(id: string): Promise<void> {
-  const res = await fetch(`${BASE}/files/${id}`, { method: 'DELETE', credentials: 'include' });
+/** A virtual EDL file referencing a source the user is trashing (feature 032 US4, Q11). */
+export interface EdlReferrer {
+  id: string;
+  name: string;
+}
+
+/**
+ * Send a file to the recoverable trash (Sprint 10 US3). Since Sprint 22 (feature 032 US4, Q11) a
+ * source a live virtual EDL references WARNS first — the 409 problem's `referencedBy` lists the
+ * referencing EDLs; retry with `confirm: true` to proceed (the link/status hard blocks never
+ * bypass). Use {@link edlReferrersOf} to read the warning payload from the thrown ApiError.
+ */
+export async function trashFile(id: string, confirm = false): Promise<void> {
+  const suffix = confirm ? '?confirm=true' : '';
+  const res = await fetch(`${BASE}/files/${id}${suffix}`, { method: 'DELETE', credentials: 'include' });
   if (!res.ok) await throwProblem(res);
+}
+
+/** The virtual-EDL warning payload of a trash 409, or null when the error is something else. */
+export function edlReferrersOf(error: unknown): EdlReferrer[] | null {
+  if (!(error instanceof ApiError)) return null;
+  const problem = error.problem as ApiProblem & { referencedBy?: EdlReferrer[] };
+  return problem.code === 'catalog.file.referenced_by_edl' ? (problem.referencedBy ?? []) : null;
+}
+
+/**
+ * Save the working edit as a NEW virtual EDL catalog file (feature 032 US4): kind=edl, no media —
+ * the envelope stored verbatim. `referencedFileIds` is the client-derived catalog source list.
+ */
+export async function saveVirtualEdl(
+  folderId: string,
+  name: string,
+  document: unknown,
+  referencedFileIds: readonly string[],
+): Promise<FileEntry> {
+  const res = await fetch(`${BASE}/folders/${folderId}/files/edl`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, document, referencedFileIds }),
+  });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as FileEntry;
+}
+
+/** Re-save a reopened virtual EDL file IN PLACE (feature 032 US4, Q8). */
+export async function updateVirtualEdl(
+  fileId: string,
+  document: unknown,
+  referencedFileIds: readonly string[],
+): Promise<void> {
+  const res = await fetch(`${BASE}/files/${fileId}/edl`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document, referencedFileIds }),
+  });
+  if (!res.ok) await throwProblem(res);
+}
+
+/** Fetch a virtual EDL file's stored envelope for reopening (feature 032 US4). */
+export async function getVirtualEdl(fileId: string): Promise<{ document: unknown }> {
+  const res = await fetch(`${BASE}/files/${fileId}/edl`, { credentials: 'include' });
+  if (!res.ok) await throwProblem(res);
+  return (await res.json()) as { document: unknown };
 }
 
 /** Restore a trashed file to its original folder (Sprint 10 US3). */

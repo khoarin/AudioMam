@@ -22,7 +22,7 @@ interface SegSpec {
 }
 
 const edl = (tracks: SegSpec[][]): Edl => ({
-  version: 6, // current envelope (v6, Sprint 21)
+  version: 7, // current envelope (v7, Sprint 22)
   timeline: { sampleRate: SR },
   tracks: tracks.map((segs, index) => ({
     id: `track-${index}`,

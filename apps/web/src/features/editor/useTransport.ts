@@ -8,8 +8,8 @@ import {
   unresolvedStopFrames,
 } from './engine/playbackSchedule';
 import type { MediaFormat } from '@lib/apiClient';
+import { sourceMediaUrl } from './engine/assetSources';
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
 /**
  * The editor's source resolver: source id → media URL + format from the store's `sourceInfo`
@@ -21,7 +21,7 @@ export function useSourceResolver(): SourceResolver {
     (id) => {
       const format = sourceInfo[id]?.format as MediaFormat | undefined;
       if (!format) return null;
-      return { url: `${API_BASE}/files/${id}/media`, format };
+      return { url: sourceMediaUrl(id), format };
     },
     [sourceInfo],
   );

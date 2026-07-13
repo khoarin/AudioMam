@@ -140,7 +140,7 @@ describe('v4 → v5 upgrade & round-trip', () => {
     });
     const edl = parse(v4);
     expect(edl.version).toBe(EDL_VERSION);
-    expect(edl.version).toBe(6); // upgraded to the current envelope (v6, Sprint 21)
+    expect(edl.version).toBe(7); // upgraded to the current envelope (v7, Sprint 22)
     expect(edl.tracks[0].segments[0].markers).toBeUndefined();
   });
 

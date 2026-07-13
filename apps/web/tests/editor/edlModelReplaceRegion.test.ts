@@ -29,7 +29,7 @@ interface SegSpec {
 }
 
 const edl = (tracks: SegSpec[][]): Edl => ({
-  version: 6, // current envelope (v6, Sprint 21)
+  version: 7, // current envelope (v7, Sprint 22)
   timeline: { sampleRate: 1000 },
   tracks: tracks.map((segs, index) => ({
     id: `track-${index}`,
@@ -163,7 +163,7 @@ describe('replaceRegionWithRecording — markers & envelope', () => {
   it('emits a valid current envelope that round-trips through serialize/parse', () => {
     const e = edl([[{ id: 'a', src: 'f1', inF: 0, outF: 10_000, pos: 0 }]]);
     const out = replaceRegionWithRecording(e, 0, { inFrames: 4000, endFrames: 6000 }, take(2000), newId);
-    expect(out.version).toBe(6); // v6 (Sprint 21)
+    expect(out.version).toBe(7); // v7 (Sprint 22)
     expect(parse(serialize(out))).toEqual(out);
   });
 

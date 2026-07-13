@@ -58,6 +58,8 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await ApplyMigrationAsync(_db.GetConnectionString(), "V9__search_profiles_history.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V10__editor_edits.sql");
         await ApplyMigrationAsync(_db.GetConnectionString(), "V11__editor_edit_history.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V12__editor_edit_assets.sql");
+        await ApplyMigrationAsync(_db.GetConnectionString(), "V13__file_kinds_and_edl.sql");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -137,6 +139,12 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
         // Sprint 15 (feature 023) + feature 029: per-user saved edits and their export history — no FK
         // to catalog; CASCADE also clears editor.edit_history (its FK → editor.edits) so tests isolate.
         await using (var cmd = new NpgsqlCommand("TRUNCATE editor.edits, editor.edit_history CASCADE;", conn))
+        {
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Sprint 22 (feature 032, US2): owner-scoped merge bounces — no FK; plain truncate isolates tests.
+        await using (var cmd = new NpgsqlCommand("TRUNCATE editor.edit_assets;", conn))
         {
             await cmd.ExecuteNonQueryAsync();
         }

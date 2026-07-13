@@ -28,6 +28,7 @@ public sealed class PostgresFileSearchReader(CatalogSession session) : IFileSear
         public string? Title { get; set; }
         public bool DetailPermitted { get; set; }
         public string? StatusCode { get; set; }
+        public string Kind { get; set; } = "audio";
         public DateTime? ImportedAt { get; set; }
         public DateTime? AirAt { get; set; }
         public long? DurationMs { get; set; }
@@ -144,7 +145,7 @@ public sealed class PostgresFileSearchReader(CatalogSession session) : IFileSear
             SELECT f.id AS Id, f.folder_id AS FolderId, fo.name AS FolderPath, f.name AS Name,
                    CASE WHEN {detail} THEN f.title END AS Title,
                    ({detail}) AS DetailPermitted,
-                   st.code AS StatusCode,
+                   st.code AS StatusCode, f.kind AS Kind,
                    CASE WHEN {detail} THEN fm.imported_at END AS ImportedAt,
                    CASE WHEN {detail} THEN f.air_at END AS AirAt,
                    CASE WHEN {detail} THEN fm.duration_ms END AS DurationMs,
@@ -170,7 +171,7 @@ public sealed class PostgresFileSearchReader(CatalogSession session) : IFileSear
         return rows.Select(r => new SearchHit(
             r.Id, r.FolderId, r.FolderPath, r.Name, r.Title, r.DetailPermitted,
             r.StatusCode, AsUtc(r.ImportedAt), AsUtc(r.AirAt), r.DurationMs, r.Format,
-            r.Author, r.Editor, r.Source, r.Keywords)).ToList();
+            r.Author, r.Editor, r.Source, r.Keywords, r.Kind)).ToList();
     }
 
     /// <summary>Relevance keeps the Sprint 13 bucket (name/title match ranks above body-only) then the

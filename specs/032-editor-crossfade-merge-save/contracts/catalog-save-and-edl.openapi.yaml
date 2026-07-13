@@ -1,0 +1,222 @@
+openapi: 3.1.0
+info:
+  title: AudioMam — Sprint 22 endpoint contracts (save-into-catalog, virtual EDL, edit assets)
+  version: 0.1.0
+  description: >
+    Contract stubs for feature 032. Five new endpoints plus one backward-compatible change to the
+    existing trash endpoint. To be merged into docs/api/audiomam-api.openapi.yaml in the same change
+    set as the implementation (Principle VI). All endpoints require the session cookie and are gated
+    by the Editor feature flag (404 when off) unless noted; the trash change lives on the existing
+    Media-flag surface.
+
+paths:
+  /api/folders/{folderId}/files/from-edit:
+    post:
+      summary: Save a client-rendered edit/selection/segment as a new catalog file (US3)
+      description: >
+        Multipart upload of a PCM WAV master rendered client-side from the current edit (whole edit,
+        an all-tracks time-range mixdown, or a single segment — the server does not distinguish).
+        format=bwf transcodes the master to Broadcast WAV via the existing FFmpeg transcoder;
+        format=pcm_wav stores the master as-is. Creates a managed catalog file in the folder
+        (auto-uniquified name, standard metadata defaults, kind=audio) and appends a Created history
+        event. Refused up front without Write permission on the folder; 2 GiB cap enforced while
+        streaming.
+      parameters:
+        - { name: folderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name, format, master]
+              properties:
+                name: { type: string, maxLength: 120 }
+                title: { type: string, maxLength: 200 }
+                format: { type: string, enum: [pcm_wav, bwf] }
+                master: { type: string, format: binary, description: PCM WAV master }
+      responses:
+        "201":
+          description: Created catalog file
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileDto" }
+        "403": { description: No write permission on the folder }
+        "404": { description: Folder not found / Editor flag off }
+        "413": { description: Master exceeds the 2 GiB media cap }
+        "422": { description: Master unreadable or transcode failed (problem details) }
+
+  /api/folders/{folderId}/files/edl:
+    post:
+      summary: Save the working edit as a new virtual EDL catalog file (US4)
+      description: >
+        Creates a catalog file with kind=edl and no media. The document is the client-owned EDL
+        envelope stored verbatim (opaque to the server; ≤ 32 KB, well-formed JSON). referencedFileIds
+        is the client-derived list of catalog source-file ids the EDL references (segments with
+        sourceKind ≠ asset) — it powers the delete-constraint; the server never parses the document.
+        Appends a Created history event.
+      parameters:
+        - { name: folderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, document, referencedFileIds]
+              properties:
+                name: { type: string, maxLength: 120 }
+                title: { type: string, maxLength: 200 }
+                document: { type: object, description: EDL envelope v7, verbatim }
+                referencedFileIds:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Created virtual EDL file (kind=edl, media null)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileDto" }
+        "403": { description: No write permission on the folder }
+        "404": { description: Folder not found / Editor flag off }
+        "413": { description: Document exceeds 32 KB }
+        "422": { description: Document is not well-formed JSON }
+
+  /api/files/{fileId}/edl:
+    get:
+      summary: Fetch a virtual EDL file's document for reopening in the editor (US4)
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The stored envelope, verbatim
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document]
+                properties:
+                  document: { type: object }
+        "404": { description: File not found / Editor flag off }
+        "409": { description: File is not a virtual EDL (kind=audio) }
+    put:
+      summary: Re-save a reopened virtual EDL file in place (US4, clarification Q8)
+      description: >
+        Replaces the document and the reference list of the same file (a new version of its content);
+        appends an EdlUpdated history event. Save-as-new uses POST /files/edl instead.
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document, referencedFileIds]
+              properties:
+                document: { type: object }
+                referencedFileIds:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "204": { description: Updated in place }
+        "403": { description: No write permission }
+        "404": { description: File not found / Editor flag off }
+        "409": { description: File is not a virtual EDL }
+        "413": { description: Document exceeds 32 KB }
+        "422": { description: Document is not well-formed JSON }
+
+  /api/files/{fileId}:
+    delete:
+      summary: "CHANGED (backward-compatible): trash a file — now warns when a virtual EDL references it"
+      description: >
+        Existing Sprint-10 endpoint. New behavior — after the existing link/status constraints, if
+        any virtual EDL file references this file, the trash is refused with 409 problem details
+        listing the referencing EDL names; retrying with confirm=true bypasses only this check
+        (link/status hard blocks unchanged). With no references the behavior is exactly as before
+        (the parameter may be omitted).
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: confirm
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Acknowledge the virtual-EDL-reference warning and proceed.
+      responses:
+        "204": { description: Trashed (soft delete), as today }
+        "409":
+          description: >
+            Referenced by one or more virtual EDL files (problem details; extensions.referencedBy =
+            [{fileId, name}]) — retry with confirm=true. Also still returned for the existing
+            link/status hard blocks, which confirm does NOT bypass.
+        "404": { description: File not found }
+
+  /api/editor/assets:
+    post:
+      summary: Store a merge bounce as an owner-scoped edit asset (US2)
+      description: >
+        Multipart upload of the client-rendered PCM WAV bounce produced by a merge. Internal to the
+        editor — NOT a catalog file (no folder, no metadata, no browse/search). Owner-scoped; 2 GiB
+        cap; stage → read format facts → commit blob + row (import discipline).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [master]
+              properties:
+                master: { type: string, format: binary, description: PCM WAV bounce }
+      responses:
+        "201":
+          description: Stored asset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, durationMs, sampleRateHz, channels, sizeBytes]
+                properties:
+                  id: { type: string, format: uuid }
+                  durationMs: { type: integer }
+                  sampleRateHz: { type: integer }
+                  channels: { type: integer }
+                  bitDepth: { type: [integer, "null"] }
+                  sizeBytes: { type: integer }
+        "404": { description: Editor flag off }
+        "413": { description: Exceeds the 2 GiB cap }
+        "422": { description: Not a readable PCM WAV }
+
+  /api/editor/assets/{assetId}/media:
+    get:
+      summary: Stream an edit asset's audio (owner-scoped) for playback/decode (US2)
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Asset bytes (audio/wav), range-capable like /files/{id}/media
+          content:
+            audio/wav:
+              schema: { type: string, format: binary }
+        "404": { description: Not found, not owned, or Editor flag off }
+
+components:
+  schemas:
+    FileDto:
+      type: object
+      description: >
+        Existing catalog file DTO — CHANGED (additive): gains "kind" ("audio" | "edl"). kind=edl
+        files always have media = null.
+      required: [id, folderId, name, ownerId, groupId, categoryId, statusId, kind]
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: string, format: uuid }
+        name: { type: string }
+        title: { type: [string, "null"] }
+        ownerId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        statusId: { type: string, format: uuid }
+        kind: { type: string, enum: [audio, edl] }
+        media:
+          type: [object, "null"]
+          description: MediaInfo as today; always null for kind=edl

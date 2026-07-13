@@ -7,7 +7,7 @@ import { FileActionsMenu } from '../FileActionsMenu';
 import { LinkBadge } from '../../LinkBadge';
 import { PreviewButton } from '../PreviewButton';
 import { handleRowSelection, useFileSelectionStore } from '../selectionStore';
-import { EmptyFileBadge, EmptyFolderMessage } from './shared';
+import { EmptyFileBadge, VirtualEdlBadge, EmptyFolderMessage } from './shared';
 
 export interface MosaicGridProps {
   /** File entries exactly as received — server-sorted (Vietnamese-aware); never re-sorted here. */
@@ -50,6 +50,8 @@ export function MosaicGrid({ files }: MosaicGridProps) {
             <span className="text-muted-foreground text-xs tabular-nums">
               {formatDurationMs(file.media.durationMs)}
             </span>
+          ) : file.kind === 'edl' ? (
+            <VirtualEdlBadge />
           ) : (
             <EmptyFileBadge />
           )}

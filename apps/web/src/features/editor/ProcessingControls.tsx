@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus, Wand2 } from 'lucide-react';
 import {
+  FADE_CURVES,
+  type FadeCurve,
   SEGMENT_GAIN_MAX_DB,
   SEGMENT_GAIN_MIN_DB,
   STRETCH_MAX,
@@ -165,6 +167,21 @@ export function ProcessingControls({
               }}
             />
           </label>
+          {/* Fade-in curve shape (Sprint 22 US1, FR-003): linear / logarithmic / sinusoidal. */}
+          <select
+            value={singleSeg.fadeInCurve ?? 'linear'}
+            aria-label={t('editor.segment.fadeInCurve')}
+            title={t('editor.segment.fadeInCurve')}
+            className={field}
+            disabled={allLocked}
+            onChange={(e) => store.setSegmentFadeCurve(single.trackIndex, single.segmentId, 'in', e.target.value as FadeCurve)}
+          >
+            {FADE_CURVES.map((c) => (
+              <option key={c} value={c}>
+                {t(`editor.segment.curveName.${c}`)}
+              </option>
+            ))}
+          </select>
           <label className="flex items-center gap-1 text-xs">
             <span className="text-muted-foreground">{t('editor.segment.fadeOut')}</span>
             <input
@@ -182,6 +199,21 @@ export function ProcessingControls({
               }}
             />
           </label>
+          {/* Fade-out curve shape (Sprint 22 US1, FR-003). */}
+          <select
+            value={singleSeg.fadeOutCurve ?? 'linear'}
+            aria-label={t('editor.segment.fadeOutCurve')}
+            title={t('editor.segment.fadeOutCurve')}
+            className={field}
+            disabled={allLocked}
+            onChange={(e) => store.setSegmentFadeCurve(single.trackIndex, single.segmentId, 'out', e.target.value as FadeCurve)}
+          >
+            {FADE_CURVES.map((c) => (
+              <option key={c} value={c}>
+                {t(`editor.segment.curveName.${c}`)}
+              </option>
+            ))}
+          </select>
           {/* Time-stretch (US5): ratio 0.5…2 with pitch preserved; overlap is refused with feedback. */}
           <label className="flex items-center gap-1 text-xs">
             <span className="text-muted-foreground">{t('editor.segment.stretch')}</span>

@@ -59,7 +59,7 @@ public sealed class SearchFilesHandler(
     private static SearchResultDto Map(SearchHit h) => new(
         h.FileId, h.FolderId, h.Name, h.Title, h.FolderPath,
         h.StatusCode, h.ImportedAt, h.AirAt, h.DurationMs, h.Format,
-        h.Author, h.Editor, h.Source, h.Keywords);
+        h.Author, h.Editor, h.Source, h.Keywords, h.Kind);
 
     /// <summary>Walk every live folder (single-tenant tree) and keep those the actor may browse;
     /// the read right additionally marks a folder as detail-readable (FR-009). Folder counts are

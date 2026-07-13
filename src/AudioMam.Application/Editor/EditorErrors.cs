@@ -21,3 +21,11 @@ public sealed class EditLimitReachedException(int max)
 {
     public int Max { get; } = max;
 }
+
+/// <summary>Expected application failure: the edit asset does not exist or is owned by someone
+/// else (Sprint 22 US2 — assets are private to the editing user; foreign ids read as missing).</summary>
+public sealed class EditAssetNotFoundException(Guid assetId)
+    : Exception($"Edit asset '{assetId}' was not found.")
+{
+    public Guid AssetId { get; } = assetId;
+}

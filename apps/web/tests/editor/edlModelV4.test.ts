@@ -63,8 +63,8 @@ const idGen = () => {
 // ── Foundational: envelope v4 core (version, v3→v4 upgrade, per-segment metadata) ─────────────────
 describe('EDL envelope v4 — core', () => {
   it('EDL_VERSION is the current version', () => {
-    expect(EDL_VERSION).toBe(6); // v6 (Sprint 21)
-    expect(newEdit().version).toBe(6);
+    expect(EDL_VERSION).toBe(7); // v7 (Sprint 22)
+    expect(newEdit().version).toBe(7);
   });
 
   it('round-trips a v4 document with segment metadata identically (no field injection)', () => {
@@ -94,7 +94,7 @@ describe('EDL envelope v4 — core', () => {
       ],
     });
     const upgraded = parse(v3);
-    expect(upgraded.version).toBe(6); // upgraded to the current envelope (v6, Sprint 21)
+    expect(upgraded.version).toBe(7); // upgraded to the current envelope (v7, Sprint 22)
     expect(upgraded.tracks[0].outputLevelDb).toBe(-6); // v3 level preserved
     const s = upgraded.tracks[0].segments[0];
     expect(s.name).toBeUndefined();
@@ -111,7 +111,7 @@ describe('EDL envelope v4 — core', () => {
       ],
     });
     const upgraded = parse(v1);
-    expect(upgraded.version).toBe(6); // upgraded to the current envelope (v6, Sprint 21)
+    expect(upgraded.version).toBe(7); // upgraded to the current envelope (v7, Sprint 22)
     expect(upgraded.tracks[0].segments[0].polarityInverted).toBe(false);
     expect(upgraded.tracks[0].outputLevelDb).toBe(0);
   });

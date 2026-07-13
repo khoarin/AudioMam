@@ -23,7 +23,8 @@ public static class FileEntryMappings
         Source: file.Source?.Value,
         LanguageId: file.LanguageId?.Value,
         AirAt: file.AirAt?.Value,
-        Keywords: file.Keywords.Select(k => k.Value).ToList());
+        Keywords: file.Keywords.Select(k => k.Value).ToList(),
+        Kind: FileKinds.ToWire(file.Kind));
 
     public static LanguageDto ToDto(this Language language)
         => new(language.Id.Value, language.Code, language.Name);

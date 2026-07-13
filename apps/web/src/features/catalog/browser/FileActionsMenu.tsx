@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { AudioWaveform, CircleDot, Copy, Download, FolderInput, History, Link2, Link2Off, MoreVertical, PencilLine, Share2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ApiError, copyFile, createFileLink, downloadFileUrl, moveFile, removeFileLink, trashFile } from '@lib/apiClient';
+import { ApiError, copyFile, createFileLink, downloadFileUrl, edlReferrersOf, moveFile, removeFileLink, trashFile, type EdlReferrer } from '@lib/apiClient';
 import type { CopyMode, FileEntry, Folder } from '@lib/apiClient';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { cn } from '@lib/utils';
@@ -27,6 +27,7 @@ import {
 } from '@components/ui/alert-dialog';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
 import { bringInFile, UnsupportedSourceError } from '@features/editor/bringIn';
+import { openVirtualEdl } from '@features/editor/openEdit';
 import { catalogKeys } from '../api';
 import { useExportFile } from '../api';
 import { ChangeStatusDialog } from './ChangeStatusDialog';
@@ -87,6 +88,8 @@ export function FileActionsMenu({
   const [copyMode, setCopyMode] = useState<CopyMode>('full');
   const [linkOpen, setLinkOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  /** Feature 032 US4 (Q11): targets whose trash WARNED because live virtual EDLs reference them. */
+  const [edlWarned, setEdlWarned] = useState<{ targets: { id: string; name: string; folderId: string }[]; referrers: EdlReferrer[] } | null>(null);
   const [outcomes, setOutcomes] = useState<OperationOutcome[] | null>(null);
   const [outcomeTitle, setOutcomeTitle] = useState('');
 
@@ -203,16 +206,26 @@ export function FileActionsMenu({
     const deleting = targets();
     const results: OperationOutcome[] = [];
     const affectedFolders = new Set<string>();
+    const warnedTargets: { id: string; name: string; folderId: string }[] = [];
+    const warnedReferrers: EdlReferrer[] = [];
     for (const target of deleting) {
       try {
         await trashFile(target.id);
         affectedFolders.add(target.folderId);
         results.push({ name: target.name, ok: true, message: t('catalog.browser.outcome.done') });
       } catch (error) {
+        // Feature 032 US4 (Q11): a virtual-EDL reference WARNS — aggregate and confirm once below.
+        const referrers = edlReferrersOf(error);
+        if (referrers) {
+          warnedTargets.push({ id: target.id, name: target.name, folderId: target.folderId });
+          warnedReferrers.push(...referrers.filter((r) => !warnedReferrers.some((w) => w.id === r.id)));
+          continue;
+        }
         const code = error instanceof ApiError ? error.problem.code : undefined;
         results.push({ name: target.name, ok: false, message: t(errorCodeToI18nKey(code)) });
       }
     }
+    if (warnedTargets.length > 0) setEdlWarned({ targets: warnedTargets, referrers: warnedReferrers });
     affectedFolders.forEach((folderId) =>
       queryClient.invalidateQueries({ queryKey: catalogKeys.contents(folderId) }),
     );
@@ -226,6 +239,28 @@ export function FileActionsMenu({
     }
   };
 
+  /** Feature 032 US4 (Q11): the user acknowledged the warning — retry each warned target with confirm. */
+  const runDeleteConfirmed = async () => {
+    const warned = edlWarned;
+    setEdlWarned(null);
+    if (!warned) return;
+    const affectedFolders = new Set<string>();
+    for (const target of warned.targets) {
+      try {
+        await trashFile(target.id, true);
+        affectedFolders.add(target.folderId);
+      } catch (error) {
+        const code = error instanceof ApiError ? error.problem.code : undefined;
+        toast.error(t(errorCodeToI18nKey(code)));
+      }
+    }
+    affectedFolders.forEach((folderId) =>
+      queryClient.invalidateQueries({ queryKey: catalogKeys.contents(folderId) }),
+    );
+    queryClient.invalidateQueries({ queryKey: catalogKeys.trash() });
+    if (affectedFolders.size > 0) toast.success(t('catalog.browser.deleteFile.deleted'));
+  };
+
   // Sprint 15 (feature 023) — bring this file into the editor as a segment and load its waveform.
   const runOpenInEditor = async () => {
     try {
@@ -235,6 +270,16 @@ export function FileActionsMenu({
       toast.error(
         t(error instanceof UnsupportedSourceError ? 'editor.edl.unsupported' : 'editor.edl.decodeFailed'),
       );
+    }
+  };
+
+  // Feature 032 US4 — reopen a virtual EDL file's exact edit in the editor.
+  const runOpenVirtualEdl = async () => {
+    try {
+      await openVirtualEdl(file.id);
+      toast.success(t('catalog.browser.actions.openedInEditor', { name: file.name }));
+    } catch {
+      toast.error(t('editor.edl.decodeFailed'));
     }
   };
 
@@ -280,6 +325,15 @@ export function FileActionsMenu({
           {editor.enabled && file.media && (
             <>
               <DropdownMenuItem onSelect={() => void runOpenInEditor()}>
+                <AudioWaveform aria-hidden /> {t('catalog.browser.actions.openInEditor')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          {/* Feature 032 US4: a virtual EDL file reopens the exact edit (no media to preview/download). */}
+          {editor.enabled && file.kind === 'edl' && (
+            <>
+              <DropdownMenuItem onSelect={() => void runOpenVirtualEdl()}>
                 <AudioWaveform aria-hidden /> {t('catalog.browser.actions.openInEditor')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -386,6 +440,29 @@ export function FileActionsMenu({
         disabledIds={[file.folderId]}
         onConfirm={(destination) => void runLink(destination)}
       />
+      {/* Feature 032 US4 (Q11): the warn-then-confirm dialog listing the referencing virtual EDLs. */}
+      <AlertDialog open={edlWarned !== null} onOpenChange={(next) => !next && setEdlWarned(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('catalog.browser.trashReferenced.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('catalog.browser.trashReferenced.description')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="text-muted-foreground max-h-32 list-disc overflow-y-auto pl-5 text-sm">
+            {(edlWarned?.referrers ?? []).map((r) => (
+              <li key={r.id}>{r.name}</li>
+            ))}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('catalog.browser.trashReferenced.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void runDeleteConfirmed()}>
+              {t('catalog.browser.trashReferenced.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -27,6 +27,7 @@ public sealed class CopyFileEntryHandler(
     IFolderRepository folders,
     IReferenceDataReader references,
     IFolderAccessEvaluator access,
+    IFileEdlRepository edl,
     IFileHistoryRepository history,
     IUnitOfWork uow,
     TimeProvider clock)
@@ -76,6 +77,10 @@ public sealed class CopyFileEntryHandler(
             // ordering); a failed copy leaves no catalog row.
             await mediaStore.CopyAsync(source.Id, copy.Id, ct);
         }
+
+        // Feature 032 US4 (data-model §4.1): a virtual EDL copy carries its document + references.
+        if (source.Kind == FileKind.Edl)
+            await edl.CopyAsync(source.Id, copy.Id, clock.GetUtcNow(), ct);
 
         await uow.SaveChangesAsync(ct);
         return copy.ToDto();

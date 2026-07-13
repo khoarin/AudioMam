@@ -20,7 +20,7 @@ import type { Edl } from '@features/editor/engine/edlModel';
 const SR = 1000;
 
 const edl = (): Edl => ({
-  version: 6, // current envelope (v6, Sprint 21)
+  version: 7, // current envelope (v7, Sprint 22)
   timeline: { sampleRate: SR },
   tracks: [
     {

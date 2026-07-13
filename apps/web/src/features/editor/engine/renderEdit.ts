@@ -1,5 +1,6 @@
 import type { MediaFormat } from '@lib/apiClient';
-import { type Edl, segmentDbToGain } from './edlModel';
+import { type Edl, type Segment, segmentDbToGain, segmentLength } from './edlModel';
+import { scaledFadeTable } from './curves';
 import { type ScheduleEntry, buildSchedule, editEndFrames, trackOutputGains } from './playbackSchedule';
 import { getStretched } from './timeStretch';
 import { type DecodedAudio, decodeToChannels } from './waveform';
@@ -122,14 +123,25 @@ function connectProcessed(
   const gain = ctx.createGain();
   const startAt = entry.whenSeconds;
   if (entry.fadeInSeconds > 0) {
-    gain.gain.setValueAtTime(0, startAt);
-    gain.gain.linearRampToValueAtTime(level, startAt + entry.fadeInSeconds);
+    if (entry.fadeInCurve === 'linear') {
+      gain.gain.setValueAtTime(0, startAt);
+      gain.gain.linearRampToValueAtTime(level, startAt + entry.fadeInSeconds);
+    } else {
+      // Curved ramp (v7, Sprint 22) — identical tables to the transport (playbackEngine), so a
+      // rendered master keeps the export ≡ playback guarantee for crossfades/curved fades.
+      gain.gain.setValueCurveAtTime(scaledFadeTable(entry.fadeInCurve, 'in', level), startAt, entry.fadeInSeconds);
+    }
   } else {
     gain.gain.value = level;
   }
   if (entry.fadeOutSeconds > 0) {
-    gain.gain.setValueAtTime(level, startAt + durationSeconds - entry.fadeOutSeconds);
-    gain.gain.linearRampToValueAtTime(0, startAt + durationSeconds);
+    const fadeOutAt = startAt + durationSeconds - entry.fadeOutSeconds;
+    if (entry.fadeOutCurve === 'linear') {
+      gain.gain.setValueAtTime(level, fadeOutAt);
+      gain.gain.linearRampToValueAtTime(0, startAt + durationSeconds);
+    } else {
+      gain.gain.setValueCurveAtTime(scaledFadeTable(entry.fadeOutCurve, 'out', level), fadeOutAt, entry.fadeOutSeconds);
+    }
   }
   node.connect(gain);
   let head: AudioNode = gain;
@@ -143,22 +155,32 @@ function connectProcessed(
 }
 
 /**
- * Render `edl` to a PCM WAV master. Rejects with {@link EmptyEditError} (no segments),
- * {@link UnresolvedSourceError} (a source can't be resolved), or {@link ExportTooLargeError}
- * (> 2 GiB) — each before any rendering side effect.
+ * Shared render core (Sprint 22, T006): flatten a SPAN of the edit — `startFrames` for
+ * `lengthFrames` — into a PCM WAV. `renderEditToWav` (whole edit), `renderRange` (time-range
+ * mixdown), and `renderSegment` (solo segment) all delegate here, so every path shares the
+ * schedule-driven graph, the channel-layout rules, and the 2 GiB cap. Entries starting inside the
+ * span are trimmed by `buildSchedule`; the offline context's fixed length clips anything past the
+ * span end (what plays over the span is exactly what is rendered).
  */
-export async function renderEditToWav(edl: Edl, resolve: SourceResolver, deps: RenderDeps = {}): Promise<Uint8Array> {
+async function renderSpanToWav(
+  edl: Edl,
+  resolve: SourceResolver,
+  startFrames: number,
+  lengthFrames: number,
+  deps: RenderDeps = {},
+): Promise<Uint8Array> {
   const createOffline = deps.createOfflineContext ?? defaultCreateOffline;
   const decode = deps.decode ?? decodeToChannels;
   const sampleRate = edl.timeline.sampleRate;
 
-  // Span is frame 0 → end of the last segment (leading/inter-segment silence included, FR-002).
-  const length = editEndFrames(edl);
-  const { entries } = buildSchedule(edl, 0);
-  if (length <= 0 || entries.length === 0) throw new EmptyEditError();
+  const { entries: allEntries } = buildSchedule(edl, startFrames);
+  // Entries at/after the span end can never sound within it — skip them entirely.
+  const lengthSeconds = lengthFrames / sampleRate;
+  const entries = allEntries.filter((e) => e.whenSeconds < lengthSeconds);
+  if (lengthFrames <= 0 || entries.length === 0) throw new EmptyEditError();
 
   // Coarse cap: refuse up front (before any fetch/decode) when even a mono master exceeds 2 GiB (FR-014).
-  if (wavByteLength(length, 1) > MAX_EXPORT_BYTES) throw new ExportTooLargeError();
+  if (wavByteLength(lengthFrames, 1) > MAX_EXPORT_BYTES) throw new ExportTooLargeError();
 
   // Resolve + decode each unique source once; refuse if any is inaccessible (FR-010).
   const decoded = new Map<string, DecodedAudio>();
@@ -174,9 +196,9 @@ export async function renderEditToWav(edl: Edl, resolve: SourceResolver, deps: R
   const numChannels = anyStereo || anyPhaseFix ? 2 : 1;
 
   // Precise cap once the real channel count is known (still before rendering).
-  if (wavByteLength(length, numChannels) > MAX_EXPORT_BYTES) throw new ExportTooLargeError();
+  if (wavByteLength(lengthFrames, numChannels) > MAX_EXPORT_BYTES) throw new ExportTooLargeError();
 
-  const ctx = createOffline(numChannels, length, sampleRate);
+  const ctx = createOffline(numChannels, lengthFrames, sampleRate);
 
   // One GainNode per lane at its output level → destination (lanes sum at the destination; no master gain).
   const trackGain = new Map<number, GainNode>();
@@ -197,4 +219,72 @@ export async function renderEditToWav(edl: Edl, resolve: SourceResolver, deps: R
   const channels: Float32Array[] = [];
   for (let i = 0; i < rendered.numberOfChannels; i += 1) channels.push(new Float32Array(rendered.getChannelData(i)));
   return encodeWav(channels, sampleRate);
+}
+
+/**
+ * Render `edl` to a PCM WAV master. Rejects with {@link EmptyEditError} (no segments),
+ * {@link UnresolvedSourceError} (a source can't be resolved), or {@link ExportTooLargeError}
+ * (> 2 GiB) — each before any rendering side effect.
+ */
+export async function renderEditToWav(edl: Edl, resolve: SourceResolver, deps: RenderDeps = {}): Promise<Uint8Array> {
+  // Span is frame 0 → end of the last segment (leading/inter-segment silence included, FR-002).
+  return renderSpanToWav(edl, resolve, 0, editEndFrames(edl), deps);
+}
+
+export interface RenderRangeOptions {
+  /** Span start on the timeline, in project frames (inclusive). */
+  readonly startFrames: number;
+  /** Span end on the timeline, in project frames (exclusive); the file is frame-exactly end − start. */
+  readonly endFrames: number;
+  /** Include only these segment ids (US2's merge render); absent ⇒ everything audible in the span. */
+  readonly segmentIds?: readonly string[];
+}
+
+/**
+ * Render a TIME-RANGE of the edit as an all-tracks mixdown (Sprint 22 US3, clarification Q9):
+ * everything audible in the span — every track, per-track levels applied, gaps silent — exactly
+ * what playback of the range sounds like. With `segmentIds`, only the listed segments contribute
+ * (the US2 merge bounce). Rejects like {@link renderEditToWav}; an empty/inverted range or a span
+ * with nothing audible rejects with {@link EmptyEditError}.
+ */
+export async function renderRange(
+  edl: Edl,
+  resolve: SourceResolver,
+  options: RenderRangeOptions,
+  deps: RenderDeps = {},
+): Promise<Uint8Array> {
+  const start = Math.max(0, Math.round(options.startFrames));
+  const end = Math.round(options.endFrames);
+  const sub = options.segmentIds ? filterToSegments(edl, new Set(options.segmentIds)) : edl;
+  return renderSpanToWav(sub, resolve, start, end - start, deps);
+}
+
+/**
+ * Render ONE segment solo (Sprint 22 US3): exactly its timeline span, with its own v6 processing
+ * (gain/pan/fades/stretch) and its lane's output level applied — but WITHOUT any neighbour-facing
+ * crossfade ramp (data-model §3: a boundary crossfade belongs to the join, not the segment).
+ * Rejects with {@link EmptyEditError} when the segment does not exist.
+ */
+export async function renderSegment(
+  edl: Edl,
+  resolve: SourceResolver,
+  trackIndex: number,
+  segmentId: string,
+  deps: RenderDeps = {},
+): Promise<Uint8Array> {
+  const track = edl.tracks.find((t) => t.index === trackIndex);
+  const seg = track?.segments.find((s) => s.id === segmentId);
+  if (!track || !seg) throw new EmptyEditError();
+  const solo = { ...seg } as Record<string, unknown>;
+  delete solo.crossfadeCurve;
+  const soloEdl: Edl = { ...edl, tracks: [{ ...track, segments: [solo as unknown as Segment] }] };
+  return renderSpanToWav(soloEdl, resolve, seg.positionFrames, segmentLength(seg), deps);
+}
+
+/** A copy of the edit keeping only the listed segment ids (track levels intact) — the merge filter. */
+function filterToSegments(edl: Edl, ids: ReadonlySet<string>): Edl {
+  return {
+    ...edl,
+    tracks: edl.tracks.map((t) => ({ ...t, segments: t.segments.filter((s) => ids.has(s.id)) })),
+  };
 }

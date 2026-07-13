@@ -227,6 +227,135 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }   # catalog.file.duplicate_name
         '422': { $ref: '#/components/responses/Problem' }   # catalog.reference.unknown
 
+  /folders/{folderId}/files/edl:
+    post:
+      tags: [Catalog]
+      summary: Save the working edit as a NEW virtual EDL catalog file (feature 032 US4)
+      description: >
+        A first-class catalog file (kind=edl, no media) whose content is the client-owned EDL
+        envelope stored VERBATIM - the server never parses it. `referencedFileIds` is the
+        CLIENT-SUPPLIED list of catalog sources the EDL references (segments with sourceKind other
+        than "asset"); it powers the delete-constraint warning. Appends a `created` history event.
+        Write permission required; auto-uniquified name; gated by the Editor flag.
+      operationId: saveVirtualEdl
+      parameters:
+        - { name: folderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, document, referencedFileIds]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                document: { type: object, description: EDL envelope (v7), verbatim; max 32 KB. }
+                referencedFileIds:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The created virtual EDL file (kind=edl, media null).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '403': { description: No write permission on the folder. }
+        '404': { description: Folder not found / the Editor feature flag is disabled. }
+  /files/{fileId}/edl:
+    get:
+      tags: [files]
+      summary: Fetch a virtual EDL file's stored envelope for reopening (feature 032 US4)
+      operationId: getVirtualEdl
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 'The stored envelope, verbatim, wrapped as {"document": ...}.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document]
+                properties:
+                  document: { type: object }
+        '401': { description: No authenticated session. }
+        '404': { description: File not found / the Editor feature flag is disabled. }
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.not_edl (an audio file)
+    put:
+      tags: [files]
+      summary: Re-save a reopened virtual EDL file IN PLACE (feature 032 US4, Q8)
+      description: >
+        Replaces the same file's document + reference list (a new content version) and appends an
+        `edlUpdated` history event. Save-as-new uses POST /folders/{folderId}/files/edl instead.
+      operationId: updateVirtualEdl
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document, referencedFileIds]
+              properties:
+                document: { type: object }
+                referencedFileIds:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        '204': { description: Updated in place. }
+        '401': { description: No authenticated session. }
+        '403': { description: No write permission. }
+        '404': { description: File not found / the Editor feature flag is disabled. }
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.not_edl
+  /folders/{folderId}/files/from-edit:
+    post:
+      tags: [Catalog]
+      summary: Save a client-rendered edit master as a new catalog file (feature 032 US3)
+      description: >
+        The mirror image of the editor Export (feature 029) - writes INTO the catalog. Multipart
+        parts `name`, `format` (pcm_wav | bwf), then the streamed `master` (PCM WAV rendered
+        client-side from the whole edit, an all-tracks range mixdown, or a solo segment). format=bwf
+        routes through the canonical FFmpeg Broadcast WAV transcode; format=pcm_wav stores the
+        master as-is. Creates a managed file (auto-uniquified name, standard defaults) and appends a
+        `created` history event. Write permission on the folder is required and checked before
+        staging. Gated by the Editor feature flag (404 when off).
+      operationId: saveRenderedEdit
+      parameters:
+        - { name: folderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name, format, master]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                format: { type: string, enum: [pcm_wav, bwf] }
+                master: { type: string, format: binary, description: Rendered PCM WAV master. }
+      responses:
+        '201':
+          description: The created managed catalog file.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '403': { description: No write permission on the folder. }
+        '404': { description: Folder not found / the Editor feature flag is disabled. }
+        '413':
+          description: The master exceeds the 2 GiB media cap (catalog.media.too_large).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Transcode failed (catalog.media.transcode_failed).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /folders/{folderId}/files/import:
     post:
       tags: [files]
@@ -443,12 +572,22 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: confirm
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: >
+            Sprint 22 (feature 032 US4, Q11) - acknowledge the virtual-EDL-reference WARNING and
+            proceed. Absent + no references => exactly the pre-032 behavior. Never bypasses the
+            link/status hard blocks.
       responses:
         '204': { description: The file was moved to the trash. }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }   # catalog.access.denied (no delete right)
         '404': { $ref: '#/components/responses/Problem' }   # catalog.file.not_found (also invisible targets)
-        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.linked | catalog.file.status_protected
+        '409': { $ref: '#/components/responses/Problem' }   # catalog.file.linked | catalog.file.status_protected |
+                                                            # catalog.file.referenced_by_edl (warning - retry with
+                                                            # confirm=true; extensions.referencedBy = [{id, name}])
     patch:
       tags: [files]
       summary: Rename a file's unique name (Sprint 10 US1; the title is not editable here)
@@ -1507,6 +1646,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  /api/editor/assets:
+    post:
+      tags: [Editor]
+      summary: Store a client-rendered merge bounce as an owner-scoped edit asset (feature 032 US2)
+      description: >
+        Multipart upload (part `master`, streamed) of the PCM WAV bounce a merge renders client-side.
+        INTERNAL to the editor - not a catalog file (no folder, no metadata, no browse/search); the
+        EDL envelope references it via `sourceKind: "asset"`. Owner-scoped; the 2 GiB media cap and
+        streaming discipline match import. Editor-flag gated.
+      operationId: saveEditAsset
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [master]
+              properties:
+                master: { type: string, format: binary, description: Rendered PCM WAV bounce. }
+      responses:
+        '201':
+          description: The stored asset's facts (what the editor needs to place the merged segment).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EditAsset' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { description: No authenticated session. }
+        '404': { description: The Editor feature flag is disabled. }
+        '413':
+          description: The bounce exceeds the 2 GiB media cap (catalog.media.too_large).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/editor/assets/{id}/media:
+    get:
+      tags: [Editor]
+      summary: Stream an edit asset's rendered audio (feature 032 US2)
+      description: >
+        The stored bounce's bytes (audio/wav), range-capable like the catalog media endpoint so the
+        editor can decode progressively. Owner-scoped - a foreign or missing id reads as not-found.
+      operationId: getEditAssetMedia
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The asset bytes.
+          content:
+            audio/wav:
+              schema: { type: string, format: binary }
+        '401': { description: No authenticated session. }
+        '404': { description: Missing, foreign, or the Editor feature flag is disabled. }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1521,6 +1712,17 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    EditAsset:
+      type: object
+      description: An owner-scoped, editor-internal rendered asset - a merge bounce (feature 032 US2).
+      required: [id, durationMs, sampleRateHz, channels, sizeBytes]
+      properties:
+        id: { type: string, format: uuid }
+        durationMs: { type: integer, format: int64 }
+        sampleRateHz: { type: integer }
+        channels: { type: integer }
+        bitDepth: { type: integer, nullable: true }
+        sizeBytes: { type: integer, format: int64 }
     EditExportResult:
       type: object
       description: The result of a watch-folder edit export (feature 029 US2) — the unique base name written and the delivered format.
@@ -1709,6 +1911,13 @@ components:
         groupId: { type: string, format: uuid }
         categoryId: { type: string, format: uuid }
         statusId: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [audio, edl]
+          default: audio
+          description: >
+            Sprint 22 (feature 032): what the file IS - a normal audio asset, or a virtual EDL file
+            whose content is the client-owned envelope (media is always null for kind=edl).
         media:
           nullable: true
           allOf: [{ $ref: '#/components/schemas/MediaInfo' }]

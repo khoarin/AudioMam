@@ -18,6 +18,9 @@ public enum FileHistoryKind
     /// <summary>A watch-folder export (feature 019 US2). Detail carries the unique base name
     /// written and the canonical media format.</summary>
     Exported,
+
+    /// <summary>A virtual EDL file's content was re-saved IN PLACE (feature 032 US4, Q8).</summary>
+    EdlUpdated,
 }
 
 /// <summary>One changed AM field inside a <see cref="FileHistoryKind.MetadataEdited"/> entry —
@@ -109,6 +112,11 @@ public sealed class FileHistoryEntry
         string exportedAs, string format)
         => New(file, FileHistoryKind.Exported, actor, now, new { exportedAs, format });
 
+    /// <summary>A virtual EDL file's in-place re-save (feature 032 US4 — Save updates the same
+    /// file; Save-as-new creates another, recorded as <see cref="FileHistoryKind.Created"/>).</summary>
+    public static FileHistoryEntry EdlUpdated(FileId file, UserId actor, DateTimeOffset now)
+        => New(file, FileHistoryKind.EdlUpdated, actor, now, new object());
+
     /// <summary>Rebuild from persisted state (Infrastructure rehydration only).</summary>
     public static FileHistoryEntry Reconstitute(
         Guid id, FileId fileId, FileHistoryKind kind, UserId actorId,
@@ -126,6 +134,7 @@ public sealed class FileHistoryEntry
         FileHistoryKind.Trashed => "trashed",
         FileHistoryKind.Restored => "restored",
         FileHistoryKind.Exported => "exported",
+        FileHistoryKind.EdlUpdated => "edlUpdated",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -139,6 +148,7 @@ public sealed class FileHistoryEntry
         "trashed" => FileHistoryKind.Trashed,
         "restored" => FileHistoryKind.Restored,
         "exported" => FileHistoryKind.Exported,
+        "edlUpdated" => FileHistoryKind.EdlUpdated,
         _ => throw new DomainException($"Unknown history kind '{wire}'."),
     };
 }

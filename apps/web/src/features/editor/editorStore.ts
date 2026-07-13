@@ -1,13 +1,24 @@
 import { create } from 'zustand';
 import {
   type Edl,
+  DEFAULT_CROSSFADE_CURVE,
+  type FadeCurve,
   SegmentOverlapError,
   type SegmentColor,
   type SegmentMarker,
   addMarker as addMarkerInModel,
+  createCrossfade as createCrossfadeInModel,
+  removeCrossfade as removeCrossfadeInModel,
+  setCrossfadeCurve as setCrossfadeCurveInModel,
+  setCrossfadeDuration as setCrossfadeDurationInModel,
+  setFadeCurve as setFadeCurveInModel,
+  parse as parseEdl,
+  serialize as serializeEdl,
   addRecordedSegment as addRecordedSegmentInModel,
   addSegmentAtStart,
   addTrack as addTrackInModel,
+  applyMerge as applyMergeInModel,
+  type MergeExtent,
   adjustSegmentGain as adjustSegmentGainInModel,
   applyGainToRange as applyGainToRangeInModel,
   applyTrimSilence as applyTrimSilenceInModel,
@@ -25,6 +36,8 @@ import {
   setTrackFade as setTrackFadeInModel,
   moveSegment as moveSegmentInModel,
   moveSegmentToTrack as moveSegmentToTrackInModel,
+  moveWithCrossfade as moveWithCrossfadeInModel,
+  moveWithOverwrite as moveWithOverwriteInModel,
   moveSelection as moveSelectionInModel,
   newEdit,
   pasteSegments as pasteSegmentsInModel,
@@ -42,6 +55,11 @@ import {
 } from './engine/edlModel';
 import { useSelectionStore } from './selectionStore';
 import { useClipboardStore } from './clipboardStore';
+import {
+  clearAssetSources,
+  registerAssetSource,
+  registerAssetSourcesFrom,
+} from './engine/assetSources';
 import { peakDbOf } from './engine/audioAnalysis';
 import { captureBlocksTracks } from './engine/captureGuard';
 import { clearSampleCache } from './engine/sampleCache';
@@ -108,6 +126,9 @@ interface LoadOptions {
   id: string;
   name: string;
   unresolvedSourceIds: string[];
+  /** The virtual EDL catalog file this edit was opened from (feature 032 US4) — Save re-saves it
+   * in place; null/absent for private saved edits and fresh edits. */
+  virtualFileId?: string | null;
   /** Display labels for the resolved sources, keyed by source id. */
   sourceNames?: Record<string, string>;
   /** Technical info for the resolved sources, keyed by source id. */
@@ -121,6 +142,8 @@ interface EditorState {
   name: string | null;
   /** Server id of the loaded saved edit, or null. */
   savedId: string | null;
+  /** The virtual EDL catalog file this edit is bound to (feature 032 US4), or null. */
+  virtualFileId: string | null;
   /** Unsaved changes since the last save/load. */
   dirty: boolean;
   /** Source ids referenced by the edit that could not be resolved on load (FR-015). */
@@ -137,6 +160,9 @@ interface EditorState {
   history: History<Edl>;
   /** Segment ids whose offline time-stretch is still computing (Sprint 21 US5; runtime-only). */
   stretchPendingIds: string[];
+  /** A parked single-segment gesture whose INTENT overlapped (Sprint 22 US5, Q5): the timeline sits
+   * at today's legal snap while the inline chooser offers Crossfade / Overwrite / Keep. */
+  pendingOverlap: { trackIndex: number; segmentId: string; targetPositionFrames: number } | null;
 
   /** Start over with an empty edit (FR-004). */
   newEdit: () => void;
@@ -195,6 +221,34 @@ interface EditorState {
   applyGainToSelectionRange: (db: number) => void;
   /** Set a segment's fade-in/out lengths in frames (Sprint 21 US2; clamped; undoable). */
   setSegmentFade: (trackIndex: number, segmentId: string, fadeInFrames?: number, fadeOutFrames?: number) => void;
+  /** Create a crossfade with the segment's predecessor (Sprint 22 US1; abutting pairs auto-pull the
+   * incoming segment earlier by `frames`, clamped; one undoable step). Returns false when REFUSED
+   * (no predecessor, locked, or no room — FR-002). */
+  createCrossfade: (trackIndex: number, segmentId: string, frames: number, curve: FadeCurve) => boolean;
+  /** Resize a crossfade by moving the incoming segment (clamped; 0 removes; undoable). Returns
+   * false when refused (locked / follower collision / no crossfade). */
+  setCrossfadeDuration: (trackIndex: number, segmentId: string, frames: number) => boolean;
+  /** Swap the curve of an existing crossfade (Sprint 22 US1; undoable). */
+  setCrossfadeCurve: (trackIndex: number, segmentId: string, curve: FadeCurve) => void;
+  /** Remove a crossfade, re-abutting the pair (undoable). Returns false when refused (collision). */
+  removeCrossfade: (trackIndex: number, segmentId: string) => boolean;
+  /** Set the curve shape of a segment's plain fade-in or fade-out (Sprint 22 US1, FR-003; undoable). */
+  setSegmentFadeCurve: (trackIndex: number, segmentId: string, which: 'in' | 'out', curve: FadeCurve) => void;
+  /** Commit a completed merge (Sprint 22 US2): replace the members with the asset-backed segment as
+   * ONE undoable step, register the asset source, and select the merged segment. Called by the
+   * `mergeEdit` glue AFTER the render + upload succeeded — a failed merge never reaches here (FR-016). */
+  applyMergeCommit: (
+    refs: readonly SegmentRef[],
+    asset: { id: string; frames: number; name?: string; durationMs?: number; sampleRateHz?: number; channels?: number },
+    extent: MergeExtent,
+  ) => void;
+  /** A single-segment gesture ENDED with `desired` as its intent (Sprint 22 US5): when the intent
+   * overlaps other segments the gesture PARKS as `pendingOverlap` (the segment stays at its legal
+   * snap) so the inline chooser can convert it; otherwise any pending state clears. */
+  commitPlacement: (trackIndex: number, segmentId: string, desiredPositionFrames: number) => void;
+  /** Resolve the parked overlap: convert to a crossfade (default curve) / overwrite the covered
+   * region / keep the legal snap — each conversion ONE undoable step (FR-004). */
+  resolveOverlap: (choice: 'crossfade' | 'overwrite' | 'cancel') => void;
   /** Track fade: fade-in on the earliest segment, fade-out on the latest (Sprint 21 US2; undoable). */
   setTrackFade: (trackIndex: number, fadeInFrames?: number, fadeOutFrames?: number) => void;
   /** Normalize each selected (unlocked) segment's peak to the 0 dBFS ceiling by writing its gain —
@@ -236,6 +290,8 @@ interface EditorState {
   setName: (name: string) => void;
   /** Record that the working edit was just saved server-side (clears dirty). */
   markSaved: (id: string, name: string) => void;
+  /** Bind the working edit to a virtual EDL catalog file it was saved to / opened from (032 US4). */
+  markVirtualSaved: (fileId: string, name: string) => void;
   /** Replace the working edit with a loaded saved edit (FR-013). */
   loadDocument: (document: EdlDocument, options: LoadOptions) => void;
 }
@@ -288,6 +344,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     edl: initialEdl,
     name: null,
     savedId: null,
+    virtualFileId: null,
     dirty: false,
     unresolvedSourceIds: [],
     peaksBySource: {},
@@ -296,6 +353,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     sourcePhase: {},
     history: initHistory(initialEdl),
     stretchPendingIds: [],
+    pendingOverlap: null,
 
     newEdit: () => {
       const edl = newEdit();
@@ -304,10 +362,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
       useClipboardStore.getState().reset();
       clearStretchCache(); // runtime compute cache — a fresh edit starts clean (Sprint 21)
       clearSampleCache();
+      clearAssetSources(); // Sprint 22 US2 — a fresh edit references no merge bounces
       set({
         edl,
         name: null,
         savedId: null,
+        virtualFileId: null,
         dirty: false,
         unresolvedSourceIds: [],
         peaksBySource: {},
@@ -316,6 +376,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         sourcePhase: {},
         history: resetHistory(edl),
         stretchPendingIds: [],
+        pendingOverlap: null,
       });
     },
 
@@ -435,6 +496,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
         t.segments.filter((s) => !before.has(s.id)).map((s) => ({ trackIndex: t.index, segmentId: s.id })),
       );
       useSelectionStore.setState({ selected: pasted });
+      // Sprint 22 US5: a SINGLE-item paste whose intent (the anchor) was snapped away parks the
+      // overlap for the inline chooser; group pastes keep today's whole-group snap (Q5, plan U1).
+      if (pasted.length === 1 && payload.items.length === 1) {
+        const intended = anchor + Math.max(0, Math.round(payload.items[0].relativePositionFrames));
+        const placed = findSegment(edl, pasted[0]);
+        if (placed && placed.positionFrames !== intended) {
+          get().commitPlacement(pasted[0].trackIndex, pasted[0].segmentId, intended);
+        }
+      }
     },
 
     splitAtPlayhead: () => {
@@ -527,6 +597,99 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (blockedDuringCapture([trackIndex])) return;
       const edl = setSegmentFadeInModel(get().edl, trackIndex, segmentId, fadeInFrames, fadeOutFrames);
       if (edl !== get().edl) commit(edl);
+    },
+
+    createCrossfade: (trackIndex, segmentId, frames, curve) => {
+      if (blockedDuringCapture([trackIndex])) return false;
+      const edl = createCrossfadeInModel(get().edl, trackIndex, segmentId, frames, curve);
+      if (edl === get().edl) return false; // refused (no predecessor / locked / no room)
+      commit(edl);
+      return true;
+    },
+
+    setCrossfadeDuration: (trackIndex, segmentId, frames) => {
+      if (blockedDuringCapture([trackIndex])) return false;
+      const edl = setCrossfadeDurationInModel(get().edl, trackIndex, segmentId, frames);
+      if (edl === get().edl) return false;
+      commit(edl);
+      return true;
+    },
+
+    setCrossfadeCurve: (trackIndex, segmentId, curve) => {
+      if (blockedDuringCapture([trackIndex])) return;
+      const edl = setCrossfadeCurveInModel(get().edl, trackIndex, segmentId, curve);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    removeCrossfade: (trackIndex, segmentId) => {
+      if (blockedDuringCapture([trackIndex])) return false;
+      const edl = removeCrossfadeInModel(get().edl, trackIndex, segmentId);
+      if (edl === get().edl) return false;
+      commit(edl);
+      return true;
+    },
+
+    setSegmentFadeCurve: (trackIndex, segmentId, which, curve) => {
+      if (blockedDuringCapture([trackIndex])) return;
+      const edl = setFadeCurveInModel(get().edl, [{ trackIndex, segmentId }], which, curve);
+      if (edl !== get().edl) commit(edl);
+    },
+
+    applyMergeCommit: (refs, asset, extent) => {
+      if (blockedDuringCapture([...refTracks(refs), extent.targetTrackIndex])) return;
+      const segmentId = newId();
+      const edl = applyMergeInModel(get().edl, refs, { id: asset.id, frames: asset.frames }, extent, segmentId);
+      if (edl === get().edl) return;
+      registerAssetSource(asset.id); // resolvers route the merged source to /editor/assets/{id}/media
+      const info: SourceInfo = {
+        name: asset.name ?? 'Merged',
+        format: 'pcm_wav',
+        sampleRateHz: asset.sampleRateHz,
+        channels: asset.channels,
+        durationMs: asset.durationMs,
+      };
+      commit(edl, { sourceInfo: { ...get().sourceInfo, [asset.id]: info } });
+      useSelectionStore.getState().prune(edl);
+      // Select the merged segment so the user can immediately act on it (rename, save, audition).
+      useSelectionStore.setState({ selected: [{ trackIndex: extent.targetTrackIndex, segmentId }] });
+    },
+
+    commitPlacement: (trackIndex, segmentId, desiredPositionFrames) => {
+      const edl = get().edl;
+      const track = edl.tracks.find((tr) => tr.index === trackIndex);
+      const seg = track?.segments.find((s) => s.id === segmentId);
+      if (!track || !seg || seg.locked === true) {
+        set({ pendingOverlap: null });
+        return;
+      }
+      const desired = Math.max(0, Math.round(desiredPositionFrames));
+      const len = segmentLength(seg);
+      const overlapsOther = track.segments.some(
+        (s) =>
+          s.id !== segmentId &&
+          desired < s.positionFrames + segmentLength(s) &&
+          s.positionFrames < desired + len,
+      );
+      set({
+        pendingOverlap: overlapsOther
+          ? { trackIndex, segmentId, targetPositionFrames: desired }
+          : null,
+      });
+    },
+
+    resolveOverlap: (choice) => {
+      const pending = get().pendingOverlap;
+      set({ pendingOverlap: null });
+      if (!pending || choice === 'cancel') return; // Keep — the legal snap already stands
+      if (blockedDuringCapture([pending.trackIndex])) return;
+      const edl =
+        choice === 'overwrite'
+          ? moveWithOverwriteInModel(get().edl, pending.trackIndex, pending.segmentId, pending.targetPositionFrames, newId)
+          : moveWithCrossfadeInModel(get().edl, pending.trackIndex, pending.segmentId, pending.targetPositionFrames, DEFAULT_CROSSFADE_CURVE);
+      if (edl !== get().edl) {
+        commit(edl);
+        useSelectionStore.getState().prune(edl);
+      }
     },
 
     setTrackFade: (trackIndex, fadeInFrames, fadeOutFrames) => {
@@ -683,17 +846,25 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     markSaved: (id, name) => set({ savedId: id, name, dirty: false }),
 
+    markVirtualSaved: (fileId, name) => set({ virtualFileId: fileId, name, dirty: false }),
+
     loadDocument: (document, options) => {
-      const edl = document as unknown as Edl;
+      // Engine parse upgrades an older stored envelope (v1–v6 → v7) and validates the invariants —
+      // a pre-Sprint-22 edit reopens with hard cuts / linear fades and becomes v7 on the next save
+      // (SC-008); a current document round-trips identically.
+      const edl = parseEdl(serializeEdl(document as unknown as Edl));
       useTransportStore.getState().reset();
       useSelectionStore.getState().reset();
       useClipboardStore.getState().reset();
       clearStretchCache(); // runtime compute cache — a loaded edit re-stretches on demand (Sprint 21)
       clearSampleCache();
+      clearAssetSources();
+      registerAssetSourcesFrom(edl); // Sprint 22 US2 — asset-backed segments resolve via /editor/assets
       set({
         edl,
         name: options.name,
         savedId: options.id,
+        virtualFileId: options.virtualFileId ?? null,
         dirty: false,
         unresolvedSourceIds: options.unresolvedSourceIds,
         peaksBySource: {},
@@ -702,6 +873,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         sourcePhase: {},
         history: resetHistory(edl),
         stretchPendingIds: [],
+        pendingOverlap: null,
       });
     },
   };

@@ -10,8 +10,8 @@
 
 import type { MediaFormat } from '@lib/apiClient';
 import { type DecodedAudio, decodeToChannels } from './waveform';
+import { sourceMediaUrl } from './assetSources';
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? '/api';
 
 const cache = new Map<string, DecodedAudio>();
 const pending = new Map<string, Promise<DecodedAudio | null>>();
@@ -38,7 +38,7 @@ export async function ensureSamples(
   if (inFlight) return inFlight;
   const task = (async () => {
     try {
-      const decoded = await decode(`${API_BASE}/files/${sourceFileId}/media`, format);
+      const decoded = await decode(sourceMediaUrl(sourceFileId), format);
       cache.set(sourceFileId, decoded);
       return decoded;
     } catch {

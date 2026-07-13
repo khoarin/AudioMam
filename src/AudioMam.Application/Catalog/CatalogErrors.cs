@@ -106,6 +106,24 @@ public sealed class FileLinkedException(Guid fileId)
     public Guid FileId { get; } = fileId;
 }
 
+/// <summary>Expected application failure (feature 032 US4, Q11): a virtual EDL file still
+/// references this source — the trash needs the user's explicit confirmation (409 → retry with
+/// confirm=true). Carries the referencing EDL names for the warning dialog.</summary>
+public sealed class FileReferencedByEdlException(Guid fileId, IReadOnlyList<(Guid Id, string Name)> referencedBy)
+    : Exception($"File '{fileId}' is referenced by {referencedBy.Count} virtual EDL file(s).")
+{
+    public Guid FileId { get; } = fileId;
+    public IReadOnlyList<(Guid Id, string Name)> ReferencedBy { get; } = referencedBy;
+}
+
+/// <summary>Expected application failure (feature 032 US4): the EDL surface was invoked on a file
+/// that is not a virtual EDL (kind=audio).</summary>
+public sealed class NotAnEdlFileException(Guid fileId)
+    : Exception($"File '{fileId}' is not a virtual EDL file.")
+{
+    public Guid FileId { get; } = fileId;
+}
+
 /// <summary>Expected application failure: the trashed file's original folder is deleted, so the
 /// restore is refused (017 FR-011).</summary>
 public sealed class RestoreFolderDeletedException(Guid fileId)

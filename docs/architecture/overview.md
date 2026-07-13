@@ -840,6 +840,59 @@ identity), `renderEditV6` (incl. the plain-edit pre-v6-graph regression), store-
 Principle-V time-stretch quality bar on the ≥8-track load target, and the dark/light visual review
 of the fade/gain/pan/stretch affordances.)*
 
+## Editor crossfade & merge, save file & virtual EDL (Sprint 22 / `032`)
+
+Sprint 22 gives the editor its **joining and committing** layer, front-end engine + a moderate,
+additive back-end delta:
+
+- **Envelope v7** (client-owned, opaque; stored verbatim in `editor.edits.document` AND
+  `catalog.file_edl.document`): four optional per-segment fields — `crossfadeCurve`,
+  `fadeInCurve`, `fadeOutCurve` (`linear | logarithmic | sinusoidal`) and
+  `sourceKind: 'file' | 'asset'`. **One invariant change**: two consecutive same-track segments may
+  overlap IFF the later carries `crossfadeCurve`; the crossfade's **duration IS the overlap** (no
+  stored length). A no-crossfade document validates byte-identically to v6.
+- **Crossfades compile to complementary curved fades** in the pure `buildSchedule`
+  (`ScheduleEntry.fadeInCurve/fadeOutCurve`); both the transport (`playbackEngine`) and the offline
+  renderer (`renderEdit`) apply non-linear ramps via `AudioParam.setValueCurveAtTime` with the
+  cached tables in `engine/curves.ts` (sinusoidal = equal-power cos/sin) — **no new DSP**, the
+  linear path is untouched.
+- **Merge (US2)** bounces the member-filtered span offline (`renderRange` with a segment filter) and
+  uploads it as an **edit asset** — owner-scoped, editor-internal, NEVER a catalog file:
+  `editor.edit_assets` (migration **V12**) + the `IMediaStore` blob keyed by the asset id;
+  `POST /api/editor/assets` / `GET /api/editor/assets/{id}/media`. The merged segment references it
+  via `sourceKind: 'asset'`; the runtime `engine/assetSources.ts` registry routes every
+  media/decode path (`sourceMediaUrl`). One `applyMerge` commit = one undo step; a failed
+  render/upload never commits. *Assets are owner-scoped — another user opening a shared virtual EDL
+  sees asset-backed segments as missing sources. GC of unreferenced assets is deferred (an orphan
+  sweep mirroring `SweepOrphansAsync` can land later).*
+- **Save-into-catalog (US3)** — the mirror image of Export (029): the client renders the scope
+  (whole edit / `renderRange` all-tracks mixdown of the transport range / `renderSegment` solo) and
+  `POST /api/folders/{id}/files/from-edit` follows the import discipline (stage → optional
+  `BroadcastWav` transcode for `bwf`, PCM stored as-is → read → `CreateImported` + `Created`
+  history), write-permission checked BEFORE staging.
+- **Virtual EDL files (US4)**: `catalog.files.kind` (`audio | edl`, migration **V13**) +
+  `catalog.file_edl` (verbatim document, 32 KB `EdlDocument` VO mirrored in the Catalog context) +
+  `catalog.file_edl_references` (CLIENT-SUPPLIED source list — the server never parses the
+  envelope). `POST /folders/{id}/files/edl`, `GET/PUT /files/{id}/edl` (in-place re-save appends
+  `edlUpdated` history); the editor binds via `editorStore.virtualFileId` (Save = PUT in place,
+  Save-as-new = POST). Trashing a referenced source **warns** (409 `catalog.file.referenced_by_edl`
+  + `referencedBy`) and proceeds only with `?confirm=true`; folder deletes check external subtree
+  references the same way. Search/browse carry `kind`; EDL files badge as virtual and open into the
+  editor.
+- **Overwrite-on-overlap (US5)**: gestures stay snap-legal; a single-segment move/paste whose
+  INTENT overlapped parks `editorStore.pendingOverlap` and the inline `OverlapChooser` converts it —
+  `moveWithCrossfade` (simple pair only) or `moveWithOverwrite` (via `clearRegion`, the punch
+  primitive's extracted core) — each one undo step. Multi-segment group gestures keep the
+  whole-group snap and never surface the chooser.
+
+Tested per Principle VIII (red first): `edlModelV7`/`curves`/`playbackScheduleV7`/`renderEditV7`/
+`renderRange`/`mergeModel`/`edlModelOverwrite` (pure), `crossfadeFlow`/`mergeFlow`/`saveToCatalog`/
+`virtualEdl`/`overlapChooser` (flows), `envelopeV7RoundTrip`; back-end domain/application/contract
+suites for edit assets, save-rendered-edit, virtual EDL + the trash warn-then-confirm.
+*(Remaining manual gates: the Principle-V glitch-free-join check on the ≥8-track load target and
+the ≤10 s merge/save budget; the dark/light visual review of crossfade shapes, curved fades, and
+the virtual-file badge — quickstart §Performance gate / §Cross-cutting.)*
+
 ## Deferred (by design)
 
 Move-triggered automatic status migration (Sprint 12 — clarified **out** of scope again; status

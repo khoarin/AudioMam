@@ -117,7 +117,7 @@ public class FolderHandlersTests
         var id = Guid.NewGuid();
         _folders.GetAsync(new FolderId(id), Arg.Any<CancellationToken>())
             .Returns(Folder.CreateRoot(FolderName.Create("X"), UserId.New(), false));
-        var sut = new DeleteFolderHandler(_folders, _links, _access, _uow, TimeProvider.System);
+        var sut = new DeleteFolderHandler(_folders, _links, _access, Substitute.For<AudioMam.Domain.Catalog.Ports.IFileEdlRepository>(), _uow, TimeProvider.System);
 
         await sut.ExecuteAsync(new DeleteFolderCommand(id, Guid.NewGuid()), CancellationToken.None);
 
@@ -133,7 +133,7 @@ public class FolderHandlersTests
         _folders.GetAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
         _access.GetEffectiveRightsAsync(Arg.Any<UserId>(), folder, Arg.Any<CancellationToken>())
             .Returns(new HashSet<AccessRight> { AccessRight.Browse, AccessRight.Read });
-        var sut = new DeleteFolderHandler(_folders, _links, _access, _uow, TimeProvider.System);
+        var sut = new DeleteFolderHandler(_folders, _links, _access, Substitute.For<AudioMam.Domain.Catalog.Ports.IFileEdlRepository>(), _uow, TimeProvider.System);
 
         var act = () => sut.ExecuteAsync(
             new DeleteFolderCommand(folder.Id.Value, Guid.NewGuid()), CancellationToken.None);

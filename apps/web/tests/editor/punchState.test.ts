@@ -10,7 +10,7 @@ import type { Edl, Segment } from '@features/editor/engine/edlModel';
  */
 
 const edlWith = (segs: Array<Partial<Segment> & { id: string; pos: number; len: number }>): Edl => ({
-  version: 6, // current envelope (v6, Sprint 21)
+  version: 7, // current envelope (v7, Sprint 22)
   timeline: { sampleRate: 1000 },
   tracks: [
     {

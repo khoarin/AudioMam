@@ -36,6 +36,7 @@ public sealed class FolderContentReader(CatalogSession session) : IFolderContent
         public int? BitRateKbps { get; set; }
         public long? SizeBytes { get; set; }
         public string? SourceFileName { get; set; }
+        public string Kind { get; set; } = "audio";
     }
 
     public async Task<IReadOnlyList<FileDto>> ListFilesAsync(Guid folderId, CancellationToken ct)
@@ -47,7 +48,7 @@ public sealed class FolderContentReader(CatalogSession session) : IFolderContent
             "f.folder_id AS FolderId, f.name AS Name, f.title AS Title, f.owner_id AS OwnerId, " +
             "f.group_id AS GroupId, f.category_id AS CategoryId, f.status_id AS StatusId, " +
             "f.description AS Description, f.author AS Author, f.editor AS Editor, f.source AS Source, " +
-            "f.language_id AS LanguageId, f.air_at AS AirAt, " +
+            "f.language_id AS LanguageId, f.air_at AS AirAt, f.kind AS Kind, " +
             "(SELECT COALESCE(array_agg(k.keyword ORDER BY k.keyword), '{}') " +
             " FROM catalog.file_keywords k WHERE k.file_id = f.id) AS Keywords, " +
             "m.format AS Format, m.duration_ms AS DurationMs, m.sample_rate_hz AS SampleRateHz, " +
@@ -77,6 +78,7 @@ public sealed class FolderContentReader(CatalogSession session) : IFolderContent
             r.LinkId,
             r.Description, r.Author, r.Editor, r.Source, r.LanguageId,
             r.AirAt is { } air ? new DateTimeOffset(DateTime.SpecifyKind(air, DateTimeKind.Utc)) : null,
-            r.Keywords ?? [])).ToList();
+            r.Keywords ?? [],
+            Kind: r.Kind)).ToList();
     }
 }

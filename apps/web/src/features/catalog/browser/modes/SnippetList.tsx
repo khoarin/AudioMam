@@ -6,7 +6,7 @@ import { FileActionsMenu } from '../FileActionsMenu';
 import { LinkBadge } from '../../LinkBadge';
 import { PreviewButton } from '../PreviewButton';
 import { handleRowSelection, useFileSelectionStore } from '../selectionStore';
-import { EmptyFileBadge, EmptyFolderMessage } from './shared';
+import { EmptyFileBadge, VirtualEdlBadge, EmptyFolderMessage } from './shared';
 
 export interface SnippetListProps {
   /** File entries exactly as received — server-sorted (Vietnamese-aware); never re-sorted here. */
@@ -44,6 +44,8 @@ export function SnippetList({ files }: SnippetListProps) {
             <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
               {`${formatDurationMs(file.media.durationMs)} · ${t(mediaFormatKey(file.media.format))}`}
             </span>
+          ) : file.kind === 'edl' ? (
+            <VirtualEdlBadge />
           ) : (
             <EmptyFileBadge />
           )}

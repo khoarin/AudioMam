@@ -1,4 +1,5 @@
 import { type Edl, segmentDbToGain } from './edlModel';
+import { scaledFadeTable } from './curves';
 import { type ScheduleEntry, buildSchedule, trackOutputGains } from './playbackSchedule';
 import { getStretched } from './timeStretch';
 import { type DecodedAudio, decodeToChannels } from './waveform';
@@ -286,14 +287,24 @@ export function createPlaybackEngine(deps: EngineDeps = {}): PlaybackEngine {
     const level = segmentDbToGain(entry.gainDb);
     const gain = ctx.createGain();
     if (entry.fadeInSeconds > 0) {
-      gain.gain.setValueAtTime(0, startAt);
-      gain.gain.linearRampToValueAtTime(level, startAt + entry.fadeInSeconds);
+      if (entry.fadeInCurve === 'linear') {
+        gain.gain.setValueAtTime(0, startAt);
+        gain.gain.linearRampToValueAtTime(level, startAt + entry.fadeInSeconds);
+      } else {
+        // Curved ramp (v7, Sprint 22): one precomputed-table automation event (research §2).
+        gain.gain.setValueCurveAtTime(scaledFadeTable(entry.fadeInCurve, 'in', level), startAt, entry.fadeInSeconds);
+      }
     } else {
       gain.gain.value = level;
     }
     if (entry.fadeOutSeconds > 0) {
-      gain.gain.setValueAtTime(level, startAt + durationSeconds - entry.fadeOutSeconds);
-      gain.gain.linearRampToValueAtTime(0, startAt + durationSeconds);
+      const fadeOutAt = startAt + durationSeconds - entry.fadeOutSeconds;
+      if (entry.fadeOutCurve === 'linear') {
+        gain.gain.setValueAtTime(level, fadeOutAt);
+        gain.gain.linearRampToValueAtTime(0, startAt + durationSeconds);
+      } else {
+        gain.gain.setValueCurveAtTime(scaledFadeTable(entry.fadeOutCurve, 'out', level), fadeOutAt, entry.fadeOutSeconds);
+      }
     }
     node.connect(gain);
     let head: AudioNode = gain;

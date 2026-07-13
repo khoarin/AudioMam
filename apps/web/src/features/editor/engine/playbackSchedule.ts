@@ -8,7 +8,7 @@
  * in/out stay in SOURCE frames so the engine can convert them via each decoded buffer's own rate.
  */
 
-import { type Edl, dbToGain, segmentLength, sourceFrameAtOffset } from './edlModel';
+import { type Edl, type FadeCurve, dbToGain, segmentLength, sourceFrameAtOffset } from './edlModel';
 
 export interface ScheduleEntry {
   readonly sourceFileId: string;
@@ -35,6 +35,14 @@ export interface ScheduleEntry {
   readonly fadeOutSeconds: number;
   /** Time-stretch ratio (v6) — 1 = none; the engine plays the pre-stretched buffer when ≠ 1. */
   readonly stretch: number;
+  /**
+   * Ramp shape of the fade-in (v7, Sprint 22): a crossfaded pair compiles into complementary curved
+   * fades here (research §2), so the engines need only curve-aware gain automation. 'linear' keeps
+   * the shipped `linearRampToValueAtTime` path (zero-regression).
+   */
+  readonly fadeInCurve: FadeCurve;
+  /** Ramp shape of the fade-out (v7). */
+  readonly fadeOutCurve: FadeCurve;
 }
 
 export interface Schedule {
@@ -67,11 +75,30 @@ export function buildSchedule(edl: Edl, startFrames = 0, rate: 1 | 2 = 1): Sched
   const entries: ScheduleEntry[] = [];
 
   for (const track of edl.tracks) {
-    for (const seg of track.segments) {
+    // Position order so each segment sees its neighbours — a crossfaded pair compiles into
+    // COMPLEMENTARY curved fades over the overlap (v7, Sprint 22): the outgoing side fades out and
+    // the incoming side fades in, both for the overlap's duration; overlap plays natively here.
+    const sorted = [...track.segments].sort((a, b) => a.positionFrames - b.positionFrames);
+    for (let i = 0; i < sorted.length; i += 1) {
+      const seg = sorted[i];
       const len = segmentLength(seg); // TIMELINE length (stretch-aware, v6)
       const segStart = seg.positionFrames;
       const segEnd = segStart + len;
       if (segEnd <= start) continue; // fully before the playhead — skip
+
+      const prev = i > 0 ? sorted[i - 1] : undefined;
+      const next = i + 1 < sorted.length ? sorted[i + 1] : undefined;
+      const headOverlap =
+        prev && seg.crossfadeCurve !== undefined
+          ? Math.max(0, prev.positionFrames + segmentLength(prev) - segStart)
+          : 0;
+      const tailOverlap =
+        next && next.crossfadeCurve !== undefined ? Math.max(0, segEnd - next.positionFrames) : 0;
+      // Effective fades: a crossfade region replaces the segment's own fade at that join (FR-002).
+      const effFadeIn = headOverlap > 0 ? headOverlap : (seg.fadeInFrames ?? 0);
+      const effFadeInCurve: FadeCurve = headOverlap > 0 ? seg.crossfadeCurve! : (seg.fadeInCurve ?? 'linear');
+      const effFadeOut = tailOverlap > 0 ? tailOverlap : (seg.fadeOutFrames ?? 0);
+      const effFadeOutCurve: FadeCurve = tailOverlap > 0 ? next!.crossfadeCurve! : (seg.fadeOutCurve ?? 'linear');
 
       // Timeline frames trimmed off the front when the playhead sits inside the segment; the source
       // offset maps through the stretch ratio (identity when unstretched).
@@ -79,8 +106,8 @@ export function buildSchedule(edl: Edl, startFrames = 0, rate: 1 | 2 = 1): Sched
       const whenFrames = Math.max(0, segStart - start);
       const remaining = len - trim;
       // Mid-fade start: only the REMAINING ramp plays; the fade-out clamps to the playable span (v6).
-      const fadeInFrames = Math.min(remaining, Math.max(0, (seg.fadeInFrames ?? 0) - trim));
-      const fadeOutFrames = Math.min(remaining, Math.max(0, seg.fadeOutFrames ?? 0));
+      const fadeInFrames = Math.min(remaining, Math.max(0, effFadeIn - trim));
+      const fadeOutFrames = Math.min(remaining, Math.max(0, effFadeOut));
       entries.push({
         sourceFileId: seg.sourceFileId,
         trackIndex: track.index,
@@ -93,6 +120,8 @@ export function buildSchedule(edl: Edl, startFrames = 0, rate: 1 | 2 = 1): Sched
         fadeInSeconds: fadeInFrames / sampleRate / rate,
         fadeOutSeconds: fadeOutFrames / sampleRate / rate,
         stretch: seg.stretch ?? 1,
+        fadeInCurve: effFadeInCurve,
+        fadeOutCurve: effFadeOutCurve,
       });
     }
   }

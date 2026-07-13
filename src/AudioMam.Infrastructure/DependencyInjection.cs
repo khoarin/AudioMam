@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<ITrashReader, TrashReader>();
         services.AddScoped<IFileMediaRepository, FileMediaRepository>();
         services.AddScoped<IFileLinkRepository, FileLinkRepository>();
+        services.AddScoped<IFileEdlRepository, FileEdlRepository>(); // Sprint 22 (feature 032, US4)
         services.AddScoped<FileHistoryRepository>();
         services.AddScoped<IFileHistoryRepository>(sp => sp.GetRequiredService<FileHistoryRepository>());
         services.AddScoped<IFileHistoryReader>(sp => sp.GetRequiredService<FileHistoryRepository>());
@@ -67,6 +68,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IEditRepository, EditRepository>();
         services.AddScoped<IEditHistoryRepository, EditHistoryRepository>();
+        services.AddScoped<IEditAssetRepository, EditAssetRepository>(); // Sprint 22 (feature 032, US2)
         return services;
     }
 }

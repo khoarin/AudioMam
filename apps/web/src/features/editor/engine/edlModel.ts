@@ -9,7 +9,7 @@
  * layer on top without change.
  */
 
-export const EDL_VERSION = 6 as const;
+export const EDL_VERSION = 7 as const;
 export const DEFAULT_SAMPLE_RATE = 48_000;
 export const DEFAULT_TRACK_ID = 'track-0';
 
@@ -51,6 +51,29 @@ export const SEGMENT_NAME_MAX = 120;
 
 export const isSegmentColor = (v: unknown): v is SegmentColor =>
   typeof v === 'string' && (SEGMENT_COLORS as readonly string[]).includes(v);
+
+/**
+ * Fade / crossfade curve shapes (envelope v7, Sprint 22, FR-001/FR-003): `linear` is the shipped v6
+ * ramp; `logarithmic` is a normalized exponential amplitude ramp; `sinusoidal` is the equal-power
+ * cos/sin pair (a crossfade's two sides sum to constant power — no mid-fade dip). Sample tables live
+ * in `engine/curves.ts`; the engines apply non-linear shapes via `AudioParam.setValueCurveAtTime`.
+ */
+export const FADE_CURVES = ['linear', 'logarithmic', 'sinusoidal'] as const;
+export type FadeCurve = (typeof FADE_CURVES)[number];
+export const DEFAULT_FADE_CURVE: FadeCurve = 'linear';
+/** The default curve for a NEW crossfade (research §9): equal-power, the click/dip-free broadcast default. */
+export const DEFAULT_CROSSFADE_CURVE: FadeCurve = 'sinusoidal';
+
+export const isFadeCurve = (v: unknown): v is FadeCurve =>
+  typeof v === 'string' && (FADE_CURVES as readonly string[]).includes(v);
+
+/**
+ * What a segment's `sourceFileId` denotes (envelope v7, Sprint 22 US2): a catalog **file** (default,
+ * v1–v6 behavior) or an owner-scoped edit **asset** (a merge bounce, streamed from
+ * `/api/editor/assets/{id}/media` — never a browsable catalog file).
+ */
+export const SOURCE_KINDS = ['file', 'asset'] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** Clamp a decibel level to the valid per-track range (FR-015/FR-016). */
 export function clampDb(db: number): number {
@@ -144,6 +167,19 @@ export interface Segment {
    * source window unchanged. 0.5…2; absent ⇒ 1 (no stretch). GEOMETRIC — the only v6 field that is.
    */
   readonly stretch?: number;
+  /**
+   * Crossfade with the PREVIOUS segment on the track (envelope v7, Sprint 22 US1): presence marks the
+   * crossfade; its DURATION is the geometric overlap between the two segments (one degree of freedom
+   * — no stored length, contract edl-envelope-v7). Zero overlap ⇒ inert (canonicalized away on
+   * serialize). Absent ⇒ hard cut (v6 behavior).
+   */
+  readonly crossfadeCurve?: FadeCurve;
+  /** Curve shape of the v6 `fadeInFrames` ramp (envelope v7, US1/FR-003). Absent ⇒ linear. */
+  readonly fadeInCurve?: FadeCurve;
+  /** Curve shape of the v6 `fadeOutFrames` ramp (envelope v7, US1/FR-003). Absent ⇒ linear. */
+  readonly fadeOutCurve?: FadeCurve;
+  /** What `sourceFileId` denotes (envelope v7, US2): a catalog file (absent/'file') or an edit asset. */
+  readonly sourceKind?: SourceKind;
 }
 
 export interface Track {
@@ -871,15 +907,46 @@ export function replaceRegionWithRecording(
 ): Edl {
   const rIn = Math.round(region.inFrames);
   const rEnd = Math.round(region.endFrames);
-  if (!Number.isInteger(rIn) || rIn < 0 || rEnd <= rIn)
-    throw new InvalidEdlError('Punch region must be a non-degenerate [in, end) frame span.');
   if (!Number.isInteger(take.lengthFrames) || take.lengthFrames <= 0)
     throw new InvalidEdlError('Punch take must have a positive integer frame length.');
   if (take.lengthFrames > rEnd - rIn)
     throw new InvalidEdlError('Punch take is longer than the replaced region span.');
+  const cleared = clearRegion(edl, trackIndex, rIn, rEnd, newId);
+  const track = trackAt(cleared, trackIndex);
+  return withTrack(cleared, trackIndex, [
+    ...track.segments,
+    {
+      id: take.id,
+      sourceFileId: take.sourceFileId,
+      sourceInFrames: 0,
+      sourceOutFrames: take.lengthFrames,
+      positionFrames: rIn,
+    },
+  ]);
+}
+
+/**
+ * Empty the half-open region [start, end) on a track (Sprint 22 US5, FR-004 — the punch
+ * primitive's extracted core): segments straddling a bound are split/trimmed there (markers
+ * partition like `splitSegment`: the head keeps its id, a both-sided remainder tail gets a fresh id
+ * from `newId`); segments fully inside are dropped. Audio outside the region keeps its original
+ * source + offsets. Throws `LockedRegionError` when a locked segment overlaps the region and
+ * `InvalidEdlError` on a missing track or degenerate span. Pure — one value in, one out.
+ */
+export function clearRegion(
+  edl: Edl,
+  trackIndex: number,
+  startFrames: number,
+  endFrames: number,
+  newId: () => string,
+): Edl {
+  const rIn = Math.round(startFrames);
+  const rEnd = Math.round(endFrames);
+  if (!Number.isInteger(rIn) || rIn < 0 || rEnd <= rIn)
+    throw new InvalidEdlError('Region must be a non-degenerate [start, end) frame span.');
   const track = trackAt(edl, trackIndex); // throws InvalidEdlError when the track no longer exists
   if (regionHasLockedSegment(edl, trackIndex, { inFrames: rIn, endFrames: rEnd }))
-    throw new LockedRegionError('A locked segment overlaps the punch region.');
+    throw new LockedRegionError('A locked segment overlaps the region.');
 
   const segments: Segment[] = [];
   for (const seg of track.segments) {
@@ -916,16 +983,94 @@ export function replaceRegionWithRecording(
         ...(markers.length > 0 ? { markers } : { markers: undefined }),
       });
     }
-    // The covered span (and any segment fully inside) is dropped — replaced by the take.
+    // The covered span (and any segment fully inside) is dropped.
   }
-  segments.push({
-    id: take.id,
-    sourceFileId: take.sourceFileId,
-    sourceInFrames: 0,
-    sourceOutFrames: take.lengthFrames,
-    positionFrames: rIn,
-  });
   return withTrack(edl, trackIndex, segments);
+}
+
+/**
+ * Relocate a segment to EXACTLY `positionFrames`, OVERWRITING whatever it covers (Sprint 22 US5,
+ * FR-004 — the chooser's destructive-to-arrangement conversion): the covered region of other
+ * segments is cleared (edge trim / interior split / full drop), the mover lands on the intent.
+ * Refused (returns `edl` unchanged) when the mover is missing/locked or the covered region holds a
+ * locked segment (FR-005). Non-destructive to source bytes; one undo step at the store.
+ */
+export function moveWithOverwrite(
+  edl: Edl,
+  trackIndex: number,
+  segmentId: string,
+  positionFrames: number,
+  newId: () => string,
+): Edl {
+  const track = trackAt(edl, trackIndex);
+  const seg = track.segments.find((s) => s.id === segmentId);
+  if (!seg || seg.locked === true) return edl;
+  const pos = Math.max(0, Math.round(positionFrames));
+  const without = withTrack(edl, trackIndex, track.segments.filter((s) => s.id !== segmentId));
+  let cleared: Edl;
+  try {
+    cleared = clearRegion(without, trackIndex, pos, pos + segmentLength(seg), newId);
+  } catch (error) {
+    if (error instanceof LockedRegionError) return edl; // refused with feedback at the surface
+    throw error;
+  }
+  const target = trackAt(cleared, trackIndex);
+  return withTrack(cleared, trackIndex, [...target.segments, { ...seg, positionFrames: pos }]);
+}
+
+/**
+ * Relocate a segment to `positionFrames` and JOIN the single overlapped neighbour with a crossfade
+ * (Sprint 22 US5 → US1): the LATER segment of the resulting pair carries the curve (contract
+ * edl-envelope-v7), and the fades at the join clear (exclusivity). Only a simple head/tail overlap
+ * of exactly ONE unlocked neighbour qualifies — interior, containing, or multi-segment intents are
+ * refused (returns `edl` unchanged), as is any result violating the overlap invariant.
+ */
+export function moveWithCrossfade(
+  edl: Edl,
+  trackIndex: number,
+  segmentId: string,
+  positionFrames: number,
+  curve: FadeCurve,
+): Edl {
+  const track = trackAt(edl, trackIndex);
+  const seg = track.segments.find((s) => s.id === segmentId);
+  if (!seg || seg.locked === true) return edl;
+  const pos = Math.max(0, Math.round(positionFrames));
+  const len = segmentLength(seg);
+  const others = track.segments.filter((s) => s.id !== segmentId);
+  const overlapped = others.filter((o) => overlaps(pos, len, o.positionFrames, segmentLength(o)));
+  if (overlapped.length !== 1) return edl; // multi-segment or clear — not a simple pair
+  const other = overlapped[0];
+  if (other.locked === true) return edl;
+  const oStart = other.positionFrames;
+  const oEnd = oStart + segmentLength(other);
+  const moverOnTail = pos > oStart && pos < oEnd && pos + len > oEnd; // mover is the LATER segment
+  const moverOnHead = pos < oStart && pos + len > oStart && pos + len < oEnd; // other is the LATER
+  if (!moverOnTail && !moverOnHead) return edl; // interior / containing — refuse
+
+  const next = withTrack(
+    edl,
+    trackIndex,
+    track.segments.map((s) => {
+      if (s.id === segmentId) {
+        return moverOnTail
+          ? { ...s, positionFrames: pos, crossfadeCurve: curve, fadeInFrames: undefined }
+          : { ...s, positionFrames: pos, fadeOutFrames: undefined };
+      }
+      if (s.id === other.id) {
+        return moverOnTail
+          ? { ...s, fadeOutFrames: undefined }
+          : { ...s, crossfadeCurve: curve, fadeInFrames: undefined };
+      }
+      return s;
+    }),
+  );
+  try {
+    validateEdl(next); // shorter-segment / chain-rule violations refuse rather than corrupt
+  } catch {
+    return edl;
+  }
+  return next;
 }
 
 /** Keep only in-window markers, integer-framed, sorted — the canonical form stored on a segment. */
@@ -1089,6 +1234,169 @@ export function setTrackFade(
 }
 
 /**
+ * Set the curve shape of a batch of segments' plain fade-in or fade-out (Sprint 22 US1, FR-003).
+ * `linear` is the default and stores as ABSENT (an unfaded/linear segment round-trips without the
+ * key). Locked members are skipped. Returns the original `edl` when nothing changed.
+ */
+export function setFadeCurve(
+  edl: Edl,
+  refs: readonly SegmentRef[],
+  which: 'in' | 'out',
+  curve: FadeCurve,
+): Edl {
+  const value = curve === DEFAULT_FADE_CURVE ? undefined : curve;
+  return mapRefs(edl, refs, true, (s) =>
+    which === 'in' ? { ...s, fadeInCurve: value } : { ...s, fadeOutCurve: value },
+  );
+}
+
+/** The incoming segment + its predecessor on a track (by position order), or null. */
+function crossfadePairOf(
+  track: Track,
+  segmentId: string,
+): { prev: Segment; seg: Segment; follower: Segment | undefined } | null {
+  const sorted = [...track.segments].sort((a, b) => a.positionFrames - b.positionFrames);
+  const i = sorted.findIndex((s) => s.id === segmentId);
+  if (i <= 0) return null;
+  return { prev: sorted[i - 1], seg: sorted[i], follower: sorted[i + 1] };
+}
+
+/** The largest legal crossfade duration for a pair (shorter segment, minus prev's own head region). */
+function maxCrossfadeFrames(track: Track, prev: Segment, seg: Segment): number {
+  const prevHead = prev.crossfadeCurve !== undefined ? crossfadeOverlapFrames(track, prev.id) : 0;
+  return Math.min(segmentLength(seg), segmentLength(prev) - prevHead);
+}
+
+/**
+ * Would placing `seg` at `positionFrames` (with `headOverlap` frames of its own head crossfade
+ * remaining) keep the invariant against its FOLLOWER? A curve-less follower forbids any overlap; a
+ * crossfaded follower allows it within the shorter-segment and chain rules.
+ */
+function fitsBeforeFollower(
+  seg: Segment,
+  positionFrames: number,
+  follower: Segment | undefined,
+  headOverlap: number,
+): boolean {
+  if (!follower) return true;
+  const overlapOut = positionFrames + segmentLength(seg) - follower.positionFrames;
+  if (overlapOut <= 0) return true;
+  if (follower.crossfadeCurve === undefined) return false; // would create a curve-less overlap
+  return (
+    headOverlap + overlapOut <= segmentLength(seg) &&
+    overlapOut <= Math.min(segmentLength(seg), segmentLength(follower))
+  );
+}
+
+/**
+ * Create a crossfade between a segment and its PREDECESSOR (Sprint 22 US1, FR-001/FR-002).
+ * Already overlapping ⇒ set the curve (duration = the existing overlap). Merely abutting (or gapped)
+ * ⇒ AUTO-CREATE the overlap by pulling the incoming segment earlier by `frames` (clarification Q4),
+ * clamped to the shorter segment and to the room left by the predecessor's own head crossfade; no
+ * room ⇒ refused (returns `edl` unchanged). Clears the fades at the join (the crossfade IS the fade
+ * there). Locked on either side ⇒ refused. One value in, one out (a single undo step at the store).
+ */
+export function createCrossfade(
+  edl: Edl,
+  trackIndex: number,
+  segmentId: string,
+  frames: number,
+  curve: FadeCurve,
+): Edl {
+  const track = trackAt(edl, trackIndex);
+  const pair = crossfadePairOf(track, segmentId);
+  if (!pair) return edl;
+  const { prev, seg } = pair;
+  if (prev.locked === true || seg.locked === true) return edl;
+
+  const existingOverlap = prev.positionFrames + segmentLength(prev) - seg.positionFrames;
+  let position = seg.positionFrames;
+  if (existingOverlap <= 0) {
+    const want = Math.round(frames);
+    if (want <= 0) return edl;
+    const duration = Math.min(want, maxCrossfadeFrames(track, prev, seg));
+    if (duration <= 0) return edl;
+    position = prev.positionFrames + segmentLength(prev) - duration;
+  }
+  return withTrack(
+    edl,
+    trackIndex,
+    track.segments.map((s) => {
+      if (s.id === seg.id) {
+        // The crossfade replaces the incoming fade-in at the join (exclusivity, FR-002).
+        return { ...s, positionFrames: position, crossfadeCurve: curve, fadeInFrames: undefined };
+      }
+      if (s.id === prev.id) return { ...s, fadeOutFrames: undefined };
+      return s;
+    }),
+  );
+}
+
+/**
+ * Resize an existing crossfade by MOVING the incoming segment (duration = geometry; Sprint 22 US1).
+ * Clamps like {@link createCrossfade}; `frames` ≤ 0 delegates to {@link removeCrossfade}; refused
+ * (unchanged) when there is no crossfade, a side is locked, or the move would collide with the
+ * following segment.
+ */
+export function setCrossfadeDuration(edl: Edl, trackIndex: number, segmentId: string, frames: number): Edl {
+  const track = trackAt(edl, trackIndex);
+  const pair = crossfadePairOf(track, segmentId);
+  if (!pair) return edl;
+  const { prev, seg, follower } = pair;
+  if (prev.locked === true || seg.locked === true) return edl;
+  const existingOverlap = prev.positionFrames + segmentLength(prev) - seg.positionFrames;
+  if (seg.crossfadeCurve === undefined && existingOverlap <= 0) return edl; // nothing to size
+  const want = Math.round(frames);
+  if (want <= 0) return removeCrossfade(edl, trackIndex, segmentId);
+  const duration = Math.min(want, maxCrossfadeFrames(track, prev, seg));
+  if (duration <= 0) return edl;
+  const position = prev.positionFrames + segmentLength(prev) - duration;
+  if (position === seg.positionFrames) return edl; // unchanged
+  if (position > seg.positionFrames && !fitsBeforeFollower(seg, position, follower, duration)) return edl;
+  return withTrack(
+    edl,
+    trackIndex,
+    track.segments.map((s) => (s.id === seg.id ? { ...s, positionFrames: position } : s)),
+  );
+}
+
+/** Swap the curve of an existing crossfade (no geometry change). No crossfade / locked ⇒ no-op. */
+export function setCrossfadeCurve(edl: Edl, trackIndex: number, segmentId: string, curve: FadeCurve): Edl {
+  const track = trackAt(edl, trackIndex);
+  const seg = track.segments.find((s) => s.id === segmentId);
+  if (!seg || seg.locked === true || seg.crossfadeCurve === undefined) return edl;
+  if (seg.crossfadeCurve === curve) return edl;
+  return withTrack(
+    edl,
+    trackIndex,
+    track.segments.map((s) => (s.id === segmentId ? { ...s, crossfadeCurve: curve } : s)),
+  );
+}
+
+/**
+ * Remove a crossfade: clear the curve and push the incoming segment right to ABUT its predecessor.
+ * Refused (unchanged) when pushing right would collide with the following segment (the user makes
+ * room first — consistent with the stretch rule), or a side is locked.
+ */
+export function removeCrossfade(edl: Edl, trackIndex: number, segmentId: string): Edl {
+  const track = trackAt(edl, trackIndex);
+  const pair = crossfadePairOf(track, segmentId);
+  if (!pair) return edl;
+  const { prev, seg, follower } = pair;
+  if (prev.locked === true || seg.locked === true) return edl;
+  if (seg.crossfadeCurve === undefined) return edl;
+  const position = prev.positionFrames + segmentLength(prev);
+  if (position !== seg.positionFrames && !fitsBeforeFollower(seg, position, follower, 0)) return edl;
+  return withTrack(
+    edl,
+    trackIndex,
+    track.segments.map((s) =>
+      s.id === segmentId ? { ...s, positionFrames: position, crossfadeCurve: undefined } : s,
+    ),
+  );
+}
+
+/**
  * Time-stretch a segment to a new ratio (Sprint 21, US5; FR-011/FR-012): the timeline length becomes
  * `round(sourceWindow × ratio)` with pitch preserved by playback and the source window unchanged.
  * The ratio clamps to 0.5…2; a stretch whose new length would OVERLAP another segment on the track
@@ -1149,6 +1457,101 @@ export function applyGainToRange(
   const appeared = trackAt(afterBoth, trackIndex).segments.find((s) => !idsAfterEnd.has(s.id));
   const middleId = appeared?.id ?? segmentId;
   return setSegmentGain(afterBoth, [{ trackIndex, segmentId: middleId }], db);
+}
+
+export interface MergeExtent {
+  /** Earliest member position (project frames) — where the merged segment lands. */
+  readonly spanStart: number;
+  /** Latest member end (project frames, exclusive) — the render span's end. */
+  readonly spanEnd: number;
+  /** The TOPMOST involved track (lowest index) — where the merged segment lands (Q10). */
+  readonly targetTrackIndex: number;
+}
+
+/**
+ * Compute a merge's extent (Sprint 22 US2, FR-006/FR-007): the span [min position, max end] over
+ * the members and the TOPMOST involved track. Returns null (refused) when there are fewer than two
+ * members, any member is missing/locked, or an UNSELECTED segment on the target track overlaps the
+ * span — except a pure boundary-crossfade overlap (an unselected neighbour joined to the selection
+ * by a crossfade region survives the merge on the merged edge — spec edge case).
+ */
+export function mergeExtent(edl: Edl, refs: readonly SegmentRef[]): MergeExtent | null {
+  if (refs.length < 2) return null;
+  const members: Array<{ seg: Segment; trackIndex: number }> = [];
+  for (const r of refs) {
+    const seg = findSegment(edl, r);
+    if (!seg || seg.locked === true) return null;
+    members.push({ seg, trackIndex: r.trackIndex });
+  }
+  const spanStart = Math.min(...members.map((m) => m.seg.positionFrames));
+  const spanEnd = Math.max(...members.map((m) => m.seg.positionFrames + segmentLength(m.seg)));
+  const targetTrackIndex = Math.min(...members.map((m) => m.trackIndex));
+  const memberIds = new Set(refs.filter((r) => r.trackIndex === targetTrackIndex).map((r) => r.segmentId));
+  const target = edl.tracks.find((t) => t.index === targetTrackIndex);
+  if (!target) return null;
+
+  const targetMembers = members.filter((m) => m.trackIndex === targetTrackIndex);
+  const earliest = targetMembers.reduce<Segment | undefined>(
+    (best, m) => (best === undefined || m.seg.positionFrames < best.positionFrames ? m.seg : best),
+    undefined,
+  );
+  for (const s of target.segments) {
+    if (memberIds.has(s.id)) continue;
+    const sEnd = s.positionFrames + segmentLength(s);
+    if (!(s.positionFrames < spanEnd && spanStart < sEnd)) continue; // clear of the span
+    if (s.positionFrames >= spanStart) {
+      // Follower joined to the selection's tail by ITS crossfade — allowed; anything else refuses.
+      const joined =
+        s.crossfadeCurve !== undefined && crossfadeOverlapFrames(target, s.id) >= spanEnd - s.positionFrames;
+      if (!joined) return null;
+    } else {
+      // Predecessor overlapping the span head — allowed only inside the earliest member's crossfade.
+      const headOverlap =
+        earliest?.crossfadeCurve !== undefined ? crossfadeOverlapFrames(target, earliest.id) : 0;
+      if (sEnd - spanStart > headOverlap) return null;
+    }
+  }
+  return { spanStart, spanEnd, targetTrackIndex };
+}
+
+/**
+ * Replace the merge members with ONE segment referencing the newly-rendered edit asset (Sprint 22
+ * US2, FR-006): lands at the extent's start on the TOPMOST involved track; fully emptied tracks are
+ * KEPT (Q10 — never auto-deleted); the earliest member's head crossfade (toward an unselected
+ * predecessor) is inherited by the merged segment so the join still plays. Pure — one value in, one
+ * out (a single undo step at the store).
+ */
+export function applyMerge(
+  edl: Edl,
+  refs: readonly SegmentRef[],
+  asset: { id: string; frames: number },
+  extent: MergeExtent,
+  newSegmentId: string,
+): Edl {
+  const targets = new Set(refs.map((r) => refKey(r.trackIndex, r.segmentId)));
+  const targetTrack = edl.tracks.find((t) => t.index === extent.targetTrackIndex);
+  const earliestMember = targetTrack?.segments
+    .filter((s) => targets.has(refKey(extent.targetTrackIndex, s.id)))
+    .reduce<Segment | undefined>(
+      (best, s) => (best === undefined || s.positionFrames < best.positionFrames ? s : best),
+      undefined,
+    );
+  const merged: Segment = {
+    id: newSegmentId,
+    sourceFileId: asset.id,
+    sourceKind: 'asset',
+    sourceInFrames: 0,
+    sourceOutFrames: asset.frames,
+    positionFrames: extent.spanStart,
+    ...(earliestMember?.crossfadeCurve !== undefined ? { crossfadeCurve: earliestMember.crossfadeCurve } : {}),
+  };
+  return {
+    ...edl,
+    tracks: edl.tracks.map((t) => {
+      const kept = t.segments.filter((s) => !targets.has(refKey(t.index, s.id)));
+      return t.index === extent.targetTrackIndex ? { ...t, segments: [...kept, merged] } : { ...t, segments: kept };
+    }),
+  };
 }
 
 /**
@@ -1263,9 +1666,22 @@ function validateSegmentProcessing(seg: Segment): void {
   }
   if ((seg.fadeInFrames ?? 0) + (seg.fadeOutFrames ?? 0) > length)
     throw new InvalidEdlError('Segment fade-in plus fade-out must not exceed the timeline length.');
+  // v7 (Sprint 22): curve shapes and the source-kind discriminator are closed enums.
+  for (const curve of [seg.crossfadeCurve, seg.fadeInCurve, seg.fadeOutCurve]) {
+    if (curve !== undefined && !isFadeCurve(curve))
+      throw new InvalidEdlError('Segment curve must be linear, logarithmic, or sinusoidal.');
+  }
+  if (seg.sourceKind !== undefined && !(SOURCE_KINDS as readonly string[]).includes(seg.sourceKind))
+    throw new InvalidEdlError("Segment sourceKind must be 'file' or 'asset'.");
 }
 
-/** Throw unless every segment on a track is sample-accurate, non-degenerate, and non-overlapping. */
+/**
+ * Throw unless every segment on a track is sample-accurate, non-degenerate, and — since v7 —
+ * OVERLAP-IFF-CROSSFADE (Sprint 22, FR-001/FR-002): two CONSECUTIVE segments may overlap only when
+ * the later carries `crossfadeCurve`, the overlap never exceeds the shorter segment, chained
+ * crossfade regions never meet inside a segment, and the fades at a crossfaded join are absent (the
+ * crossfade IS the fade there). A document with no `crossfadeCurve` validates exactly as v6.
+ */
 function validateTrackSegments(track: Track): void {
   const sorted = [...track.segments].sort((a, b) => a.positionFrames - b.positionFrames);
   for (let i = 0; i < sorted.length; i++) {
@@ -1275,8 +1691,30 @@ function validateTrackSegments(track: Track): void {
       throw new InvalidEdlError('Segment positionFrames must be a non-negative integer.');
     if (i === 0) continue;
     const prev = sorted[i - 1];
-    if (overlaps(prev.positionFrames, segmentLength(prev), sorted[i].positionFrames, segmentLength(sorted[i])))
+    const cur = sorted[i];
+    const overlap = prev.positionFrames + segmentLength(prev) - cur.positionFrames;
+    if (overlap <= 0) continue; // gap or abut — always legal
+    if (cur.crossfadeCurve === undefined)
       throw new SegmentOverlapError('Segments overlap on the same track.');
+    if (overlap > Math.min(segmentLength(prev), segmentLength(cur)))
+      throw new SegmentOverlapError('Crossfade overlap exceeds the shorter segment.');
+    // Chain rule: the previous segment's own head crossfade region and this overlap must not meet.
+    const prevHead =
+      i >= 2 && prev.crossfadeCurve !== undefined
+        ? Math.max(0, sorted[i - 2].positionFrames + segmentLength(sorted[i - 2]) - prev.positionFrames)
+        : 0;
+    if (prevHead + overlap > segmentLength(prev))
+      throw new SegmentOverlapError('Adjacent crossfade regions meet inside a segment.');
+    // The crossfade replaces the fades at the join (FR-002 exclusivity)…
+    if ((cur.fadeInFrames ?? 0) > 0)
+      throw new InvalidEdlError('A crossfaded join replaces the incoming fade-in.');
+    if ((prev.fadeOutFrames ?? 0) > 0)
+      throw new InvalidEdlError('A crossfaded join replaces the outgoing fade-out.');
+    // …and each side's OTHER fade must still fit beside the crossfade region.
+    if (overlap + (cur.fadeOutFrames ?? 0) > segmentLength(cur))
+      throw new InvalidEdlError('Crossfade region plus fade-out exceeds the incoming segment.');
+    if ((prev.fadeInFrames ?? 0) + overlap > segmentLength(prev))
+      throw new InvalidEdlError('Fade-in plus crossfade region exceeds the outgoing segment.');
   }
 }
 
@@ -1293,8 +1731,44 @@ export function validateEdl(edl: Edl): void {
   }
 }
 
+/**
+ * Timeline-frame overlap between a segment and its PREDECESSOR on the track — the crossfade's
+ * duration when the segment carries `crossfadeCurve` (envelope v7: duration IS the geometry, one
+ * degree of freedom). 0 when there is no predecessor or the pair does not overlap.
+ */
+export function crossfadeOverlapFrames(track: Track, segmentId: string): number {
+  const sorted = [...track.segments].sort((a, b) => a.positionFrames - b.positionFrames);
+  const i = sorted.findIndex((s) => s.id === segmentId);
+  if (i <= 0) return 0;
+  const prev = sorted[i - 1];
+  return Math.max(0, prev.positionFrames + segmentLength(prev) - sorted[i].positionFrames);
+}
+
+/**
+ * Canonical form for persistence (v7): a `crossfadeCurve` whose overlap is ZERO is inert (tolerated
+ * in memory so moves that close a gap need not clear fields atomically) and is dropped on serialize
+ * — contract edl-envelope-v7. Returns the ORIGINAL edl when nothing needed dropping.
+ */
+function canonicalize(edl: Edl): Edl {
+  let changed = false;
+  const tracks = edl.tracks.map((t) => {
+    let trackChanged = false;
+    const segments = t.segments.map((s) => {
+      if (s.crossfadeCurve === undefined || crossfadeOverlapFrames(t, s.id) > 0) return s;
+      trackChanged = true;
+      const rest = { ...s } as Record<string, unknown>;
+      delete rest.crossfadeCurve;
+      return rest as unknown as Segment;
+    });
+    if (!trackChanged) return t;
+    changed = true;
+    return { ...t, segments };
+  });
+  return changed ? { ...edl, tracks } : edl;
+}
+
 export function serialize(edl: Edl): string {
-  return JSON.stringify(edl);
+  return JSON.stringify(canonicalize(edl));
 }
 
 interface RawEnvelope {
@@ -1349,19 +1823,29 @@ function upgradeV4ToV5(raw: RawEnvelope): RawEnvelope {
 }
 
 /**
- * Upgrade a v5 envelope to v6 (Sprint 21): set `version = 6`. The new per-segment processing fields
+ * Upgrade a v5 envelope toward v6 (Sprint 21): the per-segment processing fields
  * (`gainDb`/`pan`/`fadeInFrames`/`fadeOutFrames`/`stretch`) are optional and remain absent ⇒ unity /
- * center / no fade / no stretch; v1–v5 saved edits reopen cleanly and become v6 on the next save
- * (data-model §1, contract edl-envelope-v6).
+ * center / no fade / no stretch. Returns a raw envelope so the v6→v7 step finalizes the version.
  */
-function upgradeV5ToV6(raw: RawEnvelope): Edl {
+function upgradeV5ToV6(raw: RawEnvelope): RawEnvelope {
+  return { timeline: raw.timeline, tracks: raw.tracks ?? [] };
+}
+
+/**
+ * Upgrade a v6 envelope to v7 (Sprint 22): set `version = 7`. The new per-segment fields
+ * (`crossfadeCurve`/`fadeInCurve`/`fadeOutCurve`/`sourceKind`) are optional and remain absent ⇒
+ * hard cuts / linear fades / catalog-file sources; v1–v6 saved edits reopen cleanly and become v7 on
+ * the next save (data-model §1, contract edl-envelope-v7).
+ */
+function upgradeV6ToV7(raw: RawEnvelope): Edl {
   return { version: EDL_VERSION, timeline: raw.timeline, tracks: raw.tracks ?? [] };
 }
 
 /**
  * Parse + validate a stored envelope; throws `InvalidEdlError` on malformed/unknown/invalid input.
- * Accepts v1/v2/v3/v4/v5 (upgraded to v6) and v6; any other version is rejected. A v6 document is
- * returned as-is (no field injection) so `serialize`/`parse` round-trips to an identical value.
+ * Accepts v1–v6 (upgraded to v7) and v7; any other version is rejected. A v7 document is returned
+ * as-is (no field injection) so `serialize`/`parse` round-trips to an identical value (after the
+ * zero-overlap crossfade canonicalization `serialize` applies).
  */
 export function parse(json: string): Edl {
   let raw: unknown;
@@ -1374,11 +1858,12 @@ export function parse(json: string): Edl {
     throw new InvalidEdlError('Unrecognized EDL document (missing or unsupported version).');
   const version = (raw as { version?: unknown }).version;
   let edl: Edl;
-  if (version === 1) edl = upgradeV5ToV6(upgradeV4ToV5(upgradeV3ToV4(upgradeV2ToV3(upgradeV1ToV2(raw as RawEnvelope)))));
-  else if (version === 2) edl = upgradeV5ToV6(upgradeV4ToV5(upgradeV3ToV4(upgradeV2ToV3(raw as RawEnvelope))));
-  else if (version === 3) edl = upgradeV5ToV6(upgradeV4ToV5(upgradeV3ToV4(raw as RawEnvelope)));
-  else if (version === 4) edl = upgradeV5ToV6(upgradeV4ToV5(raw as RawEnvelope));
-  else if (version === 5) edl = upgradeV5ToV6(raw as RawEnvelope);
+  if (version === 1) edl = upgradeV6ToV7(upgradeV5ToV6(upgradeV4ToV5(upgradeV3ToV4(upgradeV2ToV3(upgradeV1ToV2(raw as RawEnvelope))))));
+  else if (version === 2) edl = upgradeV6ToV7(upgradeV5ToV6(upgradeV4ToV5(upgradeV3ToV4(upgradeV2ToV3(raw as RawEnvelope)))));
+  else if (version === 3) edl = upgradeV6ToV7(upgradeV5ToV6(upgradeV4ToV5(upgradeV3ToV4(raw as RawEnvelope))));
+  else if (version === 4) edl = upgradeV6ToV7(upgradeV5ToV6(upgradeV4ToV5(raw as RawEnvelope)));
+  else if (version === 5) edl = upgradeV6ToV7(upgradeV5ToV6(raw as RawEnvelope));
+  else if (version === 6) edl = upgradeV6ToV7(raw as RawEnvelope);
   else if (version === EDL_VERSION) edl = raw as Edl;
   else throw new InvalidEdlError('Unrecognized EDL document (missing or unsupported version).');
   validateEdl(edl);

@@ -27,7 +27,9 @@ public sealed record SearchHit(
     string? Author = null,
     string? Editor = null,
     string? Source = null,
-    IReadOnlyList<string>? Keywords = null);
+    IReadOnlyList<string>? Keywords = null,
+    // Sprint 22 (feature 032): "audio" (default) or a virtual "edl" file (badge + edl-aware actions).
+    string Kind = "audio");
 
 /// <summary>
 /// Query port for full-text search over file metadata (feature 021, widened for 022) — the

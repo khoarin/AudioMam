@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import {
   EDL_VERSION,
+  FADE_CURVES,
   LEVEL_MAX_DB,
   LEVEL_MIN_DB,
   SEGMENT_COLORS,
   SEGMENT_GAIN_MAX_DB,
   SEGMENT_GAIN_MIN_DB,
   SEGMENT_NAME_MAX,
+  SOURCE_KINDS,
   STRETCH_MAX,
   STRETCH_MIN,
 } from './engine/edlModel';
@@ -49,6 +51,13 @@ export const segmentSchema = z
     fadeInFrames: z.number().int().min(0).optional(),
     fadeOutFrames: z.number().int().min(0).optional(),
     stretch: z.number().min(STRETCH_MIN).max(STRETCH_MAX).optional(),
+    // Envelope v7 (Sprint 22): crossfade + fade curve shapes and the source-kind discriminator;
+    // optional for v1–v6 back-compat. The overlap-iff-crossfade invariant lives in the engine
+    // (`validateEdl`), like the other geometry rules.
+    crossfadeCurve: z.enum(FADE_CURVES).optional(),
+    fadeInCurve: z.enum(FADE_CURVES).optional(),
+    fadeOutCurve: z.enum(FADE_CURVES).optional(),
+    sourceKind: z.enum(SOURCE_KINDS).optional(),
   })
   .refine((s) => s.sourceOutFrames > s.sourceInFrames, {
     message: 'sourceOutFrames must exceed sourceInFrames',
@@ -65,8 +74,16 @@ export const trackSchema = z.object({
 });
 
 export const edlDocumentSchema = z.object({
-  // Accept v1–v6 (Sprints 15–21); the engine upgrades v1–v5 → v6 on load.
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(EDL_VERSION)]),
+  // Accept v1–v7 (Sprints 15–22); the engine upgrades v1–v6 → v7 on load.
+  version: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+    z.literal(6),
+    z.literal(EDL_VERSION),
+  ]),
   timeline: z.object({ sampleRate: z.number().int().positive() }),
   tracks: z.array(trackSchema),
 });

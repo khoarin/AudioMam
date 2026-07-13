@@ -38,7 +38,9 @@ public sealed record FileDto(
     DateTimeOffset? AirAt = null,
     // Always an array on the wire (empty when the file has no tags); nullable here only so the
     // dozens of pre-018 construction sites keep compiling with their positional arguments.
-    IReadOnlyList<string>? Keywords = null);
+    IReadOnlyList<string>? Keywords = null,
+    // Sprint 22 (feature 032): what the file IS — "audio" (default) or a virtual "edl" file.
+    string Kind = "audio");
 
 /// <summary>A language from the fixed seeded pick-list (feature 018 US1).</summary>
 public sealed record LanguageDto(Guid Id, string Code, string Name);
@@ -94,7 +96,9 @@ public sealed record SearchResultDto(
     string? Author = null,
     string? Editor = null,
     string? Source = null,
-    IReadOnlyList<string>? Keywords = null);
+    IReadOnlyList<string>? Keywords = null,
+    // Sprint 22 (feature 032): "audio" (default) or a virtual "edl" file.
+    string Kind = "audio");
 
 /// <summary>The quick-search response (feature 021): the top results (FR-012) and whether more
 /// matched than were returned ("refine your search").</summary>

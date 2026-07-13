@@ -2,12 +2,14 @@ import { type PointerEvent as ReactPointerEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronFirst, ChevronLast, Loader2, Lock } from 'lucide-react';
 import {
+  type FadeCurve,
   type Segment,
   framesToSeconds,
   secondsToFrames,
   segmentDbToGain,
   segmentLength,
 } from './engine/edlModel';
+import { fadeTable } from './engine/curves';
 
 /**
  * Resolve a segment's palette-token color to its raw theme CSS variable (default ⇒ the base clip
@@ -58,6 +60,16 @@ function processingBadge(segment: Segment): string {
   return parts.join(' ');
 }
 
+/**
+ * CSS clip-path tracing a fade curve (Sprint 22 US1): the filled area under the ramp, shaped by the
+ * actual curve table (9 points — a faithful glyph; linear degrades to the shipped v6 triangle).
+ */
+function curveClipPath(curve: FadeCurve, direction: 'in' | 'out'): string {
+  const table = fadeTable(curve, direction, 9);
+  const pts = Array.from(table, (v, i) => `${((i / (table.length - 1)) * 100).toFixed(1)}% ${((1 - v) * 100).toFixed(1)}%`);
+  return direction === 'in' ? `polygon(${pts.join(', ')}, 100% 100%)` : `polygon(${pts.join(', ')}, 0% 100%)`;
+}
+
 /** Timecode m:ss.mmm from seconds — the source/record points in an EDL event read this way. */
 function timecode(seconds: number): string {
   const safe = Math.max(0, seconds);
@@ -89,6 +101,9 @@ export interface SegmentBlockProps {
   onTogglePolarity?: () => void;
   /** Request a new start position (frames). Returns false if rejected (overlap). Omit → read-only. */
   onRequestMove?: (positionFrames: number) => boolean;
+  /** A drag ENDED with this intent (Sprint 22 US5) — lets the store park an overlap for the
+   * inline chooser while the segment stays at its legal snap. Omit → snap-only (pre-032). */
+  onRequestMoveCommit?: (positionFrames: number) => void;
   /** This segment is part of the current selection — rendered in the selected color (FR-005). */
   selected?: boolean;
   /** Select this segment; `additive` (modifier-click) toggles it in the multi-selection (FR-006). */
@@ -99,6 +114,13 @@ export interface SegmentBlockProps {
   onPreview?: (edge: 'head' | 'tail') => void;
   /** The segment's offline time-stretch is still computing (Sprint 21, US5) — shows a pending glyph. */
   stretchPending?: boolean;
+  /**
+   * Overlap (frames) with the PREVIOUS segment when this segment carries a crossfade (Sprint 22
+   * US1) — the crossfade's duration, rendered as the curve-shaped join on the head. 0 ⇒ none.
+   */
+  crossfadeFrames?: number;
+  /** Resize the crossfade by dragging the join (frames = new duration). Omit → static rendering. */
+  onRequestCrossfadeDuration?: (frames: number) => boolean;
 }
 
 export function SegmentBlock({
@@ -112,14 +134,18 @@ export function SegmentBlock({
   polarityApplied = false,
   onTogglePolarity,
   onRequestMove,
+  onRequestMoveCommit,
   selected = false,
   onSelect,
   onNavigateMarker,
   onPreview,
   stretchPending = false,
+  crossfadeFrames = 0,
+  onRequestCrossfadeDuration,
 }: Readonly<SegmentBlockProps>) {
   const { t } = useTranslation();
-  const dragRef = useRef<{ startX: number; startPos: number } | null>(null);
+  const dragRef = useRef<{ startX: number; startPos: number; lastDesired: number | null } | null>(null);
+  const crossfadeDragRef = useRef<{ startX: number; startFrames: number } | null>(null);
   const left = framesToSeconds(segment.positionFrames, sampleRate) * pxPerSecond;
   const segFrames = segmentLength(segment); // TIMELINE length — a stretched clip is visibly longer (v6)
   const width = Math.max(8, framesToSeconds(segFrames, sampleRate) * pxPerSecond);
@@ -136,6 +162,10 @@ export function SegmentBlock({
   const amplitudeScale = segmentDbToGain(gainDb);
   const fadeInPx = Math.min(width, (framesToSeconds(segment.fadeInFrames ?? 0, sampleRate)) * pxPerSecond);
   const fadeOutPx = Math.min(width, (framesToSeconds(segment.fadeOutFrames ?? 0, sampleRate)) * pxPerSecond);
+  // Crossfade with the previous segment (Sprint 22 US1): the overlap renders on the HEAD as the
+  // curve-shaped join (complementary in+out ramps); duration is adjustable by dragging the join.
+  const crossfade = segment.crossfadeCurve !== undefined && crossfadeFrames > 0 ? segment.crossfadeCurve : undefined;
+  const crossfadePx = crossfade ? Math.min(width, framesToSeconds(crossfadeFrames, sampleRate) * pxPerSecond) : 0;
   const badge = processingBadge(segment);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -152,7 +182,7 @@ export function SegmentBlock({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     onSelect?.(event.ctrlKey || event.metaKey);
     if (!onRequestMove) return;
-    dragRef.current = { startX: event.clientX, startPos: segment.positionFrames };
+    dragRef.current = { startX: event.clientX, startPos: segment.positionFrames, lastDesired: null };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
@@ -161,11 +191,16 @@ export function SegmentBlock({
     if (!drag || !onRequestMove) return;
     const deltaSeconds = (event.clientX - drag.startX) / pxPerSecond;
     const target = Math.max(0, drag.startPos + secondsToFrames(deltaSeconds, sampleRate));
+    drag.lastDesired = target;
     onRequestMove(target);
   };
 
   const endDrag = () => {
+    // Sprint 22 US5: the drag's final INTENT (unsnapped) lets the store offer Crossfade/Overwrite
+    // when it overlapped; the segment itself already sits at the legal snap from onRequestMove.
+    const lastDesired = dragRef.current?.lastDesired ?? null;
     dragRef.current = null;
+    if (lastDesired !== null) onRequestMoveCommit?.(lastDesired);
   };
 
   // A segment adjustable by arrow keys / drag is semantically a slider over its start position.
@@ -235,7 +270,7 @@ export function SegmentBlock({
       ) : (
         <div aria-hidden className="bg-border pointer-events-none absolute inset-x-0 top-1/2 h-px" />
       )}
-      {/* Fade curves (Sprint 21, US2): the shaded area above each linear ramp — head rises, tail falls. */}
+      {/* Fade curves (Sprint 21 US2, curve-shaped since Sprint 22 US1): the filled ramp areas. */}
       {fadeInPx > 0 && (
         <div
           data-slot="segment-fade-in"
@@ -243,7 +278,7 @@ export function SegmentBlock({
           className="pointer-events-none absolute inset-y-0 left-0 z-1"
           style={{
             width: `${fadeInPx}px`,
-            clipPath: 'polygon(0 0, 100% 0, 0 100%)',
+            clipPath: curveClipPath(segment.fadeInCurve ?? 'linear', 'in'),
             backgroundColor: 'color-mix(in oklch, var(--waveform) 28%, transparent)',
           }}
         />
@@ -255,8 +290,74 @@ export function SegmentBlock({
           className="pointer-events-none absolute inset-y-0 right-0 z-1"
           style={{
             width: `${fadeOutPx}px`,
-            clipPath: 'polygon(0 0, 100% 0, 100% 100%)',
+            clipPath: curveClipPath(segment.fadeOutCurve ?? 'linear', 'out'),
             backgroundColor: 'color-mix(in oklch, var(--waveform) 28%, transparent)',
+          }}
+        />
+      )}
+      {/* Crossfade join (Sprint 22 US1): complementary in+out ramp areas over the overlap region. */}
+      {crossfade && (
+        <div data-slot="segment-crossfade" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-1" style={{ width: `${crossfadePx}px` }}>
+          <div
+            className="absolute inset-0"
+            style={{
+              clipPath: curveClipPath(crossfade, 'in'),
+              backgroundColor: 'color-mix(in oklch, var(--color-primary) 30%, transparent)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              clipPath: curveClipPath(crossfade, 'out'),
+              backgroundColor: 'color-mix(in oklch, var(--waveform) 24%, transparent)',
+            }}
+          />
+        </div>
+      )}
+      {/* Crossfade duration handle (Sprint 22 US1): drag the join left/right (or arrow keys) to
+          resize; semantically a slider over the crossfade's duration in frames. */}
+      {crossfade && interactive && onRequestCrossfadeDuration && !locked && (
+        <div
+          data-slot="segment-crossfade-handle"
+          aria-label={t('editor.segment.crossfadeHandle')}
+          {...{
+            role: 'slider' as const,
+            tabIndex: 0,
+            'aria-valuemin': 0,
+            'aria-valuenow': crossfadeFrames,
+            'aria-valuetext': `${framesToSeconds(crossfadeFrames, sampleRate).toFixed(2)}s`,
+          }}
+          className="absolute inset-y-0 left-0 z-2 w-1.5 cursor-ew-resize rounded-sm bg-[color-mix(in_oklch,var(--color-primary)_55%,transparent)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+          onKeyDown={(event) => {
+            const step = Math.max(1, Math.round(sampleRate * 0.05)); // 50 ms per arrow press
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              event.stopPropagation();
+              onRequestCrossfadeDuration(crossfadeFrames + step); // wider join
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              event.stopPropagation();
+              onRequestCrossfadeDuration(Math.max(0, crossfadeFrames - step));
+            }
+          }}
+          onPointerDown={(event) => {
+            event.stopPropagation(); // never start a segment move from the join handle
+            crossfadeDragRef.current = { startX: event.clientX, startFrames: crossfadeFrames };
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const drag = crossfadeDragRef.current;
+            if (!drag) return;
+            event.stopPropagation();
+            const deltaFrames = secondsToFrames((event.clientX - drag.startX) / pxPerSecond, sampleRate);
+            onRequestCrossfadeDuration(Math.max(0, drag.startFrames - deltaFrames)); // drag left ⇒ wider
+          }}
+          onPointerUp={(event) => {
+            event.stopPropagation();
+            crossfadeDragRef.current = null;
+          }}
+          onPointerCancel={() => {
+            crossfadeDragRef.current = null;
           }}
         />
       )}

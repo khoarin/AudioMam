@@ -1,23 +1,24 @@
-import { ApiError, getEdit, getFile, type FileEntry, type MediaFormat } from '@lib/apiClient';
-import { edlDocumentSchema } from './editorSchemas';
+import { ApiError, getEdit, getFile, getVirtualEdl, type FileEntry, type MediaFormat } from '@lib/apiClient';
+import { type EdlDocument, edlDocumentSchema } from './editorSchemas';
 import { type SourceInfo, useEditorStore } from './editorStore';
 import { DEFAULT_PEAK_BUCKETS } from './bringIn';
 import { computeSourceAnalysis } from './engine/waveformClient';
 import type { DecodedAudio } from './engine/waveform';
+import { sourceMediaUrl } from './engine/assetSources';
 
 /**
- * Open a saved edit into the editor (Sprint 15, feature 023, FR-013/FR-015). Fetches the edit, validates
- * its EDL envelope, then resolves each referenced source through the permission-scoped file endpoint: a
- * source that is deleted or withheld simply fails to resolve and its id is flagged unresolved, while the
- * resolvable segments load normally (the load never fails wholesale). Source resolution is injectable so
- * the flow is unit-tested without the network.
+ * Open a saved edit — or, since Sprint 22 (feature 032 US4), a VIRTUAL EDL catalog file — into the
+ * editor (FR-013/FR-015 / 032 FR-012). Fetches the envelope, validates it, then resolves each
+ * referenced CATALOG source through the permission-scoped file endpoint: a deleted or withheld
+ * source simply fails to resolve and its id is flagged unresolved, while the resolvable segments
+ * load normally (the load never fails wholesale). ASSET-backed segments (a merge bounce,
+ * `sourceKind: "asset"`) resolve via the editor's asset surface instead — never through `getFile`.
+ * Source resolution is injectable so the flow is unit-tested without the network.
  *
- * After the edit is loaded, each resolvable source is decoded and its waveform peaks + stereo-phase are
- * computed and cached (parity with the bring-in path) so the loaded segments render their waveform
- * immediately — display-only analysis is never persisted, so it MUST be recomputed on open.
+ * After the edit is loaded, each resolvable source is decoded and its waveform peaks + stereo-phase
+ * are computed and cached (parity with the bring-in path) so the loaded segments render immediately.
  */
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? '/api';
 const SUPPORTED: ReadonlySet<MediaFormat> = new Set(['pcm_wav', 'bwf', 'mpeg1_layer2']);
 
 export interface OpenEditDeps {
@@ -27,13 +28,23 @@ export interface OpenEditDeps {
   bucketCount?: number;
 }
 
-export async function openEdit(id: string, deps: OpenEditDeps = {}): Promise<void> {
-  const edit = await getEdit(id);
-  const document = edlDocumentSchema.parse(edit.document);
-  const resolve = deps.resolveSource ?? getFile;
+interface LoadTarget {
+  document: EdlDocument;
+  /** Private saved-edit binding (Sprint 15), when the envelope came from /editor/edits. */
+  savedId?: string;
+  /** Virtual EDL file binding (feature 032 US4), when it came from /files/{id}/edl. */
+  virtualFileId?: string;
+  name: string;
+}
 
-  const sourceIds = [
-    ...new Set(document.tracks.flatMap((track) => track.segments.map((s) => s.sourceFileId))),
+async function loadResolvedDocument(target: LoadTarget, deps: OpenEditDeps): Promise<void> {
+  const resolve = deps.resolveSource ?? getFile;
+  const segments = target.document.tracks.flatMap((track) => track.segments);
+  const fileSourceIds = [
+    ...new Set(segments.filter((s) => s.sourceKind !== 'asset').map((s) => s.sourceFileId)),
+  ];
+  const assetSourceIds = [
+    ...new Set(segments.filter((s) => s.sourceKind === 'asset').map((s) => s.sourceFileId)),
   ];
 
   const sourceNames: Record<string, string> = {};
@@ -43,7 +54,7 @@ export async function openEdit(id: string, deps: OpenEditDeps = {}): Promise<voi
   const decodable: Array<{ id: string; format: MediaFormat }> = [];
 
   await Promise.all(
-    sourceIds.map(async (sourceId) => {
+    fileSourceIds.map(async (sourceId) => {
       try {
         const file = await resolve(sourceId);
         sourceNames[sourceId] = file.name;
@@ -59,17 +70,25 @@ export async function openEdit(id: string, deps: OpenEditDeps = {}): Promise<voi
         }
       } catch (error) {
         // Missing (404) or withheld (403) source → flag it; any other error also flags rather than
-        // failing the whole load (FR-015).
+        // failing the whole load (FR-015 / 032 FR-012 — a missing source is REPORTED, never silent).
         if (error instanceof ApiError || error instanceof Error) unresolvedSourceIds.push(sourceId);
         else throw error;
       }
     }),
   );
 
-  useEditorStore.getState().loadDocument(document, {
-    id: edit.id,
-    name: edit.name,
+  // Asset sources (merge bounces) stream from the editor's asset surface; loadDocument registers
+  // them in the asset registry, so `sourceMediaUrl` routes their decode below. Always PCM WAV.
+  for (const assetId of assetSourceIds) {
+    sourceInfo[assetId] = { name: 'Merged', format: 'pcm_wav' };
+    decodable.push({ id: assetId, format: 'pcm_wav' });
+  }
+
+  useEditorStore.getState().loadDocument(target.document, {
+    id: target.savedId ?? '',
+    name: target.name,
     unresolvedSourceIds,
+    virtualFileId: target.virtualFileId ?? null,
     sourceNames,
     sourceInfo,
   });
@@ -82,7 +101,7 @@ export async function openEdit(id: string, deps: OpenEditDeps = {}): Promise<voi
   await Promise.all(
     decodable.map(async ({ id: sourceId, format }) => {
       try {
-        const url = `${API_BASE}/files/${sourceId}/media`;
+        const url = sourceMediaUrl(sourceId);
         const { peaks, phaseInverted } = await computeSourceAnalysis(url, format, buckets, deps.decode);
         setSourcePeaks(sourceId, peaks);
         setSourcePhase(sourceId, phaseInverted);
@@ -91,4 +110,30 @@ export async function openEdit(id: string, deps: OpenEditDeps = {}): Promise<voi
       }
     }),
   );
+}
+
+/** Open a private saved edit (Sprint 15, /editor/edits). */
+export async function openEdit(id: string, deps: OpenEditDeps = {}): Promise<void> {
+  const edit = await getEdit(id);
+  const document = edlDocumentSchema.parse(edit.document);
+  await loadResolvedDocument({ document, savedId: edit.id, name: edit.name }, deps);
+}
+
+export interface OpenVirtualEdlDeps extends OpenEditDeps {
+  /** Injected envelope fetch for tests. */
+  fetchDocument?: (fileId: string) => Promise<{ document: unknown }>;
+}
+
+/**
+ * Open a VIRTUAL EDL catalog file (feature 032 US4, FR-012): fetch its stored envelope, restore the
+ * exact edit, and bind the editor to the file so Save re-saves it IN PLACE (Q8). The file's own
+ * name labels the edit; a missing referenced source is reported via the unresolved notice.
+ */
+export async function openVirtualEdl(fileId: string, deps: OpenVirtualEdlDeps = {}): Promise<void> {
+  const fetchDocument = deps.fetchDocument ?? getVirtualEdl;
+  const resolve = deps.resolveSource ?? getFile;
+  const { document: raw } = await fetchDocument(fileId);
+  const document = edlDocumentSchema.parse(raw);
+  const name = await resolve(fileId).then((f) => f.name).catch(() => 'EDL');
+  await loadResolvedDocument({ document, virtualFileId: fileId, name }, deps);
 }

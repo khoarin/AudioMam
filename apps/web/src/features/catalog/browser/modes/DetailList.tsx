@@ -7,7 +7,7 @@ import { LinkBadge } from '../../LinkBadge';
 import { PreviewButton } from '../PreviewButton';
 import { handleRowSelection, useFileSelectionStore } from '../selectionStore';
 import { setFileDragData } from '@features/editor/dnd';
-import { EmptyFileBadge, EmptyFolderMessage } from './shared';
+import { EmptyFileBadge, VirtualEdlBadge, EmptyFolderMessage } from './shared';
 
 const COLUMNS = ['name', 'title', 'duration', 'format', 'status', 'category', 'owner'] as const;
 
@@ -70,7 +70,7 @@ export function DetailList({ files }: DetailListProps) {
               {file.title ?? ''}
             </td>
             <td className="px-2 py-1.5 tabular-nums">
-              {file.media ? formatDurationMs(file.media.durationMs) : <EmptyFileBadge />}
+              {file.media ? formatDurationMs(file.media.durationMs) : file.kind === 'edl' ? <VirtualEdlBadge /> : <EmptyFileBadge />}
             </td>
             <td className="text-muted-foreground px-2 py-1.5">
               {file.media ? t(mediaFormatKey(file.media.format)) : ''}

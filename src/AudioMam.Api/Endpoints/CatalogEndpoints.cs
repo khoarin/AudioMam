@@ -17,6 +17,7 @@ using AudioMam.Application.Catalog.GetLanguages;
 using AudioMam.Application.Catalog.UpdateFileMetadata;
 using AudioMam.Application.Catalog.ImportFile;
 using AudioMam.Application.Catalog.ListRootFolders;
+using AudioMam.Application.Catalog.SaveRenderedEdit;
 using AudioMam.Application.Catalog.ListTrash;
 using AudioMam.Application.Catalog.MoveFileEntry;
 using AudioMam.Application.Catalog.OpenMediaStream;
@@ -57,6 +58,11 @@ public sealed record MoveFileBody(Guid TargetFolderId);
 public sealed record CopyFileBody(Guid TargetFolderId, string Mode);
 
 public sealed record CreateFileLinkBody(Guid FolderId);
+
+/// <summary>Feature 032 US4: the client-owned envelope + its CLIENT-SUPPLIED source references.</summary>
+public sealed record SaveVirtualEdlBody(string Name, System.Text.Json.JsonElement Document, Guid[] ReferencedFileIds);
+
+public sealed record UpdateVirtualEdlBody(System.Text.Json.JsonElement Document, Guid[] ReferencedFileIds);
 
 public sealed record CreateCategoryBody(string Name, Guid? ParentId);
 
@@ -192,6 +198,103 @@ public static class CatalogEndpoints
             }));
 
         // POST /api/folders/{id}/files/import — Sprint 9 drag-drop import: ONE file per request
+        // POST /api/folders/{id}/files/from-edit — Sprint 22 US3 (feature 032): save a CLIENT-
+        // RENDERED edit master (multipart parts "name", "format" = pcm_wav|bwf, then the streamed
+        // "master") as a NEW managed catalog file — the mirror image of Export (029). Same limits
+        // and streaming discipline as import; gated by the Editor flag (Principle III).
+        WithEditorFlag(group.MapPost("/{id:guid}/files/from-edit",
+            async (Guid id, HttpContext ctx, SaveRenderedEditHandler handler, IUserRepository users, MediaLimits limits, CancellationToken ct) =>
+            await Guard(ctx, async () =>
+            {
+                var sizeFeature = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
+                if (sizeFeature is { IsReadOnly: false })
+                    sizeFeature.MaxRequestBodySize = limits.MaxUploadBytes + 1_048_576;
+                if (ctx.Request.ContentLength is { } declared && declared > limits.MaxUploadBytes + 1_048_576)
+                    throw new MediaTooLargeException(limits.MaxUploadBytes);
+
+                if (!MediaTypeHeaderValue.TryParse(ctx.Request.ContentType, out var contentType)
+                    || !contentType.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase)
+                    || HeaderUtilities.RemoveQuotes(contentType.Boundary).Value is not { Length: > 0 } boundary)
+                {
+                    return ApiProblems.Make(ctx, StatusCodes.Status400BadRequest,
+                        "catalog.media.invalid_request", "Expected a multipart/form-data upload.");
+                }
+
+                string? name = null;
+                string? format = null;
+                var reader = new MultipartReader(boundary, ctx.Request.Body);
+                while (await reader.ReadNextSectionAsync(ct) is { } section)
+                {
+                    var disposition = section.GetContentDispositionHeader();
+                    if (disposition is null) continue;
+
+                    if (disposition.IsFileDisposition()
+                        && HeaderUtilities.RemoveQuotes(disposition.Name).Value == "master")
+                    {
+                        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(format))
+                            return ApiProblems.Make(ctx, StatusCodes.Status400BadRequest,
+                                "catalog.media.invalid_request",
+                                "Missing 'name'/'format' (send them before 'master').");
+
+                        var dto = await handler.ExecuteAsync(
+                            new SaveRenderedEditCommand(id, OwnerId(ctx, users), name!, format!, section.Body), ct);
+                        return Results.Created($"/api/files/{dto.Id}", dto);
+                    }
+
+                    if (disposition.IsFormDisposition())
+                    {
+                        var field = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
+                        using var sr = new StreamReader(section.Body);
+                        var value = await sr.ReadToEndAsync(ct);
+                        if (field == "name") name = value;
+                        else if (field == "format") format = value;
+                    }
+                }
+
+                return ApiProblems.Make(ctx, StatusCodes.Status400BadRequest,
+                    "catalog.media.invalid_request", "The request contains no 'master' part.");
+            })));
+
+        // POST /api/folders/{id}/files/edl — Sprint 22 US4 (feature 032): save the working edit as
+        // a NEW virtual EDL catalog file (kind=edl, no media; the envelope stored verbatim). The
+        // reference list is client-supplied (Q11 — the server never parses the envelope).
+        WithEditorFlag(group.MapPost("/{id:guid}/files/edl",
+            async (Guid id, SaveVirtualEdlBody body, AudioMam.Application.Catalog.SaveVirtualEdl.SaveVirtualEdlHandler handler,
+                   HttpContext ctx, IUserRepository users, CancellationToken ct) =>
+            await Guard(ctx, async () =>
+            {
+                var dto = await handler.ExecuteAsync(
+                    new AudioMam.Application.Catalog.SaveVirtualEdl.SaveVirtualEdlCommand(
+                        id, OwnerId(ctx, users), body.Name, body.Document.GetRawText(), body.ReferencedFileIds),
+                    ct);
+                return Results.Created($"/api/files/{dto.Id}", dto);
+            })));
+
+        // GET /api/files/{id}/edl — Sprint 22 US4: the stored envelope, verbatim (reopen — FR-012).
+        WithEditorFlag(files.MapGet("/{id:guid}/edl",
+            async (Guid id, AudioMam.Application.Catalog.GetVirtualEdl.GetVirtualEdlHandler handler,
+                   HttpContext ctx, IUserRepository users, CancellationToken ct) =>
+            await Guard(ctx, async () =>
+            {
+                var dto = await handler.ExecuteAsync(
+                    new AudioMam.Application.Catalog.GetVirtualEdl.GetVirtualEdlQuery(id, OwnerId(ctx, users)), ct);
+                return Results.Text($"{{\"document\":{dto.Document}}}", "application/json");
+            })));
+
+        // PUT /api/files/{id}/edl — Sprint 22 US4 (Q8): re-save a reopened virtual EDL IN PLACE
+        // (new content version + EdlUpdated history); Save-as-new uses the POST above instead.
+        WithEditorFlag(files.MapPut("/{id:guid}/edl",
+            async (Guid id, UpdateVirtualEdlBody body, AudioMam.Application.Catalog.UpdateVirtualEdl.UpdateVirtualEdlHandler handler,
+                   HttpContext ctx, IUserRepository users, CancellationToken ct) =>
+            await Guard(ctx, async () =>
+            {
+                await handler.ExecuteAsync(
+                    new AudioMam.Application.Catalog.UpdateVirtualEdl.UpdateVirtualEdlCommand(
+                        id, OwnerId(ctx, users), body.Document.GetRawText(), body.ReferencedFileIds),
+                    ct);
+                return Results.NoContent();
+            })));
+
         // (multipart part "file"), streamed to staging without buffering; content-based format
         // reading; auto-uniquified name. Additionally gated by the Media flag (Principle III).
         WithMediaFlag(group.MapPost("/{id:guid}/files/import",
@@ -310,10 +413,12 @@ public static class CatalogEndpoints
         // DELETE /api/files/{id} — Sprint 10 trash (soft-delete; delete right). Refused while the
         // file is a root with live links (clarified constraint).
         WithFileOpsFlag(files.MapDelete("/{id:guid}",
-            async (Guid id, TrashFileEntryHandler handler, HttpContext ctx, IUserRepository users, CancellationToken ct) =>
+            async (Guid id, bool? confirm, TrashFileEntryHandler handler, HttpContext ctx, IUserRepository users, CancellationToken ct) =>
             await Guard(ctx, async () =>
             {
-                await handler.ExecuteAsync(new TrashFileEntryCommand(id, OwnerId(ctx, users)), ct);
+                // ?confirm=true (feature 032 US4, Q11) acknowledges the virtual-EDL-reference
+                // warning; absent + no references ⇒ exactly the pre-032 behavior.
+                await handler.ExecuteAsync(new TrashFileEntryCommand(id, OwnerId(ctx, users), confirm ?? false), ct);
                 return Results.NoContent();
             })));
 
@@ -472,6 +577,20 @@ public static class CatalogEndpoints
         return endpoint;
     }
 
+    /// <summary>Sprint 22 (feature 032) editor-driven catalog writes ride the Catalog group but are
+    /// additionally hidden while the <c>Editor</c> flag is off (Principle III) — 404.</summary>
+    private static RouteHandlerBuilder WithEditorFlag(RouteHandlerBuilder endpoint)
+    {
+        endpoint.AddEndpointFilter(async (ctx, next) =>
+        {
+            var features = ctx.HttpContext.RequestServices.GetRequiredService<IFeatureManager>();
+            if (!await features.IsEnabledAsync("Editor"))
+                return Results.NotFound();
+            return await next(ctx);
+        });
+        return endpoint;
+    }
+
     /// <summary>Sprint 9 media surface rides the Catalog group but is additionally hidden while
     /// the <c>Media</c> flag is off (Principle III) — 404, indistinguishable from absent.</summary>
     private static RouteHandlerBuilder WithMediaFlag(RouteHandlerBuilder endpoint)
@@ -623,6 +742,24 @@ public static class CatalogEndpoints
         {
             return ApiProblems.Make(ctx, StatusCodes.Status409Conflict,
                 "catalog.file.linked", "The file is linked into other folders; remove the links first.");
+        }
+        catch (FileReferencedByEdlException ex)
+        {
+            // Feature 032 US4 (Q11): a WARNING, not a hard block — the client shows the referencing
+            // virtual EDLs and retries with ?confirm=true to proceed.
+            var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails
+            {
+                Title = "One or more virtual EDL files reference this file.",
+                Status = StatusCodes.Status409Conflict,
+            };
+            problem.Extensions["code"] = "catalog.file.referenced_by_edl";
+            problem.Extensions["referencedBy"] = ex.ReferencedBy.Select(r => new { id = r.Id, name = r.Name }).ToArray();
+            return Results.Json(problem, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (NotAnEdlFileException)
+        {
+            return ApiProblems.Make(ctx, StatusCodes.Status409Conflict,
+                "catalog.file.not_edl", "The file is not a virtual EDL.");
         }
         catch (RestoreFolderDeletedException)
         {

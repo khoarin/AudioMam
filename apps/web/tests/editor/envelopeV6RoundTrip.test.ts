@@ -55,14 +55,14 @@ describe('envelope v6 round-trip (save/reopen)', () => {
       ],
     });
     const upgraded = parse(v1); // the engine upgrade the open path runs
-    expect(upgraded.version).toBe(6);
+    expect(upgraded.version).toBe(7);
     const s = upgraded.tracks[0].segments[0];
     expect(s.gainDb).toBeUndefined(); // unity
     expect(s.pan).toBeUndefined(); // center
     expect(s.fadeInFrames).toBeUndefined(); // no fade
     expect(s.stretch).toBeUndefined(); // no stretch
     // The next save writes the upgraded (v6) document; Zod accepts it, round-trip is identity.
-    expect(edlDocumentSchema.parse(JSON.parse(serialize(upgraded))).version).toBe(6);
+    expect(edlDocumentSchema.parse(JSON.parse(serialize(upgraded))).version).toBe(7);
     expect(parse(serialize(upgraded))).toEqual(upgraded);
   });
 
@@ -70,6 +70,6 @@ describe('envelope v6 round-trip (save/reopen)', () => {
     for (const version of [1, 2, 3, 4, 5, 6]) {
       expect(() => edlDocumentSchema.parse({ version, timeline: { sampleRate: 48_000 }, tracks: [] })).not.toThrow();
     }
-    expect(() => edlDocumentSchema.parse({ version: 7, timeline: { sampleRate: 48_000 }, tracks: [] })).toThrow();
+    expect(() => edlDocumentSchema.parse({ version: 8, timeline: { sampleRate: 48_000 }, tracks: [] })).toThrow();
   });
 });

@@ -24,6 +24,9 @@ public sealed class FileEntry
     public CategoryId CategoryId { get; private set; }
     public StatusId StatusId { get; private set; }
     public MediaInfo? Media { get; private set; }
+    /// <summary>What this file IS (Sprint 22, feature 032): a normal audio asset (default — every
+    /// pre-032 file) or a virtual EDL file whose content is the client-owned envelope. Immutable.</summary>
+    public FileKind Kind { get; }
     public bool IsDeleted { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
 
@@ -42,8 +45,10 @@ public sealed class FileEntry
         bool isDeleted, DateTimeOffset? deletedAt, MediaInfo? media,
         MetadataText? description = null, MetadataText? author = null, MetadataText? editor = null,
         MetadataText? source = null, LanguageId? language = null, AirTime? airAt = null,
-        IReadOnlyCollection<Keyword>? keywords = null)
+        IReadOnlyCollection<Keyword>? keywords = null, FileKind kind = FileKind.Audio)
     {
+        if (kind == FileKind.Edl && media is not null)
+            throw new DomainException("A virtual EDL file never carries media.");
         Id = id;
         FolderId = folderId;
         Name = name;
@@ -52,6 +57,7 @@ public sealed class FileEntry
         GroupId = groupId;
         CategoryId = categoryId;
         StatusId = statusId;
+        Kind = kind;
         IsDeleted = isDeleted;
         DeletedAt = deletedAt;
         Media = media;
@@ -82,6 +88,15 @@ public sealed class FileEntry
         => new(FileId.New(), folderId, name, title, owner, group, category, status,
             isDeleted: false, deletedAt: null, media: media);
 
+    /// <summary>Create a live VIRTUAL EDL file (Sprint 22, feature 032, US4): kind = Edl, no media —
+    /// its content is the client-owned envelope, stored via the EDL side tables. Same defaulting /
+    /// validation contract as <see cref="Create"/>.</summary>
+    public static FileEntry CreateVirtualEdl(
+        FolderId folderId, FileName name, UserId owner, FileTitle? title,
+        GroupId group, CategoryId category, StatusId status)
+        => new(FileId.New(), folderId, name, title, owner, group, category, status,
+            isDeleted: false, deletedAt: null, media: null, kind: FileKind.Edl);
+
     /// <summary>Rebuild from persisted state (Infrastructure rehydration only).</summary>
     public static FileEntry Reconstitute(
         FileId id, FolderId folderId, FileName name, FileTitle? title, UserId ownerId,
@@ -89,9 +104,9 @@ public sealed class FileEntry
         bool isDeleted, DateTimeOffset? deletedAt, MediaInfo? media = null,
         MetadataText? description = null, MetadataText? author = null, MetadataText? editor = null,
         MetadataText? source = null, LanguageId? language = null, AirTime? airAt = null,
-        IReadOnlyCollection<Keyword>? keywords = null)
+        IReadOnlyCollection<Keyword>? keywords = null, FileKind kind = FileKind.Audio)
         => new(id, folderId, name, title, ownerId, groupId, categoryId, statusId, isDeleted,
-            deletedAt, media, description, author, editor, source, language, airAt, keywords);
+            deletedAt, media, description, author, editor, source, language, airAt, keywords, kind);
 
     /// <summary>Soft-delete (recoverable) — invoked by the folder-delete cascade (FR-005) and,
     /// since Sprint 10, by the per-file trash operation (feature 017 FR-009).</summary>
@@ -134,7 +149,7 @@ public sealed class FileEntry
             isDeleted: false, deletedAt: null, media: includeMedia ? source.Media : null,
             description: source.Description, author: source.Author, editor: source.Editor,
             source: source.Source, language: source.LanguageId, airAt: source.AirAt,
-            keywords: source.Keywords);
+            keywords: source.Keywords, kind: source.Kind); // an EDL copy stays an EDL (032, data-model §4.1)
 
     // --- Sprint 11 (feature 018) metadata & status operations ---
 
@@ -180,6 +195,8 @@ public sealed class FileEntry
     public void AttachRecordedMedia(MediaInfo media)
     {
         RequireLive();
+        if (Kind == FileKind.Edl)
+            throw new DomainException("A virtual EDL file never carries media."); // 032 US4
         if (Media is not null)
             throw new DomainException("File already has media; recording never overwrites existing media.");
         Media = media;

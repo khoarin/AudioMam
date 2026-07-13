@@ -208,6 +208,36 @@ export function resetEditorMocks() {
 }
 
 const editorHandlers = [
+  // Sprint 22 US4 (feature 032): virtual EDL catalog files.
+  http.post(`${base}/folders/:folderId/files/edl`, ({ params }) =>
+    HttpResponse.json(
+      { id: 'mock-edl-file-1', folderId: params.folderId, name: 'mock edl', title: null, media: null, kind: 'edl' },
+      { status: 201 },
+    ),
+  ),
+  http.get(`${base}/files/:fileId/edl`, () =>
+    HttpResponse.json({ document: { version: 7, timeline: { sampleRate: 48_000 }, tracks: [] } }),
+  ),
+  http.put(`${base}/files/:fileId/edl`, () => new HttpResponse(null, { status: 204 })),
+  // Sprint 22 US3 (feature 032): save a rendered edit master into the catalog.
+  http.post(`${base}/folders/:folderId/files/from-edit`, ({ params }) =>
+    HttpResponse.json(
+      { id: 'mock-saved-file-1', folderId: params.folderId, name: 'render', title: null, media: { format: 'pcm_wav' } },
+      { status: 201 },
+    ),
+  ),
+  // Sprint 22 US2 (feature 032): edit assets — merge bounces (internal, owner-scoped).
+  http.post(`${base}/editor/assets`, () =>
+    HttpResponse.json(
+      { id: 'mock-asset-1', durationMs: 1000, sampleRateHz: 48_000, channels: 1, bitDepth: 16, sizeBytes: 4 },
+      { status: 201 },
+    ),
+  ),
+  http.get(`${base}/editor/assets/:id/media`, () =>
+    HttpResponse.arrayBuffer(new Uint8Array([82, 73, 70, 70]).buffer, {
+      headers: { 'Content-Type': 'audio/wav' },
+    }),
+  ),
   http.get(`${base}/editor/edits`, () =>
     HttpResponse.json(
       [...editRows]

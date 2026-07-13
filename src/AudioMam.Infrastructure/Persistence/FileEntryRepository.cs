@@ -28,6 +28,7 @@ public sealed class FileEntryRepository(CatalogSession session) : IFileEntryRepo
         public Guid GroupId { get; set; }
         public Guid CategoryId { get; set; }
         public Guid StatusId { get; set; }
+        public string Kind { get; set; } = "audio";
         public bool IsDeleted { get; set; }
         public DateTime? DeletedAt { get; set; }
         public string? Description { get; set; }
@@ -63,12 +64,13 @@ public sealed class FileEntryRepository(CatalogSession session) : IFileEntryRepo
         airAt: r.AirAt is { } air
             ? AirTime.Create(new DateTimeOffset(DateTime.SpecifyKind(air, DateTimeKind.Utc)))
             : null,
-        keywords: (r.Keywords ?? []).Select(Keyword.Create).ToArray());
+        keywords: (r.Keywords ?? []).Select(Keyword.Create).ToArray(),
+        kind: FileKinds.FromWire(r.Kind));
 
     private const string SelectColumns =
         "f.id AS Id, f.folder_id AS FolderId, f.name AS Name, f.title AS Title, f.owner_id AS OwnerId, " +
         "f.group_id AS GroupId, f.category_id AS CategoryId, f.status_id AS StatusId, " +
-        "f.is_deleted AS IsDeleted, f.deleted_at AS DeletedAt, " +
+        "f.is_deleted AS IsDeleted, f.deleted_at AS DeletedAt, f.kind AS Kind, " +
         "f.description AS Description, f.author AS Author, f.editor AS Editor, f.source AS Source, " +
         "f.language_id AS LanguageId, f.air_at AS AirAt, " +
         "(SELECT COALESCE(array_agg(k.keyword ORDER BY k.keyword), '{}') " +
@@ -134,8 +136,8 @@ public sealed class FileEntryRepository(CatalogSession session) : IFileEntryRepo
         {
             await tx.Connection!.ExecuteAsync(new CommandDefinition(
                 "INSERT INTO catalog.files " +
-                "(id, folder_id, name, name_key, title, owner_id, group_id, category_id, status_id, is_deleted) " +
-                "VALUES (@id, @folderId, @name, @nameKey, @title, @ownerId, @groupId, @categoryId, @statusId, false)",
+                "(id, folder_id, name, name_key, title, owner_id, group_id, category_id, status_id, kind, is_deleted) " +
+                "VALUES (@id, @folderId, @name, @nameKey, @title, @ownerId, @groupId, @categoryId, @statusId, @kind, false)",
                 new
                 {
                     id = file.Id.Value,
@@ -147,6 +149,7 @@ public sealed class FileEntryRepository(CatalogSession session) : IFileEntryRepo
                     groupId = file.GroupId.Value,
                     categoryId = file.CategoryId.Value,
                     statusId = file.StatusId.Value,
+                    kind = FileKinds.ToWire(file.Kind),
                 },
                 tx, cancellationToken: ct));
             await tx.ReleaseAsync("file_insert", ct);

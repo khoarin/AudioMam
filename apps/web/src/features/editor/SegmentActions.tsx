@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronFirst, ChevronLast, Copy, Disc, Flag, Lock, LockOpen, Scissors, SplitSquareHorizontal, Trash2, Volume1 } from 'lucide-react';
+import { ChevronFirst, ChevronLast, Combine, Copy, Disc, Flag, Loader2, Lock, LockOpen, Scissors, SplitSquareHorizontal, Trash2, Volume1 } from 'lucide-react';
 import { useEditorStore } from './editorStore';
 import { useSelectionStore } from './selectionStore';
 import { useClipboardStore } from './clipboardStore';
@@ -7,6 +8,8 @@ import { useTransport } from './useTransport';
 import { PREVIEW_WINDOW_SECONDS, headTailRange } from './engine/headTailPreview';
 import { findSegment, segmentLength, type SegmentColor } from './engine/edlModel';
 import { startPunchRerecord } from './punchRerecord';
+import { mergeSelectionRefs } from './mergeEdit';
+import { CrossfadeControls } from './CrossfadeControls';
 import { ProcessingControls } from './ProcessingControls';
 import { SegmentColorPicker } from './SegmentColorPicker';
 import { SegmentRenameField } from './SegmentRenameField';
@@ -32,6 +35,8 @@ export interface SegmentActionsProps {
  */
 export function SegmentActions({ getSamples, warmSamples }: Readonly<SegmentActionsProps>) {
   const { t } = useTranslation();
+  const [mergePending, setMergePending] = useState(false);
+  const [mergeNotice, setMergeNotice] = useState<string | null>(null);
   const selected = useSelectionStore((s) => s.selected);
   const edl = useEditorStore((s) => s.edl);
   const hasClipboard = useClipboardStore((s) => s.payload !== null);
@@ -107,6 +112,31 @@ export function SegmentActions({ getSamples, warmSamples }: Readonly<SegmentActi
           <Volume1 aria-hidden className="size-3.5" /> {t('editor.segment.trimSilence')}
         </TooltipButton>
       )}
+      {/* Merge (Sprint 22 US2): flatten the selection into ONE asset-backed segment — a render +
+          upload round-trip; failure leaves the timeline unchanged (FR-016). Needs ≥ 2 members. */}
+      {selected.length >= 2 && (
+        <TooltipButton
+          label={t('editor.merge.action')}
+          className={btn}
+          disabled={allLocked || mergePending}
+          onClick={() => {
+            setMergePending(true);
+            setMergeNotice(null);
+            void mergeSelectionRefs(selected)
+              .then((outcome) => {
+                if (outcome === 'refused') setMergeNotice(t('editor.merge.refused'));
+                else if (outcome === 'failed') setMergeNotice(t('editor.merge.failed'));
+              })
+              .finally(() => setMergePending(false));
+          }}
+        >
+          {mergePending ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Combine aria-hidden className="size-3.5" />}
+          {mergePending ? t('editor.merge.pending') : t('editor.merge.action')}
+        </TooltipButton>
+      )}
+      <output aria-live="polite" className="text-destructive text-xs">
+        {mergeNotice}
+      </output>
       <TooltipButton
         label={allLocked ? t('editor.segment.unlock') : t('editor.segment.lock')}
         className={btn}
@@ -137,6 +167,13 @@ export function SegmentActions({ getSamples, warmSamples }: Readonly<SegmentActi
         getSamples={getSamples}
         warmSamples={warmSamples}
         selectionSourceIds={[...new Set(segments.map((s) => s!.sourceFileId))]}
+      />
+      {/* Crossfade with the previous segment (Sprint 22 US1): create / duration / curve / remove. */}
+      <CrossfadeControls
+        single={single}
+        singleSeg={singleSeg}
+        allLocked={allLocked}
+        sampleRate={edl.timeline.sampleRate}
       />
     </div>
   );

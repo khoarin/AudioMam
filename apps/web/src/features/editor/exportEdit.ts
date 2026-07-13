@@ -13,6 +13,7 @@ import {
   type SourceResolver,
 } from './engine/renderEdit';
 import { EXPORT_EXTENSION, type ExportFormat } from './exportTypes';
+import { sourceMediaUrl } from './engine/assetSources';
 
 /**
  * Editor export orchestration (feature 029 US1). Ties the client render to the delivery endpoint:
@@ -21,7 +22,6 @@ import { EXPORT_EXTENSION, type ExportFormat } from './exportTypes';
  * Deps are injectable so the flow is unit/component-testable without Web Audio or the network.
  */
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
 /** A stable, localizable reason an export could not be produced. */
 export type ExportErrorReason =
@@ -66,7 +66,7 @@ export interface ExportDeps {
 export function buildResolver(sourceInfo: ExportContext['sourceInfo']): SourceResolver {
   return (id) => {
     const format = sourceInfo[id]?.format as MediaFormat | undefined;
-    return format ? { url: `${API_BASE}/files/${id}/media`, format } : null;
+    return format ? { url: sourceMediaUrl(id), format } : null;
   };
 }
 

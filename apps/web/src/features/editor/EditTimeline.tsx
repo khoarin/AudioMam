@@ -4,7 +4,7 @@ import { AudioWaveform } from 'lucide-react';
 import { TrackHeader } from '@components/editor/TrackHeader';
 import { TrackLane } from '@components/editor/TrackLane';
 import type { EditorTrack } from './mockEditorContent';
-import { type Edl, type Track, segmentLength } from './engine/edlModel';
+import { type Edl, type Track, crossfadeOverlapFrames, segmentLength } from './engine/edlModel';
 import { ensureSamples, getCachedSamples } from './engine/sampleCache';
 import { PREVIEW_WINDOW_SECONDS, headTailRange } from './engine/headTailPreview';
 import { useEditorStore } from './editorStore';
@@ -24,6 +24,7 @@ import { AddTrackControl } from './AddTrackControl';
 import { TrackControls } from './TrackControls';
 import { LassoOverlay } from './LassoOverlay';
 import { SegmentActions } from './SegmentActions';
+import { OverlapChooser } from './OverlapChooser';
 import { useEditorShortcuts } from './useEditorShortcuts';
 import type { LaneGeometry } from './engine/selection';
 
@@ -215,7 +216,9 @@ export function EditTimeline() {
         <TrackFocusControls trackIndex={activeTrackIndex} />
         <AddTrackControl />
         <SelectionControls />
-        <SegmentActions getSamples={getSamples} warmSamples={warmSamples} />
+        {/* Sprint 22 US5: the inline overlap chooser floats over the timeline while parked. */}
+      <OverlapChooser />
+      <SegmentActions getSamples={getSamples} warmSamples={warmSamples} />
       </div>
 
       {/* One scroll region: ruler + every lane scroll together (single bottom scrollbar). */}
@@ -300,12 +303,21 @@ export function EditTimeline() {
                           onRequestMove={(positionFrames) =>
                             requestMove(track.index, segment.id, positionFrames)
                           }
+                          onRequestMoveCommit={(positionFrames) =>
+                            useEditorStore.getState().commitPlacement(track.index, segment.id, positionFrames)
+                          }
                           onNavigateMarker={(projectFrame) => seek(projectFrame)}
                           onPreview={(edge) => {
                             const r = headTailRange(segment, edge, Math.round(PREVIEW_WINDOW_SECONDS * sampleRate));
                             playRange(r.startFrames, r.endFrames);
                           }}
                           stretchPending={stretchPendingIds.includes(segment.id)}
+                          crossfadeFrames={
+                            segment.crossfadeCurve !== undefined ? crossfadeOverlapFrames(track, segment.id) : 0
+                          }
+                          onRequestCrossfadeDuration={(frames) =>
+                            useEditorStore.getState().setCrossfadeDuration(track.index, segment.id, frames)
+                          }
                         />
                       ))
                     ) : (

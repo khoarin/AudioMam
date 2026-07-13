@@ -80,6 +80,12 @@ builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IMediaStore,
 builder.Services.AddSingleton<AudioMam.Domain.Catalog.Ports.IAudioFormatReader,
     AudioMam.Infrastructure.Media.AudioFormatReader>();
 builder.Services.AddScoped<ImportFileHandler>();
+// Sprint 22 US3 (feature 032): save a client-rendered edit master INTO the catalog (mirror of Export).
+builder.Services.AddScoped<AudioMam.Application.Catalog.SaveRenderedEdit.SaveRenderedEditHandler>();
+// Sprint 22 US4 (feature 032): virtual EDL catalog files (save / reopen / in-place re-save).
+builder.Services.AddScoped<AudioMam.Application.Catalog.SaveVirtualEdl.SaveVirtualEdlHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.UpdateVirtualEdl.UpdateVirtualEdlHandler>();
+builder.Services.AddScoped<AudioMam.Application.Catalog.GetVirtualEdl.GetVirtualEdlHandler>();
 builder.Services.AddScoped<AudioMam.Application.Catalog.AttachRecording.AttachRecordingHandler>();
 builder.Services.AddScoped<AudioMam.Application.Catalog.OpenMediaStream.OpenMediaStreamHandler>();
 
@@ -164,6 +170,9 @@ builder.Services.AddScoped<AudioMam.Application.Editor.DeleteEdit.DeleteEditHand
 // watch-folder store (singletons, above); the watch-folder path audits the saved edit via V11.
 builder.Services.AddScoped<AudioMam.Application.Editor.ExportEditDownload.ExportEditDownloadHandler>();
 builder.Services.AddScoped<AudioMam.Application.Editor.ExportEditToWatchFolder.ExportEditToWatchFolderHandler>();
+// Editor assets (feature 032, US2): owner-scoped merge bounces — internal to the editor, not catalog files.
+builder.Services.AddScoped<AudioMam.Application.Editor.SaveEditAsset.SaveEditAssetHandler>();
+builder.Services.AddScoped<AudioMam.Application.Editor.GetEditAssetMedia.GetEditAssetMediaHandler>();
 
 // --- Cookie authentication (Sprint 0 session); API returns 401/403 instead of redirects ---
 builder.Services

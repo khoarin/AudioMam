@@ -6,7 +6,9 @@ using AudioMam.Domain.Identity;
 
 namespace AudioMam.Application.Catalog.TrashFileEntry;
 
-public sealed record TrashFileEntryCommand(Guid FileId, Guid ActorId);
+/// <summary>`Confirm` (feature 032 US4, Q11) acknowledges the virtual-EDL-reference WARNING and
+/// bypasses only that check — the link/status hard blocks always apply.</summary>
+public sealed record TrashFileEntryCommand(Guid FileId, Guid ActorId, bool Confirm = false);
 
 /// <summary>
 /// Soft-deletes a single live file to the recoverable trash (feature 017 US3, FR-009). Requires
@@ -22,6 +24,7 @@ public sealed class TrashFileEntryHandler(
     IFolderRepository folders,
     IFolderAccessEvaluator access,
     IReferenceDataReader references,
+    IFileEdlRepository edl,
     IFileHistoryRepository history,
     IUnitOfWork uow,
     TimeProvider clock)
@@ -48,6 +51,16 @@ public sealed class TrashFileEntryHandler(
 
         if (await references.GetStatusAsync(file.StatusId, ct) is { IsProtected: true } protectedStatus)
             throw new StatusProtectedException(cmd.FileId, protectedStatus.Code);
+
+        // Feature 032 US4 (Q11): a source a live virtual EDL still references WARNS (409) — the
+        // user confirms to proceed (no silent break, no hard block); a later reopen reports the
+        // missing source. `Confirm` bypasses ONLY this check.
+        if (!cmd.Confirm && await edl.HasReferencesToFileAsync(file.Id, ct))
+        {
+            var referrers = await edl.ListReferencingAsync(file.Id, ct);
+            throw new FileReferencedByEdlException(
+                cmd.FileId, referrers.Select(r => (r.FileId.Value, r.Name)).ToArray());
+        }
 
         var now = clock.GetUtcNow();
         file.MarkDeleted(now);

@@ -8,8 +8,9 @@ RUN dotnet publish src/AudioMam.Api/AudioMam.Api.csproj -c Release -o /app/publi
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # FFmpeg (with libmp3lame) powers the Sprint 12 download/export transcode (feature 019, research §1).
+# curl is used by the compose healthcheck to probe /api/health/live.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ffmpeg curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .

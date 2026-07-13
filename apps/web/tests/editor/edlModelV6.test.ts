@@ -79,8 +79,8 @@ const seg = (edl: Edl, id = 'seg-1'): Segment => {
 
 describe('envelope v6 core', () => {
   it('EDL_VERSION is 6 and a fresh edit carries it', () => {
-    expect(EDL_VERSION).toBe(6);
-    expect(newEdit(SR).version).toBe(6);
+    expect(EDL_VERSION).toBe(7);
+    expect(newEdit(SR).version).toBe(7);
   });
 
   it('parse upgrades v1..v5 to v6 with processing fields absent (defaults) and older defaults applied', () => {
@@ -92,7 +92,7 @@ describe('envelope v6 core', () => {
       ],
     });
     const fromV1 = parse(v1);
-    expect(fromV1.version).toBe(6);
+    expect(fromV1.version).toBe(7);
     expect(fromV1.tracks[0].outputLevelDb).toBe(0); // v3 default still applied
     const s1 = fromV1.tracks[0].segments[0];
     expect(s1.gainDb).toBeUndefined();
@@ -109,7 +109,7 @@ describe('envelope v6 core', () => {
       ],
     });
     const fromV5 = parse(v5);
-    expect(fromV5.version).toBe(6);
+    expect(fromV5.version).toBe(7);
     expect(fromV5.tracks[0].segments[0].markers).toEqual([{ frameInSource: 10 }]); // v5 data kept
     expect(fromV5.tracks[0].segments[0].stretch).toBeUndefined();
   });
@@ -120,7 +120,7 @@ describe('envelope v6 core', () => {
   });
 
   it('rejects an unknown version', () => {
-    expect(() => parse(JSON.stringify({ version: 7, timeline: { sampleRate: SR }, tracks: [] }))).toThrow();
+    expect(() => parse(JSON.stringify({ version: 8, timeline: { sampleRate: SR }, tracks: [] }))).toThrow();
   });
 
   it('validateEdl rejects out-of-range processing fields', () => {

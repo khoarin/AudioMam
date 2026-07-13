@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { FileAudio } from 'lucide-react';
 import type { FileEntry } from '@lib/apiClient';
 import { cn } from '@lib/utils';
-import { EmptyFileBadge } from './browser/modes/shared';
+import { EmptyFileBadge, VirtualEdlBadge } from './browser/modes/shared';
 import { FileActionsMenu } from './browser/FileActionsMenu';
 import { LinkBadge } from './LinkBadge';
 import { useTreeContext } from './treeContext';
@@ -63,7 +63,7 @@ export function FileTreeLeaf({ file, level, parentId }: Readonly<FileTreeLeafPro
           {file.name}
         </span>
         {file.linkId && <LinkBadge />}
-        {!file.media && <EmptyFileBadge />}
+        {file.kind === 'edl' ? <VirtualEdlBadge /> : !file.media && <EmptyFileBadge />}
         {/* Revealed on hover / row-focus / menu-open; click is stopped so activating the menu never
             moves tree focus (016 row-click semantics preserved, FR-008). */}
         <span
