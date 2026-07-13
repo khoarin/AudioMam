@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteEdit, listEdits, renameEdit, saveEdit } from '@lib/apiClient';
+import { deleteEdit, listEdits, renameEdit, saveEdit } from '@lib/api';
 
 /**
  * TanStack Query hooks for the caller's saved edits (Sprint 15, feature 023). Mirrors the Search /

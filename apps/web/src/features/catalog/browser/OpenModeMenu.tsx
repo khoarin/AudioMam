@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { FileText, Headphones, PanelsTopLeft, Radio, SquareArrowOutUpRight } from 'lucide-react';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import {
   DropdownMenuSub,
   DropdownMenuSubContent,

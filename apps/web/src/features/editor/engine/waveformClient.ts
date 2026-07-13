@@ -1,4 +1,4 @@
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 import { type DecodedAudio, type Peaks, computePeaks, decodeToChannels } from './waveform';
 import { isPhaseInverted } from './phaseAnalysis';
 

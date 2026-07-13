@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { ResultSort, SearchResult } from '@lib/apiClient';
+import type { ResultSort, SearchResult } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { SEARCH_MIN_LENGTH } from '../api';
 import { DEFAULT_VIEW, visibleColumns } from './resultColumns';

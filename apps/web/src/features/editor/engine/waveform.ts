@@ -1,4 +1,4 @@
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 
 /**
  * Waveform decode + peak computation for the editor (Sprint 15, feature 023).

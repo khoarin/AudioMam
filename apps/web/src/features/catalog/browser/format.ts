@@ -1,4 +1,4 @@
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 
 /** Format a media duration as mm:ss (whole minutes are not wrapped: 62 min → "62:03"). */
 export function formatDurationMs(durationMs: number): string {

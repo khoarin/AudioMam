@@ -4,7 +4,7 @@ import { usePanelLayoutStore } from '@features/shell/panelLayoutStore';
 import { useToolbarStore } from '@features/shell/toolbarStore';
 import { BUILTIN_WORKSPACE_ID, useWorkspaceStore } from '@features/shell/workspaces/workspaceStore';
 import { resetWorkspaceMocks } from '@/mocks/handlers';
-import type { Workspace, WorkspaceSnapshotEnvelope } from '@lib/apiClient';
+import type { Workspace, WorkspaceSnapshotEnvelope } from '@lib/api';
 
 /** A valid envelope whose layout carries exactly the given panels (mock-dock serialized shape). */
 export function envelopeWith(panelIds: string[]): WorkspaceSnapshotEnvelope {

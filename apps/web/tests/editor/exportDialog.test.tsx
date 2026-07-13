@@ -19,8 +19,8 @@ vi.mock('@features/editor/engine/renderEdit', async (orig) => ({
 
 const exportEditDownload = vi.fn(async () => new Blob(['rendition'], { type: 'audio/mpeg' }));
 const exportEditToWatchFolder = vi.fn(async () => ({ exportedAs: 'My Edit-20260711Z', format: 'bwf' }));
-vi.mock('@lib/apiClient', async (orig) => ({
-  ...(await orig<typeof import('@lib/apiClient')>()),
+vi.mock('@lib/api', async (orig) => ({
+  ...(await orig<typeof import('@lib/api')>()),
   exportEditDownload: (...a: unknown[]) => exportEditDownload(...a),
   exportEditToWatchFolder: (...a: unknown[]) => exportEditToWatchFolder(...a),
 }));

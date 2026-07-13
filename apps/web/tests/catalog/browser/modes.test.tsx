@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '../../test-utils';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { DetailList } from '@features/catalog/browser/modes/DetailList';
 import { MosaicGrid } from '@features/catalog/browser/modes/MosaicGrid';
 import { SnippetList } from '@features/catalog/browser/modes/SnippetList';

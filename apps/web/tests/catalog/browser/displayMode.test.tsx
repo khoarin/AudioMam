@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-utils';
 import { server } from '@/mocks/server';
 import { resetWorkspaceMocks } from '@/mocks/handlers';
-import type { WorkspaceUiState } from '@lib/apiClient';
+import type { WorkspaceUiState } from '@lib/api';
 import { BrowserPanel } from '@features/catalog/browser/BrowserPanel';
 import { useSelectedFolderStore } from '@features/catalog/browser/selectedFolderStore';
 

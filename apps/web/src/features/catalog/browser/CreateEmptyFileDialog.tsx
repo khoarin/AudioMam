@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ApiError, createFileEntry } from '@lib/apiClient';
+import { ApiError, createFileEntry } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { Button } from '@components/ui/button';
 import {

@@ -1,4 +1,4 @@
-import type { FileEntry, MediaFormat } from '@lib/apiClient';
+import type { FileEntry, MediaFormat } from '@lib/api';
 import { useEditorStore } from './editorStore';
 import type { DecodedAudio } from './engine/waveform';
 import { computeSourceAnalysis } from './engine/waveformClient';

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Undo2 } from 'lucide-react';
-import { ApiError } from '@lib/apiClient';
-import type { TrashEntry } from '@lib/apiClient';
+import { ApiError } from '@lib/api';
+import type { TrashEntry } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { Button } from '@components/ui/button';
 import { useRestoreFile, useTrash } from '../api';

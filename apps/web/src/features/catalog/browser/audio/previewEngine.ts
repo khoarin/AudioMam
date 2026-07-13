@@ -1,4 +1,4 @@
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 
 const base = import.meta.env.VITE_API_BASE ?? '/api';
 

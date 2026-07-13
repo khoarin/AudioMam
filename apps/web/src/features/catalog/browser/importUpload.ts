@@ -1,5 +1,5 @@
-import type { FileEntry } from '@lib/apiClient';
-import { ApiError } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
+import { ApiError } from '@lib/api';
 import type { UploadRequest } from './uploadQueueStore';
 
 const base = import.meta.env.VITE_API_BASE ?? '/api';

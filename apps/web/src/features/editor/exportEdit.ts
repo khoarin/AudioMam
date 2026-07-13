@@ -1,9 +1,9 @@
-import type { EditExportResult, MediaFormat } from '@lib/apiClient';
+import type { EditExportResult, MediaFormat } from '@lib/api';
 import {
   ApiError,
   exportEditDownload as apiExportEditDownload,
   exportEditToWatchFolder as apiExportEditToWatchFolder,
-} from '@lib/apiClient';
+} from '@lib/api';
 import type { Edl } from './engine/edlModel';
 import {
   EmptyEditError,

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Folder } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
 
 /**
  * Session-only client state: what the File browser panel is showing. Normally the folder the user

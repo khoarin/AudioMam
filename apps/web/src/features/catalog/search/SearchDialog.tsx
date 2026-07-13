@@ -8,7 +8,7 @@ import {
   type SearchResult,
   type ResultViewPreference,
   type SearchDefinitionPayload,
-} from '@lib/apiClient';
+} from '@lib/api';
 import {
   Dialog,
   DialogContent,

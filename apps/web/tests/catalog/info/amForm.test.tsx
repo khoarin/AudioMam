@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import i18n from '@i18n';
 import { server } from '@/mocks/server';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { AmForm } from '@features/catalog/info/AmForm';
 import { InfoDockPanel } from '@features/catalog/info/InfoDockPanel';
 import { useFileSelectionStore } from '@features/catalog/browser/selectionStore';

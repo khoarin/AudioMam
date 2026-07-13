@@ -23,7 +23,7 @@ import { WaveformView } from './WaveformView';
 import { PhaseFixAction } from './PhaseFixAction';
 import type { Peaks } from './engine/waveform';
 import type { SourceInfo } from './editorStore';
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 
 /** Horizontal scale: CSS pixels per second of timeline (fixed default; zoom is Sprint 16). */
 export const EDITOR_PX_PER_SECOND = 50;

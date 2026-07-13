@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@i18n';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { usePreviewStore } from '@features/catalog/browser/previewStore';
 import { PreviewBar } from '@features/catalog/browser/PreviewBar';
 import { PreviewButton } from '@features/catalog/browser/PreviewButton';

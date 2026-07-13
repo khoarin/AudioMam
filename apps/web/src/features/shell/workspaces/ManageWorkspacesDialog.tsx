@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { WorkspaceSummary } from '@lib/apiClient';
+import type { WorkspaceSummary } from '@lib/api';
 import { Button } from '@components/ui/button';
 import {
   Dialog,

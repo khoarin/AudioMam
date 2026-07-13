@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@lib/apiClient';
+import { ApiError } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { Button } from '@components/ui/button';
 import { useLogout } from '@features/auth/useAuth';

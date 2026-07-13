@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FolderPlus, Trash2 } from 'lucide-react';
-import type { Folder } from '@lib/apiClient';
-import { ApiError } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
+import { ApiError } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { cn } from '@lib/utils';
 import { Button } from '@components/ui/button';

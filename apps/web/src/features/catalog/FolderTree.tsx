@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Folder } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
 import { TreeContext, type TreeContextValue } from './treeContext';
 import { FolderTreeItem } from './FolderTreeItem';
 

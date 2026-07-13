@@ -1,4 +1,4 @@
-import { ApiError, type FileEntry, type Folder, createFolder, listRootFolders } from '@lib/apiClient';
+import { ApiError, type FileEntry, type Folder, createFolder, listRootFolders } from '@lib/api';
 
 /**
  * Recording persistence clients (Sprint 19, feature 027). Two destination paths (data-model §3):

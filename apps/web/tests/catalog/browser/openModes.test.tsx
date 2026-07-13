@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@i18n';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { DetailList } from '@features/catalog/browser/modes/DetailList';
 import { ProductionPlaceholder } from '@features/catalog/browser/ProductionPlaceholder';
 import { OnAirPlaceholder } from '@features/catalog/browser/OnAirPlaceholder';

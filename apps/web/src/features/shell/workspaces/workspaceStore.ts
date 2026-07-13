@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { WorkspaceSnapshotEnvelope } from '@lib/apiClient';
+import type { WorkspaceSnapshotEnvelope } from '@lib/api';
 
 /**
  * Session-only workspace state (§III — never persisted, no server data beyond the baseline copy):

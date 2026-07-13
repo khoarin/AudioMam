@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { File as FileIcon, Folder as FolderIcon } from 'lucide-react';
-import type { Folder } from '@lib/apiClient';
-import { ApiError } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
+import { ApiError } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { List, ListEmpty, ListItem } from '@components/ui/list';
 import { useFolderContents } from './api';

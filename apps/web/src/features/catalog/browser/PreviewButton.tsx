@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Play, Square } from 'lucide-react';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { cn } from '@lib/utils';
 import { usePreviewStore } from './previewStore';
 

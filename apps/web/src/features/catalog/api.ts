@@ -30,7 +30,7 @@ import {
   type SearchFilters,
   type ResultSort,
   type SearchDefinitionPayload,
-} from '@lib/apiClient';
+} from '@lib/api';
 import { searchResponseSchema } from './search/searchSchemas';
 
 /**

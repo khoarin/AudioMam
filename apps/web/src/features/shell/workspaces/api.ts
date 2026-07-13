@@ -8,7 +8,7 @@ import {
   setDefaultWorkspace,
   setWorkspaceUiState,
   updateWorkspace,
-} from '@lib/apiClient';
+} from '@lib/api';
 
 /**
  * Server state for Workspaces. Workspace lists/snapshots/ui-state live ONLY in TanStack Query

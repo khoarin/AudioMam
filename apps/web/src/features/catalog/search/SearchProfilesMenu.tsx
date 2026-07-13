@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Pencil, X } from 'lucide-react';
 import { Input } from '@components/ui/input';
-import type { SearchDefinitionPayload, SearchProfile } from '@lib/apiClient';
+import type { SearchDefinitionPayload, SearchProfile } from '@lib/api';
 import { useDeleteProfile, useRenameProfile, useSaveProfile, useSearchProfiles } from '../api';
 
 /**

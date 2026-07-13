@@ -1,4 +1,4 @@
-import { ApiError, getEdit, getFile, getVirtualEdl, type FileEntry, type MediaFormat } from '@lib/apiClient';
+import { ApiError, getEdit, getFile, getVirtualEdl, type FileEntry, type MediaFormat } from '@lib/api';
 import { type EdlDocument, edlDocumentSchema } from './editorSchemas';
 import { type SourceInfo, useEditorStore } from './editorStore';
 import { DEFAULT_PEAK_BUCKETS } from './bringIn';

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { Folder } from '@lib/apiClient';
-import { ApiError } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
+import { ApiError } from '@lib/api';
 import { errorCodeToI18nKey } from '@lib/errors';
 import { Button } from '@components/ui/button';
 import {

@@ -1,4 +1,4 @@
-import { type FileEntry, type MediaFormat, saveRenderedEdit } from '@lib/apiClient';
+import { type FileEntry, type MediaFormat, saveRenderedEdit } from '@lib/api';
 import type { Edl } from './engine/edlModel';
 import { renderEditToWav, renderRange, renderSegment } from './engine/renderEdit';
 import { sourceMediaUrl } from './engine/assetSources';

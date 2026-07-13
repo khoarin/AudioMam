@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { FileEntry } from '@lib/apiClient';
-import { ApiError } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
+import { ApiError } from '@lib/api';
 
 /** Client-enforced drop limits (spec FR-013; the server cannot see a "drop" — analysis U1). */
 export const MAX_FILES_PER_DROP = 20;

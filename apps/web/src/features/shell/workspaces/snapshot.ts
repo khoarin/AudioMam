@@ -1,5 +1,5 @@
 import type { DockviewApi, SerializedDockview } from 'dockview-react';
-import type { WorkspaceSnapshotEnvelope, WorkspaceToolbarSnapshot } from '@lib/apiClient';
+import type { WorkspaceSnapshotEnvelope, WorkspaceToolbarSnapshot } from '@lib/api';
 
 /**
  * The single owner of the workspace snapshot envelope invariant (013):

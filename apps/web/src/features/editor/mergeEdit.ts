@@ -1,4 +1,4 @@
-import { type EditAssetDto, type MediaFormat, uploadEditAsset } from '@lib/apiClient';
+import { type EditAssetDto, type MediaFormat, uploadEditAsset } from '@lib/api';
 import {
   type SegmentRef,
   mergeExtent,

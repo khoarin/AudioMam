@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getWorkspace } from '@lib/apiClient';
+import { getWorkspace } from '@lib/api';
 import { useFeatureFlag } from '@features/featureFlags/useFeatureFlag';
 import { useDockApi } from '../dockApi';
 import { useUiState, useWorkspaces, workspaceKeys } from './api';

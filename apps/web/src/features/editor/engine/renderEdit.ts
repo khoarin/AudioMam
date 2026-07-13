@@ -1,4 +1,4 @@
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 import { type Edl, type Segment, segmentDbToGain, segmentLength } from './edlModel';
 import { scaledFadeTable } from './curves';
 import { type ScheduleEntry, buildSchedule, editEndFrames, trackOutputGains } from './playbackSchedule';
@@ -33,9 +33,12 @@ export class EmptyEditError extends Error {
 
 /** A segment references a source the user cannot read / that is unavailable (FR-010 / FR-007). */
 export class UnresolvedSourceError extends Error {
-  constructor(public readonly sourceFileId: string) {
+  readonly sourceFileId: string;
+
+  constructor(sourceFileId: string) {
     super('unresolved-source');
     this.name = 'UnresolvedSourceError';
+    this.sourceFileId = sourceFileId;
   }
 }
 

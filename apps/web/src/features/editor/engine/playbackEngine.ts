@@ -5,7 +5,7 @@ import { getStretched } from './timeStretch';
 import { type DecodedAudio, decodeToChannels } from './waveform';
 import { frameLevel } from './liveMeter';
 import type { StereoLevel } from './recordingSession';
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 
 /**
  * Web-Audio playback glue for the editor (Sprint 16, feature 024).

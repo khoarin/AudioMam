@@ -7,7 +7,7 @@ import {
   hasUnresolved,
   unresolvedStopFrames,
 } from './engine/playbackSchedule';
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 import { sourceMediaUrl } from './engine/assetSources';
 
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Folder as FolderIcon } from 'lucide-react';
-import type { Folder } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
 import { cn } from '@lib/utils';
 import { useFolderContents, useFolderRoots } from '@features/catalog/api';
 

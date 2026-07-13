@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { SearchDefinitionPayload, SearchHistoryEntry } from '@lib/apiClient';
+import type { SearchDefinitionPayload, SearchHistoryEntry } from '@lib/api';
 import { useClearHistory, useSearchHistory } from '../api';
 
 /**

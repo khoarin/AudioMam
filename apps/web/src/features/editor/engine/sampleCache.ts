@@ -8,7 +8,7 @@
  * view state only — never persisted; cleared with the edit. Decode is injectable for tests.
  */
 
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 import { type DecodedAudio, decodeToChannels } from './waveform';
 import { sourceMediaUrl } from './assetSources';
 

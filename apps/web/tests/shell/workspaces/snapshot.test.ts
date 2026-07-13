@@ -7,7 +7,7 @@ import {
   snapshotsEqual,
   applySnapshot,
 } from '@features/shell/workspaces/snapshot';
-import type { WorkspaceSnapshotEnvelope } from '@lib/apiClient';
+import type { WorkspaceSnapshotEnvelope } from '@lib/api';
 
 /** A minimal fake DockviewApi: toJSON returns the given layout; fromJSON records what it was given. */
 function fakeApi(layout: Record<string, unknown>) {

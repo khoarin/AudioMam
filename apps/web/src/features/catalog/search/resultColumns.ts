@@ -1,4 +1,4 @@
-import type { ResultViewPreference, SearchResult } from '@lib/apiClient';
+import type { ResultViewPreference, SearchResult } from '@lib/api';
 import { formatMmSs } from './duration';
 
 /**

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@i18n';
-import type { SearchResult } from '@lib/apiClient';
+import type { SearchResult } from '@lib/api';
 import { SearchResultList } from '@features/catalog/search/SearchResultList';
 
 /**

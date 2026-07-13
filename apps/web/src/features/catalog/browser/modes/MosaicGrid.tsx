@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { FileAudio } from 'lucide-react';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { cn } from '@lib/utils';
 import { formatDurationMs } from '../format';
 import { FileActionsMenu } from '../FileActionsMenu';

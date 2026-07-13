@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import type { FileEntry } from '@lib/apiClient';
-import { ApiError } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
+import { ApiError } from '@lib/api';
 import {
   MAX_FILES_PER_DROP,
   MAX_FILE_BYTES,

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { Folder } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
 import { useCreateFolder } from './api';
 import { FolderNameDialog } from './FolderNameDialog';
 

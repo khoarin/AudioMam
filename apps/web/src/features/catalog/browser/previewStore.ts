@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { startPlayback } from './audio/previewEngine';
 import type { PlaybackHandle } from './audio/previewEngine';
 

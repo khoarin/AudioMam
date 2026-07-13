@@ -4,7 +4,7 @@ import { useSelectionStore } from '@features/editor/selectionStore';
 import { useTransportStore } from '@features/editor/transportStore';
 import { openVirtualEdl } from '@features/editor/openEdit';
 import { referencedFileIdsOf, resaveVirtualEdl, saveVirtualEdlAs } from '@features/editor/virtualEdl';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 
 /**
  * Sprint 22 US4 (T048, editor half) — the virtual-EDL flows: save binds the edit to the created

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 import { type Peaks, computePeaks } from './waveform';
 import { isPhaseInverted } from './phaseAnalysis';
 

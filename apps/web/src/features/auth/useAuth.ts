@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getSession, login, logout } from '@lib/apiClient';
+import { getSession, login, logout } from '@lib/api';
 
 const sessionKey = ['session'] as const;
 

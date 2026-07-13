@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { FileAudio } from 'lucide-react';
-import type { FileEntry } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
 import { cn } from '@lib/utils';
 import { EmptyFileBadge, VirtualEdlBadge } from './browser/modes/shared';
 import { FileActionsMenu } from './browser/FileActionsMenu';

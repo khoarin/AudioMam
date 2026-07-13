@@ -8,8 +8,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const listRootFolders = vi.fn();
 const createFolder = vi.fn();
-vi.mock('@lib/apiClient', async (importActual) => ({
-  ...(await importActual<typeof import('@lib/apiClient')>()),
+vi.mock('@lib/api', async (importActual) => ({
+  ...(await importActual<typeof import('@lib/api')>()),
   listRootFolders: (...a: unknown[]) => listRootFolders(...a),
   createFolder: (...a: unknown[]) => createFolder(...a),
 }));
@@ -17,7 +17,7 @@ vi.mock('@lib/apiClient', async (importActual) => ({
 const { findOrCreateRecordingsFolder, savePunchTake, punchTakeFileName, RECORDINGS_FOLDER_NAME } = await import(
   '@features/editor/recording/recordingApi'
 );
-const { ApiError } = await import('@lib/apiClient');
+const { ApiError } = await import('@lib/api');
 
 const RECORDINGS = { id: 'fold-rec', name: 'Recordings', parentId: null, ownerId: 'o', isPersonal: false };
 const OTHER = { id: 'fold-x', name: 'Music', parentId: null, ownerId: 'o', isPersonal: false };

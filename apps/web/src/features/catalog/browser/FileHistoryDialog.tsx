@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { FieldChange, FileEntry, FileHistoryEntry } from '@lib/apiClient';
+import type { FieldChange, FileEntry, FileHistoryEntry } from '@lib/api';
 import {
   Dialog,
   DialogContent,

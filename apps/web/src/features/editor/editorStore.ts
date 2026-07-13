@@ -78,7 +78,7 @@ import {
 import { useTransportStore } from './transportStore';
 import type { EdlDocument } from './editorSchemas';
 import type { Peaks } from './engine/waveform';
-import type { MediaFormat } from '@lib/apiClient';
+import type { MediaFormat } from '@lib/api';
 
 /** The minimal source facts the editor needs to place a whole-file segment (from `MediaInfo`). */
 export interface EditorSource {

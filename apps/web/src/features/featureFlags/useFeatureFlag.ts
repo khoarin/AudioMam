@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getFeatures } from '@lib/apiClient';
+import { getFeatures } from '@lib/api';
 
 /** Server state — the runtime feature flags from `GET /features` (like the Catalog flag). §III. */
 const featuresKey = ['features'] as const;

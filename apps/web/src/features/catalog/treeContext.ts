@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Folder } from '@lib/apiClient';
+import type { Folder } from '@lib/api';
 
 export interface TreeContextValue {
   expandedIds: ReadonlySet<string>;

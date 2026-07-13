@@ -6,7 +6,7 @@ import { I18nextProvider } from 'react-i18next';
 import { http, HttpResponse } from 'msw';
 import i18n from '@i18n';
 import { server } from '@/mocks/server';
-import type { FileEntry, Folder } from '@lib/apiClient';
+import type { FileEntry, Folder } from '@lib/api';
 import { catalogKeys } from '@features/catalog/api';
 import { useSelectedFolderStore } from '@features/catalog/browser/selectedFolderStore';
 import { FolderTreeDockPanel } from '@features/catalog/FolderTreeDockPanel';

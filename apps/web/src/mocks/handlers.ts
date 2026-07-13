@@ -4,7 +4,7 @@ import type {
   Workspace,
   WorkspaceSnapshotEnvelope,
   WorkspaceUiState,
-} from '@lib/apiClient';
+} from '@lib/api';
 
 const base = 'http://localhost/api';
 

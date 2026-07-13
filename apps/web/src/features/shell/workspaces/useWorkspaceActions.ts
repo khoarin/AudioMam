@@ -7,7 +7,7 @@ import {
   type Workspace,
   type WorkspaceSnapshotEnvelope,
   type WorkspaceUiState,
-} from '@lib/apiClient';
+} from '@lib/api';
 import { PANEL_REGISTRY } from '../panelRegistry';
 import { usePanelLayoutStore } from '../panelLayoutStore';
 import { useToolbarStore } from '../toolbarStore';

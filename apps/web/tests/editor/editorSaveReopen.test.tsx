@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import type { FileEntry } from '@lib/apiClient';
-import { listEdits, saveEdit } from '@lib/apiClient';
+import type { FileEntry } from '@lib/api';
+import { listEdits, saveEdit } from '@lib/api';
 import { openEdit } from '@features/editor/openEdit';
 import { useEditorStore } from '@features/editor/editorStore';
 import { resetEditorMocks } from '@/mocks/handlers';

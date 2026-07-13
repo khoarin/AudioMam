@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { setWorkspaceUiState } from '@lib/apiClient';
-import type { BrowserDisplayMode, WorkspaceUiState } from '@lib/apiClient';
+import { setWorkspaceUiState } from '@lib/api';
+import type { BrowserDisplayMode, WorkspaceUiState } from '@lib/api';
 import { useUiState, workspaceKeys } from '@features/shell/workspaces/api';
 
 /** The three browser display modes, in switcher order. */
