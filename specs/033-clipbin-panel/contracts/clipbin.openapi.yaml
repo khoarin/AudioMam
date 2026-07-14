@@ -1,0 +1,99 @@
+openapi: 3.0.3
+info:
+  title: AudioMam — Editor Clipbin API (feature 033)
+  version: "1.0.0"
+  description: >
+    Per-user Clipbin store. The Clipbin is a singleton per authenticated user: one document
+    holding all bins and clips. The server stores the document VERBATIM and never parses it
+    (same boundary as /api/editor/edits). Both operations sit behind the `Clipbin` feature flag
+    (404 when off) and require authentication. These paths are merged into
+    docs/api/audiomam-api.openapi.yaml in the same change set (Principle VI).
+
+paths:
+  /api/editor/clipbin:
+    get:
+      operationId: getClipbin
+      summary: Get the current user's Clipbin document
+      tags: [Editor]
+      responses:
+        "200":
+          description: >
+            The user's Clipbin. When the user has none yet, the server returns an empty default
+            document (a single default bin) so the client always has a valid shape.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Clipbin" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/FlagOff" }
+    put:
+      operationId: saveClipbin
+      summary: Upsert the current user's Clipbin document (client-owned, opaque)
+      description: >
+        Replaces the user's Clipbin document. The body's `document` is stored verbatim and never
+        parsed by the server; the client owns bins/clips/activeBin/collapsed. Idempotent upsert
+        keyed by the authenticated user. Called debounced by the client to coalesce reorder/collapse edits.
+      tags: [Editor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveClipbinBody" }
+      responses:
+        "204": { description: Saved. }
+        "400":
+          description: Malformed document (not well-formed JSON / empty).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413":
+          description: Document exceeds the 256 KB cap.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/FlagOff" }
+
+components:
+  schemas:
+    Clipbin:
+      type: object
+      required: [document, updatedAt]
+      properties:
+        document:
+          type: object
+          additionalProperties: true
+          description: >
+            The client-owned Clipbin document (bins/clips/activeBinId/collapsed). Opaque to the
+            server; shape defined in contracts/clipbin-document-v1.md.
+        updatedAt:
+          type: string
+          format: date-time
+    SaveClipbinBody:
+      type: object
+      required: [document]
+      properties:
+        document:
+          type: object
+          additionalProperties: true
+          description: The Clipbin document to store verbatim (≤ 256 KB serialized).
+    Problem:
+      type: object
+      description: RFC 7807 problem details.
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+  responses:
+    Unauthorized:
+      description: Not authenticated.
+    FlagOff:
+      description: The `Clipbin` feature flag is disabled (surface hidden — FR-012).
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: .AspNetCore.Cookies
+
+security:
+  - cookieAuth: []
