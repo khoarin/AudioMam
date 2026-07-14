@@ -222,7 +222,9 @@ app.MapTrashLinkEndpoints();
 app.MapGroupEndpoints();     // Sprint 8 — groups + membership
 app.MapWorkspaceEndpoints(); // Sprint 7 — workspaces
 app.MapSearchEndpoints();    // Sprint 14 — advanced-search per-user preferences (profiles/history to follow)
-app.MapEditorEndpoints();    // Sprint 15 — per-user saved edits (EDL documents)
+app.MapEditorEndpoints();       // Sprint 15 — per-user saved edits (EDL documents)
+app.MapEditorExportEndpoints(); // feature 029 — client-rendered export (download / watch-folder)
+app.MapEditorAssetEndpoints();  // feature 032 — merge edit assets
 app.MapHealthEndpoints();    // T013
 app.MapFeatureEndpoints();   // T014
 
