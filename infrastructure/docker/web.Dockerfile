@@ -1,10 +1,11 @@
 # Web client image — build context is the repository root.
-# Node 22 LTS: pnpm 9 (pinned below to match the lockfileVersion 9.0 in pnpm-lock.yaml) needs a
-# newer Node than 20. Pinning pnpm keeps the build reproducible instead of tracking corepack's
-# moving "latest" (which pulled pnpm 11 and failed on older Node).
+# Node 22 LTS. Pin pnpm 10.15.x: it reads the lockfileVersion 9.0 lockfile AND treats
+# pnpm-workspace.yaml as a settings file (the app's holds only `allowBuilds`, no `packages`).
+# Older pnpm (9.x, 10.4) rejects that file with "packages field missing or empty"; corepack's
+# moving "latest" pulled pnpm 11 which failed on Node 20. Pinning keeps the build reproducible.
 FROM node:22 AS build
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+RUN corepack enable && corepack prepare pnpm@10.15.1 --activate
 COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY apps/web/ ./

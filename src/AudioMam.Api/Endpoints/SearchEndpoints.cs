@@ -1,4 +1,6 @@
 using System.Text.Json;
+using AudioMam.Application.Catalog.Search;
+using AudioMam.Application.Catalog.SearchFiles;
 using AudioMam.Application.Search;
 using AudioMam.Application.Search.ClearHistory;
 using AudioMam.Application.Search.DeleteProfile;
@@ -13,6 +15,7 @@ using AudioMam.Application.Search.SetViewPreference;
 using AudioMam.Domain;
 using AudioMam.Domain.Identity.Ports;
 using Microsoft.FeatureManagement;
+using static AudioMam.Api.Endpoints.EndpointExtensions;
 
 namespace AudioMam.Api.Endpoints;
 
@@ -45,6 +48,27 @@ public static class SearchEndpoints
                 return Results.NotFound();
             return await next(ctx);
         });
+
+        // GET /api/search?q= — Sprint 13 (feature 021), extended by Sprint 14 (feature 022) with
+        // boolean operators in `q`, structured filters (name/title/date/duration), and a sort.
+        // Permission-scoped; gated by BOTH the Catalog and Search flags (the group carries Search,
+        // this endpoint adds Catalog — matching its former home on the catalog surface). Duration
+        // arrives as whole seconds on the wire and converts to milliseconds for the domain (T016).
+        // The catalog error mapping is preserved via the shared catalog Guard.
+        WithCatalogFlag(group.MapGet("",
+            async (string? q, string? nameContains, string? titleContains,
+                   string? dateField, DateTimeOffset? dateFrom, DateTimeOffset? dateTo,
+                   long? durationFromSec, long? durationToSec, string? sortField, string? sortDirection,
+                   SearchFilesHandler handler, HttpContext ctx, IUserRepository users, CancellationToken ct) =>
+            await EndpointExtensions.Guard(ctx, async () =>
+            {
+                var filters = SearchFilters.Create(
+                    nameContains, titleContains, ParseDateField(dateField), dateFrom, dateTo,
+                    ToMilliseconds(durationFromSec), ToMilliseconds(durationToSec));
+                var sort = new SearchSort(ParseSortField(sortField), ParseSortDirection(sortDirection));
+                return Results.Ok(await handler.ExecuteAsync(
+                    new SearchFilesQuery(q, OwnerId(ctx, users), filters, sort), ct));
+            })));
 
         // GET /api/search/preferences — the caller's standing result-view (columns + sort), or the
         // fixed default when none saved (FR-012).
@@ -131,14 +155,33 @@ public static class SearchEndpoints
             }));
     }
 
-    private static Guid OwnerId(HttpContext ctx, IUserRepository users)
+    // --- Sprint 14 (feature 022): advanced-search query-parameter parsing (non-fatal, FR-003/FR-006) ---
+
+    private static SearchDateField? ParseDateField(string? value) => value?.ToLowerInvariant() switch
     {
-        var username = ctx.User.Identity?.Name
-            ?? throw new InvalidOperationException("Authenticated principal has no name.");
-        var user = users.FindByUsername(username)
-            ?? throw new InvalidOperationException($"Authenticated user '{username}' was not found.");
-        return user.Id.Value;
-    }
+        "import" => SearchDateField.Import,
+        "air" => SearchDateField.Air,
+        _ => null,   // unknown/absent ⇒ no date field (any date bounds are then dropped by Create)
+    };
+
+    private static SearchSortField ParseSortField(string? value) => value?.ToLowerInvariant() switch
+    {
+        "name" => SearchSortField.Name,
+        "title" => SearchSortField.Title,
+        "importdate" => SearchSortField.ImportDate,
+        "airdate" => SearchSortField.AirDate,
+        "duration" => SearchSortField.Duration,
+        "format" => SearchSortField.Format,
+        "status" => SearchSortField.Status,
+        _ => SearchSortField.Relevance,   // unknown/absent ⇒ Sprint 13 relevance ordering
+    };
+
+    private static SearchSortDirection ParseSortDirection(string? value) =>
+        string.Equals(value, "desc", StringComparison.OrdinalIgnoreCase)
+            ? SearchSortDirection.Desc : SearchSortDirection.Asc;
+
+    /// <summary>Whole seconds on the wire → milliseconds for the domain (T016 unit boundary).</summary>
+    private static long? ToMilliseconds(long? seconds) => seconds is { } s ? s * 1000 : null;
 
     private static async Task<IResult> Guard(HttpContext ctx, Func<Task<IResult>> action)
     {

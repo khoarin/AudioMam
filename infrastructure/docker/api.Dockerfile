@@ -3,8 +3,11 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY nuget.config ./
 COPY src/ src/
-RUN dotnet restore src/AudioMam.slnx
-RUN dotnet publish src/AudioMam.Api/AudioMam.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+# Restore the API project, not the .slnx: the solution also references tests/AudioMam.Tests, which
+# isn't copied into this image (and the runtime doesn't need it). The API's project graph
+# (Application, Infrastructure, Domain) lives entirely under src/.
+RUN dotnet restore src/AudioMam.Api/AudioMam.Api.csproj
+RUN dotnet publish src/AudioMam.Api/AudioMam.Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # FFmpeg (with libmp3lame) powers the Sprint 12 download/export transcode (feature 019, research §1).

@@ -211,7 +211,14 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();      // T027
 app.MapSampleEndpoints();    // T028
-app.MapCatalogEndpoints();   // Sprint 3 — folder tree; Sprint 8 — files, categories, statuses
+// Catalog surface, split by resource (Sprint 3+): folders, per-file lifecycle, media/delivery,
+// editor-driven catalog writes (feature 032), reference data, and trash/links.
+app.MapFolderEndpoints();
+app.MapFileEndpoints();
+app.MapFileMediaEndpoints();
+app.MapEditorCatalogEndpoints();
+app.MapReferenceDataEndpoints();
+app.MapTrashLinkEndpoints();
 app.MapGroupEndpoints();     // Sprint 8 — groups + membership
 app.MapWorkspaceEndpoints(); // Sprint 7 — workspaces
 app.MapSearchEndpoints();    // Sprint 14 — advanced-search per-user preferences (profiles/history to follow)
